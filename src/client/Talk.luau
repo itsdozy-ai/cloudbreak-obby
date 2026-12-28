@@ -68,6 +68,9 @@ local function speak(who: string, line: string, patience: number, important: boo
 	if figure then
 		figure.talkUntil = os.clock() + seconds
 	end
+	for _, other in Talk.figures do
+		other.watching = figure -- people look at whoever is talking
+	end
 	return seconds
 end
 

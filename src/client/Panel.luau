@@ -61,7 +61,7 @@ function Panel.new(root: Frame, title: string)
 		SelectionBehaviorRight = Enum.SelectionBehavior.Stop,
 		Parent = self.shade,
 	}, {
-		Ui.corner(28),
+		Ui.corner(11),
 		Ui.create("UIPadding", { PaddingTop = UDim.new(0, 36), PaddingBottom = UDim.new(0, 36), PaddingLeft = UDim.new(0, 40), PaddingRight = UDim.new(0, 40) }),
 		Ui.create("UIListLayout", { Padding = UDim.new(0, 16), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
@@ -109,7 +109,7 @@ function Panel:button(value: string, activated: (button: TextButton) -> (), left
 		-- The gold outline below replaces Roblox's default selection box.
 		SelectionImageObject = Ui.create("Frame", { BackgroundTransparency = 1 }),
 		Parent = self.body,
-	}, { Ui.corner(18), stroke })
+	}, { Ui.corner(7), stroke })
 
 	local function focus()
 		stroke.Enabled = true

@@ -11,7 +11,7 @@ local LIVE = {
 	"PreferredInput", "SelectedObject", "Character", "RespawnLocation",
 	"UserId", "LocalPlayer", "AbsoluteSize", "ReducedMotionEnabled",
 	"Health", "HipHeight", "PlaybackLoudness", "CurrentCamera", "WorldPivot",
-	"IsLoaded", "TimeLength", "TimePosition", "IsPlaying", "Transform",
+	"IsLoaded", "TimeLength", "TimePosition", "IsPlaying", "Transform", "MenuIsOpen",
 }
 
 -- Lune registers a property or method once per process, so register a forwarder
@@ -164,9 +164,12 @@ return function(placePath: string, saves)
 	property("BasePart", "__AssemblyLinearVelocity", Vector3.zero)
 	property("BasePart", "__AssemblyAngularVelocity", Vector3.zero)
 	property("BasePart", "CollisionGroup", "Default")
+	property("BasePart", "LocalTransparencyModifier", 0)
+	property("Decal", "LocalTransparencyModifier", 0)
 	property("Humanoid", "__Health", 100)
 	property("Humanoid", "__HipHeight", 2)
 	method("Humanoid", "ChangeState", function() end)
+	method("Humanoid", "GetState", function() return Enum.HumanoidStateType.Running end)
 
 	E.camera = Instance.new("Camera")
 	E.camera.FieldOfView = 70
@@ -355,6 +358,7 @@ return function(placePath: string, saves)
 	--------------------------------------------------------------------- gui
 	property("GuiService", "__ViewportDisplaySize", Enum.DisplaySize.Large)
 	property("GuiService", "__ReducedMotionEnabled", false)
+	property("GuiService", "__MenuIsOpen", false)
 	property("UserInputService", "__PreferredInput", Enum.PreferredInput.Gamepad)
 	method("UserInputService", "GetImageForKeyCode", function(_, key) return "rbxasset://textures/ui/Controls/xbox" .. key.Name .. ".png" end)
 	property("ScreenGui", "__AbsoluteSize", function() return E.screen or roblox.Vector2.new(1920, 1022) end, true)
@@ -428,6 +432,9 @@ return function(placePath: string, saves)
 				return plain and owner .. "." .. found or owner .. ".__" .. found
 			end)
 		end
+		-- Uploads come from the test, through E.assets.
+		text = text:gsub("InsertService:LoadAsset", "loadAsset")
+		env.loadAsset = function(id) return assert(E.assets and E.assets(id), "asset " .. tostring(id) .. " is not available") end
 		return luau.load(text, { debugName = source.Name, environment = env, injectGlobals = true })
 	end
 	local side = "server"
@@ -441,12 +448,14 @@ return function(placePath: string, saves)
 	E.controls = true
 	environment = {
 		game = game, workspace = workspace, Instance = Instance, task = task, Enum = Enum,
-		Vector3 = Vector3, Vector2 = roblox.Vector2, CFrame = roblox.CFrame, Color3 = roblox.Color3, UDim = roblox.UDim, UDim2 = roblox.UDim2,
+		Vector3 = setmetatable({ FromNormalId = function(side)
+			return ({ Right = Vector3.xAxis, Left = -Vector3.xAxis, Top = Vector3.yAxis, Bottom = -Vector3.yAxis, Back = Vector3.zAxis, Front = -Vector3.zAxis })[side.Name]
+		end }, { __index = Vector3 }), Vector2 = roblox.Vector2, CFrame = roblox.CFrame, Color3 = roblox.Color3, UDim = roblox.UDim, UDim2 = roblox.UDim2,
 		Font = roblox.Font, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, Region3 = roblox.Region3, ColorSequence = roblox.ColorSequence,
 		TweenInfo = { new = function(t, style) return { time = t, style = style } end },
 		OverlapParams = { new = function() return {} end }, RaycastParams = { new = function() return {} end },
 		os = setmetatable({ clock = function() return E.now end }, { __index = os }),
-		warn = function(...) table.insert(E.warnings, table.concat({ tostring((...)), tostring((select(2, ...))) }, " ")) end,
+		warn = function(...) table.insert(E.warnings, table.concat({ tostring((...)), tostring((select(2, ...))), tostring((select(3, ...))) }, " ")) end,
 		require = function(module)
 			if typeof(module) == "Instance" and module.Name == "PlayerModule" then
 				return { GetControls = function() return {

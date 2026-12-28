@@ -24,6 +24,7 @@ export type Result = { ok: boolean, reason: string, time: number, cards: number 
 local C = Config.Chase
 local ACTIONS = "ChaseMove"
 local GRAVITY, LEAP = 82, 27
+local CALL = 40 -- how far ahead of a corner it is called out, and you can take it
 local SLIDE = 0.68
 local PIER = 58 -- the first stretch is narrow
 local SOUTH = Vector3.new(-0.39, 0, 0.92) -- the way the cops come from, down the lake path
@@ -45,7 +46,7 @@ local stumble = 0 -- seconds left of recovering your feet
 local danger = 0 -- seconds until the cops fall back
 local gap = C.Gap
 local safeUntil = 0
-local started, collected = 0, 0
+local elapsed, collected = 0, 0
 local turnIndex, turned, hinted = 1, false, false
 local taught: { [string]: number } = {}
 local zone = 0
@@ -62,7 +63,7 @@ local function press(what: string)
 	if what == "Left" or what == "Right" then
 		local side = if what == "Left" then -1 else 1
 		local turn = turns[turnIndex]
-		if turn and not turned and s > turn.at - 30 and side == turn.side then
+		if turn and not turned and s > turn.at - CALL and side == turn.side then
 			turned = true
 			Feedback.play("Swish")
 			Hud.hint("NICE", 0.35)
@@ -134,7 +135,7 @@ local function finish(ok: boolean, reason: string)
 	Hud.lights(if ok then 0 else 0.8)
 	Feedback.loop("Steps", 0)
 	Feedback.loop("Heart", 0)
-	finished:Fire({ ok = ok, reason = reason, time = os.clock() - started, cards = collected } :: Result)
+	finished:Fire({ ok = ok, reason = reason, time = elapsed, cards = collected } :: Result)
 end
 
 local function trip(reason: string)
@@ -170,8 +171,8 @@ local function meet(before: number)
 	local reach = stumble > 0
 	for _, o in obstacles do
 		if not o.passed then
-			local away = o.at - s
-			if away < 40 and away > 30 and o.lanes[lane] and (taught[o.kind] or 0) < 2 then
+			local away = o.at - o.long - s
+			if away < 40 and away > 28 and o.lanes[lane] and (taught[o.kind] or 0) < 2 then
 				taught[o.kind] = (taught[o.kind] or 0) + 1
 				local words = TEACH[o.kind]
 				Hud.hint(words[1], 0.9)
@@ -184,7 +185,7 @@ local function meet(before: number)
 					Talk.chat("Raman" == Talk.you and "1" or "Raman", Talk.pick(Lines.Run.Goose), 3)
 				end
 			end
-			if s >= o.at - 1 and before <= o.at + 2 then
+			if s >= o.at - o.long and before <= o.at + o.long then
 				local inLane = false
 				for which in o.lanes do
 					inLane = inLane or math.abs(x - which * C.Lane) < C.Lane * 0.55
@@ -201,7 +202,7 @@ local function meet(before: number)
 					return
 				end
 			end
-			if s > o.at + 2 then
+			if s > o.at + o.long then
 				o.passed = true
 			end
 		end
@@ -224,7 +225,7 @@ local function corners()
 	if not turn then
 		return
 	end
-	if not hinted and s > turn.at - 40 then
+	if not hinted and s > turn.at - CALL then
 		hinted = true
 		Hud.hint(if turn.side > 0 then "TURN RIGHT  >" else "<  TURN LEFT", 1.5)
 		Feedback.play("Pop")
@@ -238,11 +239,30 @@ local function corners()
 	end
 end
 
+-- How fast legs turn over: about two strides a second, a little more when flat out.
+local function pace(speed: number): number
+	return 2 * math.pi * math.clamp(1.9 + (speed - C.StartSpeed) * 0.05, 1.2, 2.6)
+end
+
 -- Friends run just outside your lanes, a little ahead; the cops spread out behind.
 local function flank(i: number, ahead: number): number
 	local side = ({ -1, 1, -1 })[i]
 	local wide = math.clamp((s + ahead - PIER) / 30, 0, 1)
 	return side * (1.4 + wide * (6.2 + (i % 2) * 0.8))
+end
+
+-- Everybody goes round the car that blocks the road, on the side that is open.
+local function around(at: number, side: number): number
+	for _, o in obstacles do
+		if o.name == "Cruiser" then
+			local near = 1 - math.clamp((math.abs(o.at - at) - 8) / 22, 0, 1)
+			if near > 0 and side * (if o.lanes[1] then 1 else -1) > 0 then
+				near = near * near * (3 - 2 * near)
+				return side + ((if o.lanes[1] then -6.6 else 6.6) - side) * near
+			end
+		end
+	end
+	return side
 end
 
 local function crowd(delta: number, speed: number)
@@ -261,14 +281,14 @@ local function crowd(delta: number, speed: number)
 			end
 		end
 		friend.move = if hop < 0 then "slide" elseif hop > 0.5 then "jump" else "run"
-		friend.stride += delta * speed * 0.42
-		friend.at = Track.at(Track.run, at, flank(i, ahead)) * CFrame.new(0, math.max(0, hop), 0)
+		friend.stride += delta * pace(speed) * (0.97 + i * 0.02)
+		friend.at = Track.at(Track.run, at, around(at, flank(i, ahead))) * CFrame.new(0, math.max(0, hop), 0)
 		friend:step(delta)
 	end
 	for i, cop in people.cops do
 		local at = s - gap - ({ 0, 5, 9 })[i]
 		cop.move = "chase"
-		cop.stride += delta * speed * 0.42
+		cop.stride += delta * pace(speed) * (0.95 + i * 0.02)
 		local side = ({ 0, -4.6, 4.6 })[i] * math.clamp((at - PIER) / 30, 0.25, 1)
 		if at < PIER + 4 then
 			-- They come up the lake path while you come down the pier.
@@ -276,7 +296,7 @@ local function crowd(delta: number, speed: number)
 			local feet = Vector3.new(corner.X, Track.ground(corner.X, corner.Z, corner.Y), corner.Z)
 			cop.at = CFrame.lookAt(feet, feet - SOUTH)
 		else
-			cop.at = Track.at(Track.run, at, side + x * 0.5)
+			cop.at = Track.at(Track.run, at, around(at, side + x * 0.5))
 		end
 		cop:step(delta)
 	end
@@ -297,9 +317,11 @@ local function chatter()
 end
 
 function Chase.step(delta: number)
-	if not running then
+	-- Opening the Roblox menu stops the clock; nobody gets caught while they are away.
+	if not running or GuiService.MenuIsOpen then
 		return
 	end
+	elapsed += delta
 	local now = os.clock()
 	local share = s / Track.run.total
 	local top = C.StartSpeed + (C.TopSpeed - C.StartSpeed) * share
@@ -344,7 +366,7 @@ function Chase.step(delta: number)
 
 	local you = people.you
 	you.move = if stumble > 0 then "trip" elseif now < slideUntil then "slide" elseif y > 0.4 then "jump" else "run"
-	you.stride += delta * speed * 0.42
+	you.stride += delta * pace(speed)
 	local ground = Track.at(Track.run, s, x)
 	you.at = ground * CFrame.new(0, y, 0)
 	you:step(delta)
@@ -415,11 +437,11 @@ function Chase.prepare(cast: People, parent: Instance)
 	local spots
 	obstacles, spots = Obstacles.lay(turns, folder)
 	cards = {}
-	for i, spot in spots do
+	for _, spot in spots do
 		local part = Instance.new("Part")
 		part.Name = "LooseCard"
 		part.Size = Vector3.new(1.1, 0.1, 1.5)
-		part.Color = if i % 2 == 0 then Color3.fromRGB(255, 250, 236) else Color3.fromRGB(255, 214, 110)
+		part.Color = Color3.fromRGB(226, 218, 196)
 		part.Material = Enum.Material.Neon
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
 		local base = Track.at(Track.run, spot.at, spot.lane * C.Lane) * CFrame.new(0, 2.2 + spot.up, 0)
@@ -428,7 +450,7 @@ function Chase.prepare(cast: People, parent: Instance)
 		table.insert(cards, { at = spot.at, lane = spot.lane, up = spot.up, part = part, base = base, taken = false })
 	end
 	s, x, y, rise, lane = 9, 0, 0, 0, 0
-	slideUntil, jumpWanted, stumble, danger, gap, safeUntil, collected = 0, 0, 0, 0, C.Gap, 0, 0
+	slideUntil, jumpWanted, stumble, danger, gap, safeUntil, collected, elapsed = 0, 0, 0, 0, C.Gap, 0, 0, 0
 	turnIndex, turned, hinted, zone, shake = 1, false, false, 0, 0
 	heading = Track.heading(Track.run, s + 5)
 	nextShout = os.clock() + 5
@@ -437,7 +459,6 @@ end
 -- Runs the chase and waits for how it ends.
 function Chase.go(): Result
 	running = true
-	started = os.clock()
 	Chase.step(0)
 	ContextActionService:BindActionAtPriority(ACTIONS, function(_, state, input)
 		if state == Enum.UserInputState.Begin then

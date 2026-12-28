@@ -6,13 +6,13 @@ local GuiService = game:GetService("GuiService")
 
 local Ui = {}
 
-Ui.Ink = Color3.fromRGB(28, 32, 54)
-Ui.Raised = Color3.fromRGB(52, 58, 92)
-Ui.Pale = Color3.fromRGB(236, 240, 252)
-Ui.Muted = Color3.fromRGB(176, 184, 214)
-Ui.Gold = Color3.fromRGB(255, 209, 82)
-Ui.Heading = Font.fromEnum(Enum.Font.FredokaOne)
-Ui.Loud = Font.fromEnum(Enum.Font.Bangers)
+Ui.Ink = Color3.fromRGB(15, 16, 19)
+Ui.Raised = Color3.fromRGB(42, 44, 50)
+Ui.Pale = Color3.fromRGB(240, 239, 235)
+Ui.Muted = Color3.fromRGB(176, 178, 184)
+Ui.Gold = Color3.fromRGB(240, 196, 84)
+Ui.Heading = Font.fromEnum(Enum.Font.BuilderSansExtraBold)
+Ui.Loud = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
 Ui.Body = Font.fromEnum(Enum.Font.BuilderSansBold)
 
 function Ui.create(class: string, props: { [string]: any }, children: { Instance }?): any

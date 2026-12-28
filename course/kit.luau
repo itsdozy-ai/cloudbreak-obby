@@ -58,6 +58,15 @@ function Kit.post(parent, frame, x, y, z, height, wide, color, extra)
 	return Kit.part(parent, o)
 end
 
+-- Marks something that is swapped for a detailed model when the server has them:
+-- which model, where its feet are, and how much to stretch it.
+function Kit.looks(model, name, frame, scale)
+	model:SetAttribute("Look", name)
+	model:SetAttribute("Base", frame)
+	if scale then model:SetAttribute("Stretch", scale) end
+	return model
+end
+
 -- A flat strip from a to b.
 function Kit.strip(parent, a, b, wide, thick, color, extra)
 	local o = extra or {}

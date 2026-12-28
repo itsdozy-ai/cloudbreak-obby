@@ -4,20 +4,26 @@
     "$className": "DataModel",
     "Workspace": {
       "$properties": { "StreamingEnabled": false, "FallenPartsDestroyHeight": -600, "Gravity": 196.2 },
-      "Terrain": { "$className": "Terrain", "$properties": { "Decoration": true } },
+      "Terrain": { "$className": "Terrain", "$properties": { "Decoration": true }, "Clouds": { "$className": "Clouds", "$properties": { "Cover": 0.52, "Density": 0.35, "Color": [0.34, 0.37, 0.46] } } },
       "Map": { "$path": "build/Map.rbxm" }
     },
     "Players": { "$properties": { "CharacterAutoLoads": false, "RespawnTime": 1 } },
+    "MaterialService": { "$properties": { "Use2022Materials": true } },
     "Lighting": {
       "$properties": {
-        "Ambient": [0.27, 0.3, 0.44],
-        "OutdoorAmbient": [0.3, 0.34, 0.5],
-        "Brightness": 1.5,
+        "LightingStyle": "Realistic",
+        "PrioritizeLightingQuality": true,
+        "Technology": "Future",
+        "Ambient": [0.17, 0.19, 0.26],
+        "OutdoorAmbient": [0.27, 0.31, 0.42],
+        "Brightness": 1.7,
+        "ExposureCompensation": 0.25,
+        "ShadowSoftness": 0.25,
         "ClockTime": 21.4,
         "GeographicLatitude": 38,
         "GlobalShadows": true,
-        "EnvironmentDiffuseScale": 0.35,
-        "EnvironmentSpecularScale": 0.7
+        "EnvironmentDiffuseScale": 0.5,
+        "EnvironmentSpecularScale": 1
       },
       "Sky": {
         "$className": "Sky",
@@ -25,10 +31,11 @@
       },
       "Atmosphere": {
         "$className": "Atmosphere",
-        "$properties": { "Density": 0.26, "Offset": 0, "Color": [0.2, 0.26, 0.42], "Decay": [0.12, 0.15, 0.3], "Glare": 0, "Haze": 1.2 }
+        "$properties": { "Density": 0.29, "Offset": 0.05, "Color": [0.2, 0.24, 0.34], "Decay": [0.13, 0.14, 0.2], "Glare": 0.1, "Haze": 1.5 }
       },
-      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.6, "Size": 22, "Threshold": 1.2 } },
-      "Grade": { "$className": "ColorCorrectionEffect", "$properties": { "Contrast": 0.08, "Saturation": 0.1 } }
+      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.55, "Size": 30, "Threshold": 1.4 } },
+      "Grade": { "$className": "ColorCorrectionEffect", "$properties": { "Contrast": 0.1, "Saturation": 0, "TintColor": [1, 0.985, 0.96] } },
+      "Lens": { "$className": "DepthOfFieldEffect", "$properties": { "FarIntensity": 0.16, "FocusDistance": 24, "InFocusRadius": 70, "NearIntensity": 0 } }
     },
     "ReplicatedStorage": {
       "Shared": { "$path": "src/shared", "Route": { "$path": "build/Route.luau" } },

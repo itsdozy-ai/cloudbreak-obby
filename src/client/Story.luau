@@ -22,7 +22,7 @@ local Voice = require(script.Parent.Voice)
 
 local Story = {}
 
-local GREEN, RED = Color3.fromRGB(120, 235, 130), Color3.fromRGB(255, 72, 66)
+local GREEN, RED = Color3.fromRGB(126, 206, 122), Color3.fromRGB(214, 58, 52)
 
 local stage: Folder -- everything made for the scenes
 local remotes: any
@@ -95,12 +95,14 @@ local function torch(figure: any)
 	if not bulb then
 		return
 	end
+	local down = figure:underside(bulb) -- out of the front of the flashlight
 	local spot = Instance.new("SpotLight")
-	spot.Face = Enum.NormalId.Bottom
+	spot.Face = down
+	spot.Shadows = true
 	spot.Angle, spot.Range, spot.Brightness, spot.Color = 46, 60, 5, Color3.fromRGB(255, 246, 214)
 	spot.Parent = bulb
 	local near, far = Instance.new("Attachment"), Instance.new("Attachment")
-	far.CFrame = CFrame.new(0, -30, 0)
+	far.CFrame = CFrame.new(Vector3.FromNormalId(down) * 30)
 	near.Parent, far.Parent = bulb, bulb
 	local beam = Instance.new("Beam")
 	beam.Attachment0, beam.Attachment1 = near, far
@@ -108,7 +110,7 @@ local function torch(figure: any)
 	beam.FaceCamera = true
 	beam.LightEmission, beam.LightInfluence = 1, 0
 	beam.Color = ColorSequence.new(Color3.fromRGB(255, 246, 214))
-	beam.Transparency = NumberSequence.new(0.62, 1)
+	beam.Transparency = NumberSequence.new(0.78, 1)
 	beam.Segments = 1
 	beam.Parent = bulb
 end
@@ -139,12 +141,14 @@ local function vehicle(name: string): Model
 	return model
 end
 
-local function drive(model: Model, to: CFrame)
+-- `rolled` is how far it has gone, for wheels that turn.
+local function drive(model: Model, to: CFrame, rolled: number?)
 	local parts, places = {}, {}
 	for _, part in model:GetChildren() do
 		if part:IsA("BasePart") then
 			table.insert(parts, part)
-			table.insert(places, to * (part:GetAttribute("Rest") :: CFrame))
+			local place = to * (part:GetAttribute("Rest") :: CFrame)
+			table.insert(places, if part:GetAttribute("Spins") then place * CFrame.Angles(-(rolled or 0), 0, 0) else place)
 		end
 	end
 	workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
@@ -224,7 +228,7 @@ end
 -- Your own view of the table.
 local function atTable()
 	lens = 66
-	shot(look((gazebo * CFrame.new(0, 6.3, 8.9)).Position, (gazebo * CFrame.new(0, 2.7, -1.6)).Position), nil, nil, 66)
+	shot(look((gazebo * CFrame.new(0, 5.9, 7.7)).Position, (gazebo * CFrame.new(0, 2.5, -1.4)).Position), nil, nil, 66)
 end
 
 ---------------------------------------------------------------- out of nowhere
@@ -342,8 +346,8 @@ local function snitch()
 	local from = os.clock()
 	while os.clock() - from < 2.4 do
 		local t = 1 - (1 - (os.clock() - from) / 2.4) ^ 2
-		drive(cars[1], along(t * 0.99))
-		drive(cars[2], along(t * 0.62))
+		drive(cars[1], along(t * 0.99), t * 100)
+		drive(cars[2], along(t * 0.62), t * 62)
 		task.wait()
 	end
 	local cops = officers()
@@ -408,9 +412,11 @@ end
 
 -- Two people reach out and slap hands in the middle.
 local function dap(a: any, b: any)
-	local middle = (a.at * CFrame.new(0, 4.1, 0)).Position:Lerp((b.at * CFrame.new(0, 4.1, 0)).Position, 0.5)
+	local function between(): Vector3
+		return (a.headAt :: Vector3):Lerp(b.headAt, 0.5) - Vector3.new(0, 1.15, 0)
+	end
+	local middle = between()
 	a.move, b.move = "reach", "reach"
-	a.reaching, b.reaching = middle, middle
 	local from = os.clock()
 	local hit = false
 	while os.clock() - from < 0.75 do
@@ -418,7 +424,7 @@ local function dap(a: any, b: any)
 		local share = math.sin(math.min(1, t * 1.25) * math.pi) ^ 0.6
 		a.reachShare, b.reachShare = share, share
 		-- They ride along, so the meeting place does too.
-		middle = (a.at * CFrame.new(0, 4.1, 0)).Position:Lerp((b.at * CFrame.new(0, 4.1, 0)).Position, 0.5)
+		middle = between()
 		a.reaching, b.reaching = middle, middle
 		if t > 0.38 and not hit then
 			hit = true
@@ -450,7 +456,7 @@ local function ride(result: Chase.Result, you: any, cops: { any })
 	start = CFrame.new(start.X, Track.ground(start.X, start.Z, start.Y), start.Z) * start.Rotation
 	local van = vehicle("Ride")
 	drive(van, start)
-	local driver = bring("Driver", start * CFrame.new(-1.8, 1.75, -4.6), "sit")
+	local driver = bring("Driver", start * CFrame.new(-1.8, 1.85, -4.6), "sit")
 	for _, name in { "Door", "DoorGlass" } do
 		local door = van:FindFirstChild(name) :: BasePart
 		door:SetAttribute("Rest", CFrame.new(0.3, 0, 5.4) * (door:GetAttribute("Rest") :: CFrame))
@@ -464,7 +470,10 @@ local function ride(result: Chase.Result, you: any, cops: { any })
 	end)
 	local from = os.clock()
 	local done = { false, false, false, false }
+	local last = from
 	while os.clock() - from < 2.9 do
+		local beat = (os.clock() - last) * 13 -- how far legs turn since the last frame
+		last = os.clock()
 		for i, one in crew do
 			local t = (os.clock() - from - (i - 1) * 0.45) / 1.35
 			if t < 1 then
@@ -474,7 +483,7 @@ local function ride(result: Chase.Result, you: any, cops: { any })
 				end
 				local ahead = if t > 0.86 then start * Vector3.new(0, 0, 2) else (start * CFrame.new(6.6, 0, 0)).Position
 				one.move = "run"
-				one.stride += 0.32
+				one.stride += beat
 				local flat = Vector3.new(ahead.X, path.Y, ahead.Z)
 				one.at = if (flat - path).Magnitude > 0.2 then look(path, flat) else one.at
 			elseif not done[i] then
@@ -486,7 +495,7 @@ local function ride(result: Chase.Result, you: any, cops: { any })
 		for i, cop in cops do
 			local t = math.clamp((os.clock() - from - 1.2) / 2.4, 0, 1)
 			cop.move = "chase"
-			cop.stride += 0.3
+			cop.stride += beat
 			cop.at = start * CFrame.new(5 + ({ 0, 3.5, -3 })[i], 0, 62 - t * 38 + i * 3)
 		end
 		task.wait()
@@ -513,10 +522,10 @@ local function ride(result: Chase.Result, you: any, cops: { any })
 			s = math.min(Track.drive.total - 1, s + speed * delta)
 			local at = Track.at(Track.drive, s)
 			here = CFrame.new(at.X, Track.ground(at.X, at.Z, at.Y) + 0.1, at.Z) * at.Rotation
-			drive(van, here)
-			driver.at = here * CFrame.new(-1.8, 1.75, -4.6)
+			drive(van, here, s / 1.5)
+			driver.at = here * CFrame.new(-1.8, 1.85, -4.6)
 			for _, seat in seats do
-				seat[1].at = here * CFrame.new(seat[2], 1.75, seat[3]) * CFrame.Angles(0, seat[4], 0)
+				seat[1].at = here * CFrame.new(seat[2], 1.85, seat[3]) * CFrame.Angles(0, seat[4], 0)
 			end
 			task.wait()
 		end
@@ -532,7 +541,7 @@ local function ride(result: Chase.Result, you: any, cops: { any })
 	lens = 60
 	local post = (start * CFrame.new(9, 6.4, 31)).Position
 	view = function()
-		return look(post, here.Position + Vector3.new(0, 9, 0)) -- keeps the van under the words
+		return look(post, here.Position + Vector3.new(0, 7.5, 0)) -- keeps the van under the words
 	end
 	Feedback.play("Win")
 	Hud.big("MISSION SUCCESSFUL", string.format("Got away in %d seconds with %d cards", math.floor(result.time), result.cards), GREEN)
@@ -555,7 +564,7 @@ local function ride(result: Chase.Result, you: any, cops: { any })
 	lens = 52
 	view = function(t)
 		local drift = math.sin(t * 0.3) * 0.5
-		return look((here * CFrame.new(11.6 - math.min(1.4, t * 0.12), 6.6, 3.1 + drift)).Position, (here * CFrame.new(0, 4.9, 3.1)).Position)
+		return look((here * CFrame.new(11.6 - math.min(1.4, t * 0.12), 6.1, 3.1 + drift)).Position, (here * CFrame.new(0, 4.4, 3.1)).Position)
 	end
 	reveal()
 	Talk.scene(Lines.Safe)
@@ -597,7 +606,7 @@ local function run(cops: { any }?)
 		end
 		local you = bring(Talk.you, gazebo, "run")
 		Chase.prepare({ you = you, friends = friends, cops = cops }, stage)
-		TweenService:Create(grade, TweenInfo.new(0.1), { Saturation = 0.1, Contrast = 0.08 }):Play()
+		TweenService:Create(grade, TweenInfo.new(0.1), { Saturation = 0, Contrast = 0.1 }):Play()
 		Music.chase(true)
 		remotes.RunStarted:FireServer()
 		chasing = true
@@ -636,7 +645,7 @@ local function run(cops: { any }?)
 		Talk.figures.Officer = nil
 		cops = nil
 	end
-	TweenService:Create(grade, TweenInfo.new(0.3), { Saturation = 0.1, Contrast = 0.08 }):Play()
+	TweenService:Create(grade, TweenInfo.new(0.3), { Saturation = 0, Contrast = 0.1 }):Play()
 end
 
 ---------------------------------------------------------------- running it all
@@ -696,7 +705,7 @@ function Story.begin(root: Frame, playerGui: Instance, folder: any, escapedBefor
 	seat.Name = "YourSeat"
 	seat.Size, seat.Transparency = Vector3.new(1, 1, 1), 1
 	seat.Anchored, seat.CanCollide, seat.CanQuery = true, false, false
-	seat.CFrame = gazebo * CFrame.new(0, 2.6, 4.7)
+	seat.CFrame = gazebo * CFrame.new(0, 2.4, 4.1)
 	seat.Parent = stage
 	sitPrompt = Instance.new("ProximityPrompt")
 	sitPrompt.ActionText, sitPrompt.ObjectText = "Sit down", "Spades"
@@ -755,7 +764,7 @@ function Story.step(delta: number)
 		end
 	end
 	Spades.step()
-	Body.step()
+	Body.step(delta)
 	local now = os.clock()
 	if marker.Enabled then
 		markerText.Text = string.format("%d studs", math.floor(Body.near(gazebo.Position)))

@@ -19,7 +19,7 @@ local Table = {}
 
 type Moving = { part: BasePart, to: CFrame, seconds: number, from: CFrame, since: number, gone: boolean? }
 
-local TOP = 2.98 -- height of the felt above the deck
+local TOP = 2.34 -- height of the felt above the deck
 local LEAVE = "LeaveTable"
 
 local frame: CFrame -- the middle of the gazebo floor, looking out over the lake
@@ -37,7 +37,7 @@ local leaving = false
 -- Where each seat is. Seat 1 is you, with the lake ahead. Play goes to the left.
 function Table.seat(seat: number): CFrame
 	local quarter = ({ 0, 3, 2, 1 })[seat]
-	return frame * CFrame.Angles(0, quarter * math.pi / 2, 0) * CFrame.new(0, 0, 4.7)
+	return frame * CFrame.Angles(0, quarter * math.pi / 2, 0) * CFrame.new(0, 0, 4.1)
 end
 
 function Table.setup(gazebo: CFrame, playerRoot: Frame, parent: Instance)
@@ -47,7 +47,7 @@ function Table.setup(gazebo: CFrame, playerRoot: Frame, parent: Instance)
 	holder.Parent = parent
 	root = Ui.create("Frame", { Name = "Spades", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = playerRoot })
 	handRow = Ui.create("Frame", { Name = "Hand", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(1190, 180), BackgroundTransparency = 1, SelectionGroup = true, Parent = root })
-	score = Ui.create("Frame", { Name = "Score", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(330, 124), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.15, Parent = root }, { Ui.corner(18) })
+	score = Ui.create("Frame", { Name = "Score", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(330, 124), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.15, Parent = root }, { Ui.corner(7) })
 	for i, side in { "Us", "Them" } do
 		local y = (i - 1) * 56 + 10
 		Ui.text({ Name = side, Position = UDim2.fromOffset(18, y), Size = UDim2.fromOffset(170, 48), TextSize = 24, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = if i == 1 then Ui.Gold else Ui.Muted, Parent = score })
@@ -56,7 +56,7 @@ function Table.setup(gazebo: CFrame, playerRoot: Frame, parent: Instance)
 	ask = Ui.text({ Name = "Ask", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -300), Size = UDim2.fromOffset(900, 46), TextSize = 34, FontFace = Ui.Heading, TextColor3 = Ui.Gold, Visible = false, Parent = root })
 	Ui.create("UIStroke", { Color = Ui.Ink, Thickness = 3, Parent = ask })
 	bidRow = Ui.create("Frame", { Name = "Bids", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -212), Size = UDim2.fromOffset(700, 76), BackgroundTransparency = 1, Visible = false, SelectionGroup = true, Parent = root })
-	leaveButton = Ui.create("TextButton", { Name = "Leave", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 142), Size = UDim2.fromOffset(330, 46), BackgroundColor3 = Ui.Raised, BackgroundTransparency = 0.15, Text = "", TextSize = 22, TextColor3 = Ui.Pale, FontFace = Ui.Body, Selectable = false, Visible = false, Parent = root }, { Ui.corner(14) })
+	leaveButton = Ui.create("TextButton", { Name = "Leave", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 142), Size = UDim2.fromOffset(330, 46), BackgroundColor3 = Ui.Raised, BackgroundTransparency = 0.15, Text = "", TextSize = 22, TextColor3 = Ui.Pale, FontFace = Ui.Body, Selectable = false, Visible = false, Parent = root }, { Ui.corner(6) })
 	leaveButton.Activated:Connect(function()
 		answer:Fire("leave")
 	end)
@@ -91,7 +91,7 @@ local function fan(seat: number, count: number)
 		local card = Cards.part(nil, figure.model)
 		card.Size = Vector3.new(0.62, 0.88, 0.02)
 		local spread = (i - (count + 1) / 2) * 0.13
-		figure:add(card, "ForeL", CFrame.new(-1.3, 1.98, -0.25) * Cards.Flat * CFrame.Angles(-0.25, 0, spread) * CFrame.new(0, 0.5, i * 0.014))
+		figure:add(card, "ForeL", CFrame.new((figure.pivot.HandL :: Vector3) + Vector3.new(0.06, -0.34, -0.2)) * Cards.Flat * CFrame.Angles(-0.25, 0, spread) * CFrame.new(0, 0.5, i * 0.014))
 		fans[seat][i] = card
 	end
 end
@@ -118,7 +118,7 @@ end
 -- Where a played card lands: in front of whoever played it.
 local function spot(seat: number): CFrame
 	local lean = ({ 0.06, -0.12, 0.1, -0.05 })[seat]
-	local place = (Table.seat(seat) * CFrame.new(0, TOP + seat * 0.032, -3.7)).Position
+	local place = (Table.seat(seat) * CFrame.new(0, TOP + seat * 0.032, -3.1)).Position
 	return CFrame.new(place) * frame.Rotation * CFrame.Angles(0, lean, 0) * Cards.Flat -- readable from your seat
 end
 
@@ -209,7 +209,7 @@ local function drawHand(round: Spades.Round, playable: boolean)
 	local suggested: TextButton? = nil
 	for i, card in hand do
 		local can = table.find(allowed, card) ~= nil
-		local face = Ui.create("Frame", { Name = "Face", Size = UDim2.fromScale(1, 1), BackgroundColor3 = if can or not playable then Color3.fromRGB(250, 250, 246) else Color3.fromRGB(150, 152, 164) }, { Ui.corner(12) })
+		local face = Ui.create("Frame", { Name = "Face", Size = UDim2.fromScale(1, 1), BackgroundColor3 = if can or not playable then Color3.fromRGB(250, 250, 246) else Color3.fromRGB(150, 152, 164) }, { Ui.corner(5) })
 		local made = button(handRow, {
 			Name = "Card" .. card,
 			Position = UDim2.fromOffset(left + (i - 1) * step, 24),
@@ -286,6 +286,11 @@ function Table.play(stopAfter: number?, canLeave: string?): string
 	end
 	-- "Leave" can come at any moment, not only when it is your turn.
 	leaving = false
+	local controller = UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
+		if canLeave then
+			leaveButton.Text = (if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "Y: " else "") .. canLeave
+		end
+	end)
 	local listening = answer.Event:Connect(function(value)
 		if value == "leave" then
 			leaving = true
@@ -333,7 +338,7 @@ function Table.play(stopAfter: number?, canLeave: string?): string
 		local first: any = nil
 		for bid = 1, 8 do
 			local made = button(bidRow, { Name = "Bid" .. bid, Position = UDim2.fromOffset((bid - 1) * 88, 0), Size = UDim2.fromOffset(76, 76), BackgroundColor3 = Ui.Raised, Text = tostring(bid), TextSize = 40, TextColor3 = Ui.Pale, FontFace = Ui.Heading }, bid)
-			Ui.corner(18).Parent = made
+			Ui.corner(7).Parent = made
 			if bid == advice then
 				first = made
 			end
@@ -424,6 +429,7 @@ function Table.play(stopAfter: number?, canLeave: string?): string
 		reason = "leave"
 	end
 	listening:Disconnect()
+	controller:Disconnect()
 	ContextActionService:UnbindAction(LEAVE)
 	Table.close()
 	return reason

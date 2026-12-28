@@ -183,22 +183,33 @@ do
 	local lantern = post(home, gazebo, 0, 8.4, 0, 1, 0.9, rgb(255, 222, 156), { name = "Lantern", material = M.Neon, solid = false, shadow = false })
 	Kit.light(lantern, rgb(255, 208, 146), 30, 2)
 	-- The card table and four stools.
-	post(home, gazebo, 0, 1.3, 0, 2.6, 0.9, DARKWOOD, { name = "TableLeg", material = M.Wood })
-	post(home, gazebo, 0, 2.7, 0, 0.36, 5.6, rgb(142, 106, 78), { name = "Table", material = M.Wood })
-	post(home, gazebo, 0, 2.9, 0, 0.05, 5, rgb(34, 92, 70), { name = "Felt", material = M.Fabric, solid = false, shadow = false })
+	post(home, gazebo, 0, 1.05, 0, 2.1, 0.7, DARKWOOD, { name = "TableLeg", material = M.Wood })
+	post(home, gazebo, 0, 0.1, 0, 0.2, 2.6, DARKWOOD, { name = "TableFoot", material = M.Wood })
+	post(home, gazebo, 0, 2.2, 0, 0.2, 5.4, rgb(122, 88, 62), { name = "Table", material = M.Wood })
+	post(home, gazebo, 0, 2.31, 0, 0.04, 4.9, rgb(34, 74, 58), { name = "Felt", material = M.Fabric, solid = false, shadow = false })
 	for i = 0, 3 do
 		local seat = gazebo * CFrame.Angles(0, i * math.pi / 2, 0)
-		post(home, seat, 0, 0.85, 4.7, 1.7, 0.5, rgb(50, 52, 58), { name = "StoolLeg", solid = false })
-		post(home, seat, 0, 1.72, 4.7, 0.3, 1.9, rgb(168, 60, 60), { name = "Stool", solid = false })
+		for _, a in { 0.785, 2.356, 3.927, 5.498 } do post(home, seat * CFrame.new(math.cos(a) * 0.6, 0, 4.1 + math.sin(a) * 0.6) * CFrame.Angles(math.sin(a) * 0.12, 0, math.cos(a) * -0.12), 0, 0.64, 0, 1.3, 0.16, rgb(74, 56, 42), { name = "StoolLeg", solid = false, material = M.Wood }) end
+		post(home, seat, 0, 1.34, 4.1, 0.22, 1.7, rgb(126, 88, 58), { name = "Stool", solid = false, material = M.Wood })
 	end
 	-- A speaker, snacks and drinks on the rail side.
 	add("Speaker", 5.6, 1, -5.6, 2.4, 2, 1.2, rgb(24, 26, 32), { solid = false, turn = CFrame.Angles(0, 0.7, 0) })
-	add("SpeakerRing", 5.3, 1, -5.1, 1.2, 1.2, 0.14, rgb(90, 200, 255), { solid = false, material = M.Neon, turn = CFrame.Angles(0, 0.7, 0) })
-	add("Cooler", -5.7, 0.8, -5.5, 2.6, 1.6, 1.6, rgb(200, 52, 48), { solid = false })
-	add("CoolerLid", -5.7, 1.7, -5.5, 2.7, 0.3, 1.7, rgb(244, 244, 244), { solid = false })
-	for i, spot in { { 1.9, 1.7 }, { -1.8, 1.9 }, { -1.9, -1.7 }, { 1.7, -1.9 } } do
-		post(home, gazebo, spot[1], 3.3, spot[2], 0.75, 0.42, ({ rgb(230, 60, 60), rgb(60, 150, 240), rgb(250, 190, 50), rgb(120, 214, 110) })[i], { name = "Cup", solid = false, shadow = false })
+	for _, up in { 0.62, 1.44 } do
+		part(home, { name = "SpeakerCone", shape = "Cylinder", size = V(0.1, 0.72, 0.72), at = gazebo * CFrame.new(5.6, up, -5.6) * CFrame.Angles(0, 0.7, 0) * CFrame.new(0, 0, 0.62) * CFrame.Angles(0, math.rad(90), 0), color = rgb(58, 60, 66), material = M.Fabric, solid = false, shadow = false })
 	end
+	add("SpeakerLight", 5.2, 1.9, -5.15, 0.3, 0.06, 0.06, rgb(90, 200, 255), { solid = false, shadow = false, material = M.Neon, turn = CFrame.Angles(0, 0.7, 0) })
+	do
+		local chest = Kit.looks(Kit.group("Cooler", home), "Cooler", gazebo * CFrame.new(-5.7, 0, -5.5))
+		local put = within(chest, gazebo * CFrame.new(-5.7, 0, -5.5), false)
+		put("Cooler", 0, 0.7, 0, 2.6, 1.4, 1.7, rgb(158, 40, 38))
+		put("CoolerLid", 0, 1.5, 0, 2.7, 0.26, 1.8, rgb(226, 226, 222))
+	end
+	for i, spot in { { 1.75, 1.55 }, { -1.7, 1.7 }, { -1.75, -1.55 }, { 1.6, -1.75 } } do
+		local color = ({ rgb(150, 34, 38), rgb(34, 82, 150), rgb(120, 58, 140), rgb(40, 112, 62) })[i]
+		post(home, gazebo, spot[1], 2.33 + 0.25, spot[2], 0.5, 0.27, color, { name = "Can", solid = false, shadow = false, material = M.Metal })
+		post(home, gazebo, spot[1], 2.33 + 0.505, spot[2], 0.03, 0.23, rgb(200, 203, 208), { name = "CanTop", solid = false, shadow = false, material = M.Metal })
+	end
+	add("Chips", 0.9, 2.42, 2, 0.95, 0.18, 0.7, rgb(196, 58, 40), { solid = false, shadow = false, turn = CFrame.Angles(0, 0.5, 0.06) })
 	-- The pier back to the path, sloping up to meet it.
 	local run = (shore - middle).Magnitude
 	local land = ground(shore.X, shore.Z) + 0.4
@@ -302,7 +313,8 @@ local function court(cx, cz, turn, wide, long, surround, inner, gaps)
 	fence(-w, -l, -w, l); fence(w, -l, w, l)
 	for _, z in { -l, l } do
 		if gaps then
-			fence(-w, z, gaps[1], z); fence(gaps[2], z, w, z)
+			local gap = gaps[z < 0 and 1 or 2]
+			fence(-w, z, gap[1], z); fence(gap[2], z, w, z)
 		else
 			fence(-w, z, w * 0.5, z); fence(w * 0.8, z, w, z)
 		end
@@ -318,7 +330,7 @@ local BLUEGREY, RED = rgb(108, 124, 140), rgb(168, 72, 66)
 do
 	-- Local -Z points from the entrance end to the far end, which is the way the chase
 	-- crosses it. The openings line up with the route.
-	local frame, add, paint = court(278, -152.7, 180 + math.deg(math.atan2(0.63, 0.77)) + 180, 43, 95, BLUEGREY, { 42, 94, BLUEGREY }, { 0.6, 17.6 })
+	local frame, add, paint = court(278, -152.7, 180 + math.deg(math.atan2(0.63, 0.77)) + 180, 43, 95, BLUEGREY, { 42, 94, BLUEGREY }, { { -5.4, 14 }, { -1.8, 17.2 } })
 	paint(0, 0, 40, 0.3, white, 0.05); paint(-20, 0, 0.3, 90, white, 0.05); paint(20, 0, 0.3, 90, white, 0.05)
 	for i = 0, 23 do
 		local a = i * math.pi / 12
@@ -361,11 +373,12 @@ do
 	local y = ground(212, -147) + 0.4
 	local at = CFrame.new(212, y, -147) * CFrame.Angles(0, math.rad(42), 0)
 	part(floor, { name = "Bark", size = V(31, 1.4, 28), at = at * CFrame.new(0, -0.7, 0), color = rgb(128, 92, 66), material = M.Ground, shadow = false })
-	local add = within(scenery, at, true)
+	local yard = Kit.looks(Kit.group("Playground", scenery), "Playground", at)
+	local add = within(yard, at, true)
 	local teal, yellow, purple = rgb(60, 170, 170), rgb(250, 196, 60), rgb(130, 88, 190)
-	for _, x in { -3, 3 } do for _, z in { -3, 3 } do post(scenery, at, x, 5, z, 10, 0.6, teal, { name = "PlayPost" }) end end
+	for _, x in { -3, 3 } do for _, z in { -3, 3 } do post(yard, at, x, 5, z, 10, 0.6, teal, { name = "PlayPost" }) end end
 	add("Platform", 0, 4.4, 0, 6.6, 0.4, 6.6, purple)
-	Kit.pyramid(scenery, at * CFrame.new(0, 9.8, 0), 4.6, 3, yellow, M.SmoothPlastic)
+	Kit.pyramid(yard, at * CFrame.new(0, 9.8, 0), 4.6, 3, yellow, M.SmoothPlastic)
 	add("Slide", 0, 2.4, -7.2, 2.6, 0.3, 9.4, yellow, { turn = CFrame.Angles(math.rad(-27), 0, 0) })
 	for _, x in { -1.3, 1.3 } do add("SlideSide", x, 2.8, -7.2, 0.2, 0.9, 9.4, yellow, { turn = CFrame.Angles(math.rad(-27), 0, 0) }) end
 	for i = 1, 4 do add("Rung", 0, i, 3.6 + (4 - i) * 0.2, 2.6, 0.2, 0.3, teal) end
@@ -490,9 +503,12 @@ for i, t in world.trees do
 	end
 	if clear then Homes.tree(scenery, t, i < 190) end
 end
-local paints = { rgb(232, 234, 238), rgb(26, 28, 34), rgb(120, 126, 136), rgb(170, 40, 44), rgb(44, 74, 128), rgb(196, 200, 206), rgb(66, 74, 70), rgb(214, 110, 44) }
+-- The color of each block car, and the model that stands in for it.
+local garage = { { rgb(222, 223, 220), "SedanWhite" }, { rgb(24, 25, 28), "SedanBlack" }, { rgb(82, 86, 91), "SedanGray" }, { rgb(158, 162, 168), "HatchSilver" }, { rgb(34, 50, 88), "HatchBlue" },
+	{ rgb(112, 22, 24), "HatchRed" }, { rgb(26, 27, 30), "SuvBlack" }, { rgb(56, 66, 54), "SuvGreen" }, { rgb(218, 219, 214), "TruckWhite" }, { rgb(26, 34, 54), "TruckNavy" }, { rgb(98, 18, 20), "TruckRed" } }
 for _, c in world.cars do
-	Rides.car(scenery, CFrame.new(c[1], ground(c[1], c[2]) + 0.1, c[2]) * CFrame.Angles(0, math.rad(c[4] - 90), 0), paints[1 + math.floor(rng() * #paints)], false)
+	local kind = garage[1 + math.floor(rng() ^ 1.2 * #garage)]
+	Rides.car(scenery, CFrame.new(c[1], ground(c[1], c[2]) + 0.1, c[2]) * CFrame.Angles(0, math.rad(c[4] - 90), 0), kind[1], false, kind[2])
 end
 do
 	local put = {}
@@ -521,6 +537,96 @@ do
 	for _, l in world.paths do along(l, 7) end
 	for _, l in world.roads do along(l, 24) end
 	print(#put .. " lamps")
+end
+
+-- Benches by the lake, hydrants, stop signs and trash carts at the curb.
+do
+	local street = Kit.group("Street", scenery, "Folder")
+	local function free(x, z, room)
+		local on = cover(x, z)
+		if on == "b" or on == "e" or on == "f" or on == "g" or fromRoute(x, z) < room then return false end
+		for _, b in world.buildings do
+			local p = (CFrame.new(b[2], 0, b[3]) * CFrame.Angles(0, math.rad(b[4]), 0)):PointToObjectSpace(V(x, 0, z))
+			if math.abs(p.X) < b[5] / 2 + 3 and math.abs(p.Z) < b[6] / 2 + 5 then return false end
+		end
+		for _, t in world.trees do if (t[1] - x) ^ 2 + (t[2] - z) ^ 2 < 25 then return false end end
+		for _, c in world.cars do if (c[1] - x) ^ 2 + (c[2] - z) ^ 2 < 144 then return false end end
+		return (x - 278) ^ 2 + (z + 152) ^ 2 > 60 ^ 2 and (x - 261) ^ 2 + (z + 90) ^ 2 > 62 ^ 2
+	end
+	-- Walks along the way out, putting something down beside it every so often.
+	local count = 0
+	local function line(from, to, every, out, what)
+		local last = -math.huge
+		for i = math.max(2, math.floor(from * #routeAt)), math.min(#routeAt - 1, math.floor(to * #routeAt)) do
+			if i - last >= every then
+				local along = (routeAt[i + 1] - routeAt[i - 1]) * V(1, 0, 1)
+				if along.Magnitude > 0.1 then
+					local side = along.Unit:Cross(Vector3.yAxis)
+					for _, s in (i % 2 == 0 and { 1, -1 } or { -1, 1 }) do
+						local spot = routeAt[i] + side * s * out
+						if free(spot.X, spot.Z, out - 1.5) then
+							local feet = V(spot.X, ground(spot.X, spot.Z), spot.Z)
+							what(CFrame.lookAt(feet, feet - side * s)) -- facing the way
+							last, count = i, count + 1
+							break
+						end
+					end
+				end
+			end
+		end
+	end
+	local iron, slat = rgb(36, 38, 40), rgb(126, 94, 66)
+	line(0.05, 0.36, 26, 12.5, function(at)
+		local m = Kit.looks(Kit.group("Bench", street), "Bench", at)
+		local add = within(m, at, true)
+		for _, z in { -0.62, -0.2, 0.22, 0.64 } do add("Slat", 0, 1.42, z, 6.2, 0.13, 0.36, slat, { material = M.Wood, shadow = false }) end
+		for _, y in { 1.95, 2.4, 2.85 } do add("Slat", 0, y, 0.86 + (y - 1.7) * 0.22, 6.2, 0.34, 0.12, slat, { material = M.Wood, shadow = false, turn = CFrame.Angles(0.22, 0, 0) }) end
+		for _, x in { -2.6, 2.6 } do
+			add("Leg", x, 0.7, -0.55, 0.16, 1.4, 0.16, iron, { material = M.Metal, shadow = false })
+			add("Leg", x, 1.5, 0.95, 0.16, 3, 0.16, iron, { material = M.Metal, shadow = false, turn = CFrame.Angles(0.12, 0, 0) })
+			add("Arm", x, 2.1, 0.1, 0.14, 0.14, 1.6, iron, { material = M.Metal, shadow = false })
+		end
+	end)
+	line(0.4, 1, 60, 17.5, function(at)
+		local m = Kit.looks(Kit.group("Hydrant", street), "Hydrant", at)
+		local red = rgb(142, 32, 28)
+		post(m, at, 0, 0.9, 0, 1.8, 0.7, red, { name = "Barrel", material = M.Metal })
+		post(m, at, 0, 0.12, 0, 0.24, 1.1, red, { name = "Flange", material = M.Metal, shadow = false })
+		post(m, at, 0, 1.7, 0, 0.2, 0.95, red, { name = "Collar", material = M.Metal, shadow = false })
+		part(m, { name = "Bonnet", shape = "Ball", size = V(0.76, 0.76, 0.76), at = at * CFrame.new(0, 1.9, 0), color = red, material = M.Metal, shadow = false })
+		part(m, { name = "Cap", shape = "Cylinder", size = V(1.1, 0.34, 0.34), at = at * CFrame.new(0, 1.25, 0), color = red, material = M.Metal, shadow = false })
+	end)
+	line(0.37, 0.46, 9, 16.5, function(at)
+		for k, one in { "Trash", "Recycling" } do
+			local here = at * CFrame.new(k * 2.7 - 4, 0, 0)
+			local m = Kit.looks(Kit.group(one, street), one, here)
+			local add = within(m, here, true)
+			local color = k == 1 and rgb(38, 62, 48) or rgb(32, 74, 132)
+			add("Bin", 0, 1.75, 0, 2, 2.9, 2, color, { material = M.Plastic })
+			add("Lid", 0, 3.3, 0, 2.3, 0.26, 2.4, shade(color, 0.8), { material = M.Plastic, shadow = false })
+		end
+	end)
+	-- Stop signs where the lake road meets the others.
+	for _, spot in { { 0.455, 1 }, { 0.6, -1 }, { 0.93, 1 } } do
+		local i = math.floor(spot[1] * #routeAt)
+		local along = ((routeAt[i + 2] - routeAt[i - 2]) * V(1, 0, 1)).Unit
+		local side = along:Cross(Vector3.yAxis) * spot[2]
+		for out = 18, 30, 3 do
+			local at = routeAt[i] + side * out
+			if free(at.X, at.Z, 15) then
+				local feet = V(at.X, ground(at.X, at.Z), at.Z)
+				local frame = CFrame.lookAt(feet, feet - along)
+				local m = Kit.looks(Kit.group("StopSign", street), "StopSign", frame)
+				post(m, frame, 0, 4, 0.1, 8, 0.2, rgb(140, 144, 146), { name = "SignPost", material = M.Metal })
+				-- Three boxes turned over each other make the eight sides.
+				for k = 0, 3 do part(m, { name = "Octagon", size = V(2.5, 1.036, 0.08), at = frame * CFrame.new(0, 7.2, -0.04) * CFrame.Angles(0, 0, k * math.pi / 4), color = rgb(166, 26, 30), solid = false, shadow = false }) end
+				Kit.sign(part(m, { name = "Face", size = V(2.4, 1, 0.02), at = frame * CFrame.new(0, 7.2, -0.1), color = rgb(166, 26, 30), solid = false, shadow = false }), "Front", "STOP", rgb(240, 240, 240), 40)
+				count += 1
+				break
+			end
+		end
+	end
+	print(count .. " street things")
 end
 
 -- Where players start: on the lake path, looking toward the gazebo.
@@ -552,10 +658,10 @@ fs.writeFile("build/Route.luau", "-- Written by course/build-map.luau: the way o
 fs.writeFile("build/Map.rbxm", roblox.serializeModel({ map }))
 local cast = People.models()
 fs.writeFile("build/Crew.rbxm", roblox.serializeModel({ cast }))
-local garage = Kit.group("Rides", nil, "Folder")
-Rides.van(garage)
-Rides.cruiser(garage)
-fs.writeFile("build/Rides.rbxm", roblox.serializeModel({ garage }))
+local rides = Kit.group("Rides", nil, "Folder")
+Rides.van(rides)
+Rides.cruiser(rides)
+fs.writeFile("build/Rides.rbxm", roblox.serializeModel({ rides }))
 
 local function dump(root)
 	local out = {}
@@ -570,11 +676,11 @@ local function dump(root)
 end
 local seen = {}
 for _, p in dump(map) do seen[p.name] = (seen[p.name] or 0) + 1 end
-fs.writeFile("build/map.json", serde.encode("json", { parts = dump(map), crew = dump(cast), rides = dump(garage), H = world.H, M = world.M, route = world.route, drive = world.drive, lakes = world.lakes, gazebo = { gazebo:GetComponents() } }))
+fs.writeFile("build/map.json", serde.encode("json", { parts = dump(map), crew = dump(cast), rides = dump(rides), H = world.H, M = world.M, route = world.route, drive = world.drive, lakes = world.lakes, gazebo = { gazebo:GetComponents() } }))
 local top = {}
 for name, n in seen do table.insert(top, { name, n }) end
 table.sort(top, function(a, b) return a[2] > b[2] end)
 local text = {}
 for i = 1, 12 do table.insert(text, top[i][1] .. " " .. top[i][2]) end
 print(#dump(map) .. " parts: " .. table.concat(text, ", "))
-print("crew parts", #dump(cast), "ride parts", #dump(garage))
+print("crew parts", #dump(cast), "ride parts", #dump(rides))

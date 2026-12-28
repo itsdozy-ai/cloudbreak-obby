@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Ground = require(script.Parent.Ground)
+local Models = require(script.Parent.Models)
 local Profiles = require(script.Parent.Profiles)
 local Wardrobe = require(script.Parent.Wardrobe)
 
@@ -177,6 +178,7 @@ game:BindToClose(function()
 	end
 end)
 
+task.spawn(Models.load, (workspace :: any).Map)
 local ok, problem = pcall(Ground.build)
 if not ok then
 	warn("The land did not finish", problem)

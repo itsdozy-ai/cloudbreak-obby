@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Faces = require(script.Parent.Faces)
 local Feedback = require(script.Parent.Feedback)
+local Figure = require(script.Parent.Figure)
 local Hud = require(script.Parent.Hud)
 local Music = require(script.Parent.Music)
 local Panel = require(script.Parent.Panel)
@@ -24,6 +25,7 @@ local remotes: any = ReplicatedStorage:WaitForChild("Remotes")
 while player:GetAttribute("Ready") == nil do
 	player:GetAttributeChangedSignal("Ready"):Wait()
 end
+Figure.ready(20) -- for the server to have everybody's looks
 
 local root = Hud.start(playerGui)
 Music.start(player:GetAttribute("Music") ~= false, function(song, genre)
@@ -46,7 +48,8 @@ for i, friend in Config.Friends do
 	button.Parent = row
 	button.Position = UDim2.fromOffset((i - 1) * 280, 0)
 	button.Size = UDim2.fromOffset(268, 440)
-	Faces.portrait(friend.Name, UDim2.fromOffset(248, 356), button, true).Position = UDim2.fromOffset(10, 10)
+	local portrait = Faces.portrait(friend.Name, UDim2.fromOffset(248, 356), button, true)
+	portrait.Position = UDim2.fromOffset(10, 10)
 	Ui.text({ Name = "Who", Text = friend.Name, TextSize = 38, FontFace = Ui.Heading, TextColor3 = friend.Color, Position = UDim2.new(0, 0, 1, -68), Size = UDim2.new(1, 0, 0, 60), Parent = button })
 end
 pick:text("The other three are played by the computer.", 24, nil, Ui.Muted)
@@ -78,9 +81,9 @@ end
 setting("Music", "Music")
 setting("Voices", "Voices")
 setting("Vibration", "Controller rumble")
-menu:text("Map data: Overture Maps Foundation, OpenStreetMap contributors and USGS.", 20, nil, Ui.Muted)
+menu:text("Map: Overture Maps, OpenStreetMap contributors, USGS. Motion capture: mocap.cs.cmu.edu.", 20, nil, Ui.Muted)
 
-local menuButton = Ui.create("TextButton", { Name = "Menu", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(150, 52), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.2, Text = "Menu", TextSize = 25, TextColor3 = Ui.Pale, FontFace = Ui.Body, Selectable = false, Parent = root }, { Ui.corner(16) })
+local menuButton = Ui.create("TextButton", { Name = "Menu", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(150, 52), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.2, Text = "Menu", TextSize = 25, TextColor3 = Ui.Pale, FontFace = Ui.Body, Selectable = false, Parent = root }, { Ui.corner(6) })
 local function toggle()
 	if menu:isOpen() then
 		menu:hide()
@@ -101,6 +104,7 @@ local hero = player:GetAttribute("Hero")
 Talk.setYou(if type(hero) == "string" then hero else Config.Friends[1].Name)
 Story.begin(root, playerGui, remotes, (player:GetAttribute("Escapes") or 0) > 0)
 
+local input = game:GetService("UserInputService")
 RunService.PreRender:Connect(function(delta)
 	Story.step(math.min(delta, 0.1))
 	Hud.step()
@@ -109,7 +113,7 @@ RunService.PreRender:Connect(function(delta)
 	if menuButton.Visible ~= free then
 		menuButton.Visible = free
 	end
-	menuButton.Text = if game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.Gamepad then "Y: Menu" else "Menu"
+	menuButton.Text = if input.PreferredInput == Enum.PreferredInput.Gamepad then "Y: Menu" else "Menu"
 end)
 
 if type(hero) ~= "string" then

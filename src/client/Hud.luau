@@ -62,13 +62,13 @@ function Hud.start(playerGui: Instance)
 		BackgroundTransparency = 0.12,
 		Visible = false,
 		Parent = root,
-	}, { Ui.corner(22) })
+	}, { Ui.corner(9) })
 	captionFace = Ui.create("Frame", { Name = "Face", Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(104, 104), BackgroundTransparency = 1, Parent = caption })
 	captionName = Ui.text({ Name = "Who", Position = UDim2.fromOffset(134, 12), Size = UDim2.new(1, -154, 0, 34), TextSize = 28, FontFace = Ui.Heading, TextXAlignment = Enum.TextXAlignment.Left, Parent = caption })
 	captionText = Ui.text({ Name = "Words", Position = UDim2.fromOffset(134, 46), Size = UDim2.new(1, -154, 0, 72), TextSize = 29, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Parent = caption })
 
 	objective = Ui.create("Frame", { Name = "Objective", Position = UDim2.fromOffset(8, 64), Size = UDim2.fromOffset(470, 58), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.2, Visible = false, Parent = root }, {
-		Ui.corner(16),
+		Ui.corner(6),
 		Ui.create("Frame", { Name = "Mark", Position = UDim2.fromOffset(16, 21), Size = UDim2.fromOffset(16, 16), Rotation = 45, BackgroundColor3 = Ui.Gold, BorderSizePixel = 0 }),
 	})
 	objectiveText = Ui.text({ Name = "What", Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -60, 1, 0), TextSize = 27, TextXAlignment = Enum.TextXAlignment.Left, Parent = objective })
@@ -83,8 +83,8 @@ function Hud.start(playerGui: Instance)
 	outline(5).Parent = bigText
 	smallText = Ui.text({ Name = "Detail", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 166), Size = UDim2.new(1, 0, 0, 44), TextSize = 34, Parent = big })
 
-	meter = Ui.create("Frame", { Name = "Meter", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 38), Size = UDim2.fromOffset(640, 22), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.15, Visible = false, Parent = root }, { Ui.corner(11) })
-	meterFill = Ui.create("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.Gold, Parent = meter }, { Ui.corner(11) })
+	meter = Ui.create("Frame", { Name = "Meter", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 38), Size = UDim2.fromOffset(640, 22), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.15, Visible = false, Parent = root }, { Ui.corner(4) })
+	meterFill = Ui.create("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Ui.Gold, Parent = meter }, { Ui.corner(4) })
 	local function marker(name: string, text: string, color: Color3): any
 		return Ui.text({ Name = name, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0, 0, 1, 4), Size = UDim2.fromOffset(110, 26), Text = text, TextSize = 22, TextColor3 = color, Parent = meter }, nil)
 	end
@@ -94,7 +94,7 @@ function Hud.start(playerGui: Instance)
 	marker("Goal", "The ride", Config.Others.Driver.Color).Position = UDim2.new(1, 0, 1, 4)
 	cards = Ui.text({ Name = "Cards", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, 64, 0.5, 0), Size = UDim2.fromOffset(220, 34), TextSize = 27, TextXAlignment = Enum.TextXAlignment.Left, Parent = meter })
 
-	hint = Ui.create("Frame", { Name = "Hint", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromOffset(560, 92), BackgroundColor3 = Ui.Gold, Visible = false, Parent = root }, { Ui.corner(20) })
+	hint = Ui.create("Frame", { Name = "Hint", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromOffset(560, 92), BackgroundColor3 = Ui.Gold, Visible = false, Parent = root }, { Ui.corner(8) })
 	hintText = Ui.text({ Name = "Do", Size = UDim2.fromScale(1, 1), TextSize = 52, TextColor3 = Ui.Ink, FontFace = Ui.Loud, Parent = hint })
 	prompt = Ui.create("Frame", { Name = "Prompt", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -166), Size = UDim2.fromOffset(900, 46), BackgroundTransparency = 1, Visible = false, Parent = root })
 	promptText = Ui.text({ Name = "Keys", Size = UDim2.fromScale(1, 1), TextSize = 27, Parent = prompt })
