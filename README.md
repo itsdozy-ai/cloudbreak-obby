@@ -29,6 +29,7 @@ After you get away once, you can skip straight to the run or just play spades.
 ## What is in here
 
 - `course/`: builds the neighborhood, the people and the cars from code. `world.json` holds the survey: ground heights, buildings, trees, paths, lakes and the route.
+- `course/crew/`: where every part of every person goes, made by `models/clay.py`.
 - `models/`: makes the detailed people, cars, trees and street things. See `models/README.md`.
 - `src/client/`: the story, the card table, the chase, animation, voices, music and menus.
 - `src/server/`: the land, characters, saving, and loading the detailed models.

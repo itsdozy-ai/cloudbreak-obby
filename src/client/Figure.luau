@@ -4,7 +4,7 @@
 -- `at` is where their feet are, and they face along its LookVector.
 --
 -- Looks come from ReplicatedStorage.Models once the server has loaded them, and
--- from the plain part-built ones in Crew until then.
+-- from the ones made of rounded parts in Crew until then.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,7 +14,7 @@ local Figure = {}
 Figure.__index = Figure
 
 export type Pose = { [string]: CFrame }
-type Item = { part: BasePart, joint: string, rest: CFrame, face: string?, fist: boolean?, open: boolean?, eye: boolean?, sit: boolean?, stand: boolean? }
+type Item = { part: BasePart, joint: string, rest: CFrame, face: string?, fist: boolean?, open: boolean?, eye: boolean?, sit: boolean?, stand: boolean?, fine: boolean?, clear: number }
 
 local crew = ReplicatedStorage:WaitForChild("Crew")
 
@@ -24,15 +24,6 @@ local JOINTS = {
 	{ "ArmL", "Chest" }, { "ArmR", "Chest" }, { "ForeL", "ArmL" }, { "ForeR", "ArmR" }, { "HandL", "ForeL" }, { "HandR", "ForeR" },
 	{ "LegL", "" }, { "LegR", "" }, { "ShinL", "LegL" }, { "ShinR", "LegR" }, { "FootL", "ShinL" }, { "FootR", "ShinR" },
 } :: { { string } }
--- Where the joints are on a part-built figure.
-local PLAIN = {
-	Body = Vector3.new(0, 2.1, 0), Chest = Vector3.new(0, 2.5, 0), Head = Vector3.new(0, 4.05, 0),
-	ArmL = Vector3.new(-1.42, 3.85, 0), ArmR = Vector3.new(1.42, 3.85, 0), ForeL = Vector3.new(-1.42, 3.06, 0), ForeR = Vector3.new(1.42, 3.06, 0),
-	HandL = Vector3.new(-1.42, 2.3, 0), HandR = Vector3.new(1.42, 2.3, 0),
-	LegL = Vector3.new(-0.52, 2.1, 0), LegR = Vector3.new(0.52, 2.1, 0), ShinL = Vector3.new(-0.52, 1.18, 0), ShinR = Vector3.new(0.52, 1.18, 0),
-	FootL = Vector3.new(-0.52, 0.2, 0), FootR = Vector3.new(0.52, 0.2, 0),
-} :: { [string]: Vector3 }
-
 local A = CFrame.Angles
 local sin, abs = math.sin, math.abs
 local STILL = CFrame.new()
@@ -254,14 +245,11 @@ local WORDS = { "Ah", "Ee", "Oh", "Rest", "Ah", "Oh", "Ee", "Ah", "Rest", "Ee" }
 
 ---------------------------------------------------------------- the figure
 
--- The model somebody is drawn from, and whether it is a real one.
-function Figure.look(name: string): (Instance?, boolean)
+-- The model somebody is drawn from.
+function Figure.look(name: string): Instance?
 	local models = ReplicatedStorage:FindFirstChild("Models")
-	local real = models and models:FindFirstChild(name)
-	if real and real:GetAttribute("Body") then
-		return real, true
-	end
-	return crew:FindFirstChild(name), false
+	local detailed = models and models:FindFirstChild(name)
+	return if detailed and detailed:GetAttribute("Body") then detailed else crew:FindFirstChild(name)
 end
 
 -- Waits for the server to have finished loading looks, but not forever.
@@ -295,20 +283,19 @@ function Figure.new(name: string, parent: Instance): any
 	self.face, self.grip, self.down = "", "", false
 	self.blinkAt = os.clock() + math.random() * 4
 
-	local look, real = Figure.look(name)
+	local look = Figure.look(name)
 	assert(look, "Nobody called " .. name)
-	self.real = real
-	self.pivot = if real then {} else PLAIN
-	if real then
-		for _, joint in JOINTS do
-			self.pivot[joint[1]] = look:GetAttribute(joint[1]) :: Vector3
-		end
+	self.look = look
+	self.far, self.lookedAt = false, 0 -- too far away for small details, and when that was last checked
+	self.pivot = {}
+	for _, joint in JOINTS do
+		self.pivot[joint[1]] = look:GetAttribute(joint[1]) :: Vector3
 	end
 	local pivot = self.pivot
 	self.hip = pivot.Body.Y
 	self.knee = pivot.ShinL.Y
 	self.upper = (pivot.LegL - pivot.ShinL).Magnitude
-	self.thigh = if real then self.hip * 0.09 else 0.43
+	self.thigh = self.hip * 0.09
 	self.faces, self.fists = {}, false
 
 	self.model = Instance.new("Model")
@@ -317,9 +304,6 @@ function Figure.new(name: string, parent: Instance): any
 		if part:IsA("BasePart") then
 			local copy = part:Clone()
 			local joint = part:GetAttribute("Joint") :: string
-			if not real and joint == "Body" then
-				joint = "Chest" -- part-built people have one piece for hips and chest
-			end
 			local face, fist = part:GetAttribute("Face") :: string?, part:GetAttribute("Fist") == true
 			if face then
 				self.faces[face] = true
@@ -328,10 +312,8 @@ function Figure.new(name: string, parent: Instance): any
 			copy.Parent = self.model
 			table.insert(self.items, { part = copy, joint = joint, rest = CFrame.new(-pivot[if joint == "Seat" then "Body" else joint]) * part.CFrame, face = face, fist = fist,
 				open = not fist and (part.Name == "SkinHandL" or part.Name == "SkinHandR"), eye = part:GetAttribute("Eye") == true,
-				sit = part:GetAttribute("Sit") == true, stand = part:GetAttribute("Stand") == true })
-			if part.Name == "Mouth" then
-				self.mouth, self.mouthSize = copy, copy.Size
-			end
+				sit = part:GetAttribute("Sit") == true, stand = part:GetAttribute("Stand") == true,
+				fine = part:GetAttribute("Fine") == true, clear = if face or fist then 0 else part.Transparency })
 		end
 	end
 	self:refresh()
@@ -355,8 +337,12 @@ function Figure:refresh()
 		elseif item.sit or item.stand then
 			show = self.down == (item.sit == true)
 		end
-		if item.face or item.fist or item.open or item.sit or item.stand then
-			item.part.Transparency = if show then 0 else 1
+		show = show and not (item.fine and self.far)
+		if item.face or item.fist or item.open or item.sit or item.stand or item.fine then
+			local clear = if show then item.clear else 1
+			if item.part.Transparency ~= clear then
+				item.part.Transparency = clear
+			end
 		end
 		if show then
 			table.insert(self.parts, item.part)
@@ -369,7 +355,7 @@ end
 -- Attaches another part. `rest` is where it sits when the figure stands at the
 -- origin with its arms down.
 function Figure:add(part: BasePart, joint: string, rest: CFrame)
-	table.insert(self.items, { part = part, joint = joint, rest = CFrame.new(-self.pivot[joint]) * rest })
+	table.insert(self.items, { part = part, joint = joint, rest = CFrame.new(-self.pivot[joint]) * rest, clear = 0 })
 	self:refresh()
 end
 
@@ -483,31 +469,30 @@ function Figure:step(delta: number, quick: boolean?)
 
 	-- Faces: talking, blinking and moods.
 	local talking = clock < self.talkUntil
-	if self.real then
-		local face = MOODS[self.move] or "Rest"
-		if talking then
-			face = WORDS[math.floor(now * 8.5) % #WORDS + 1]
-		elseif clock > self.blinkAt then
-			if clock > self.blinkAt + 0.13 then
-				self.blinkAt = clock + 1.6 + math.random() * 4
-			elseif face == "Rest" then
-				face = "Blink"
-			end
+	local face = MOODS[self.move] or "Rest"
+	if talking then
+		face = WORDS[math.floor(now * 8.5) % #WORDS + 1]
+	elseif clock > self.blinkAt then
+		if clock > self.blinkAt + 0.13 then
+			self.blinkAt = clock + 1.6 + math.random() * 4
+		elseif face == "Rest" then
+			face = "Blink"
 		end
-		if not self.faces[face] then
-			face = "Rest"
-		end
-		local grip = if self.reaching then "" else GRIPS[self.move] or ""
-		local down = SEATED[self.move] == true
-		if face ~= self.face or grip ~= self.grip or down ~= self.down then
-			self.face, self.grip, self.down = face, grip, down
-			self:refresh()
-		end
-	elseif self.mouth then
-		local size = if talking and math.floor(now * 9) % 2 == 0 then self.mouthSize + Vector3.new(0, 0.12, 0.04) else self.mouthSize
-		if self.mouth.Size ~= size then
-			self.mouth.Size = size
-		end
+	end
+	if not self.faces[face] then
+		face = "Rest"
+	end
+	local grip = if self.reaching then "" else GRIPS[self.move] or ""
+	local down = SEATED[self.move] == true
+	local far = self.far
+	if clock > self.lookedAt + 0.4 then
+		self.lookedAt = clock
+		local away = (workspace.CurrentCamera.CFrame.Position - self.at.Position).Magnitude
+		far = away > (if far then 40 else 46)
+	end
+	if face ~= self.face or grip ~= self.grip or down ~= self.down or far ~= self.far then
+		self.face, self.grip, self.down, self.far = face, grip, down, far
+		self:refresh()
 	end
 
 	local places, rests = self.places, self.rests

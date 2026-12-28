@@ -54,7 +54,7 @@ local function dump(name)
 			local reach = p.Size.Magnitude / 2
 			if away.Magnitude - reach < 230 and away:Dot(look) + reach > 0 and unseen(p) ~= 1 then
 				local light = p:FindFirstChildOfClass("PointLight")
-				table.insert(parts, { n = p.Name, g = p.Parent.Name, mesh = p:GetAttribute("Mesh"), shape = p.ClassName == "WedgePart" and "Wedge" or p.ClassName == "MeshPart" and "Mesh" or p.Shape.Name, size = { p.Size.X, p.Size.Y, p.Size.Z },
+				table.insert(parts, { n = p.Name, g = p.Parent.Name, mesh = p:GetAttribute("Mesh"), shape = p.ClassName == "WedgePart" and "Wedge" or p.ClassName == "MeshPart" and "Mesh" or p:FindFirstChildOfClass("SpecialMesh") and "Ball" or p.Shape.Name, size = { p.Size.X, p.Size.Y, p.Size.Z },
 					cf = { p.CFrame:GetComponents() }, color = { p.Color.R, p.Color.G, p.Color.B }, material = p.Material.Name, clear = p.Transparency, light = light and light.Range or nil, bulb = p.Name == "Bulb" and p.Parent.Name:sub(1, 7) == "Officer" })
 			end
 		end

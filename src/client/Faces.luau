@@ -10,8 +10,8 @@ local Ui = require(script.Parent.Ui)
 
 local Faces = {}
 
--- What moves when somebody talks: a mouth part, or a whole set of faces.
-type Talker = { mouth: BasePart?, size: Vector3, faces: { [string]: { BasePart } }, now: string }
+-- The faces somebody can pull, and the one showing.
+type Talker = { faces: { [string]: { BasePart } }, now: string }
 
 local WORDS = { "Ah", "Ee", "Oh", "Rest", "Ah", "Oh", "Ee", "Ah", "Rest", "Ee" }
 
@@ -22,20 +22,14 @@ local talkUntil = 0
 
 -- `whole` shows them head to toe.
 function Faces.portrait(name: string, size: UDim2, parent: Instance, whole: boolean?): (any, Talker)
-	local look, real = Figure.look(Config.Figures[name] or name)
+	local look = Figure.look(Config.Figures[name] or name)
 	assert(look, "Nobody called " .. name)
 	local camera = Instance.new("Camera")
-	camera.FieldOfView = if whole then 30 elseif real then 26 else 34
-	if real then
-		local neck = look:GetAttribute("Head") :: Vector3
-		camera.CFrame = if whole
-			then CFrame.lookAt(Vector3.new(2.6, neck.Y * 0.8, -12.8), Vector3.new(0, neck.Y * 0.6, 0))
-			else CFrame.lookAt(Vector3.new(0.7, neck.Y + 0.62, -3.5), Vector3.new(0, neck.Y + 0.36, 0))
-	else
-		camera.CFrame = if whole
-			then CFrame.lookAt(Vector3.new(2.6, 4.6, -12.6), Vector3.new(0, 3.05, 0))
-			else CFrame.lookAt(Vector3.new(0.9, 5.15, -5), Vector3.new(0, 4.78, 0))
-	end
+	camera.FieldOfView = if whole then 30 else 26
+	local neck = look:GetAttribute("Head") :: Vector3
+	camera.CFrame = if whole
+		then CFrame.lookAt(Vector3.new(2.6, neck.Y * 0.8, -12.8), Vector3.new(0, neck.Y * 0.6, 0))
+		else CFrame.lookAt(Vector3.new(0.7, neck.Y + 0.62, -3.5), Vector3.new(0, neck.Y + 0.36, 0))
 	local frame = Ui.create("ViewportFrame", {
 		Name = name,
 		Size = size,
@@ -47,7 +41,7 @@ function Faces.portrait(name: string, size: UDim2, parent: Instance, whole: bool
 		Parent = parent,
 	}, { Ui.corner(6) })
 	camera.Parent = frame
-	local talker: Talker = { mouth = nil, size = Vector3.zero, faces = {}, now = "Rest" }
+	local talker: Talker = { faces = {}, now = "Rest" }
 	for _, part in look:GetChildren() do
 		if part:IsA("BasePart") and not part:GetAttribute("Fist") and not part:GetAttribute("Sit") then
 			local copy = part:Clone()
@@ -56,9 +50,6 @@ function Faces.portrait(name: string, size: UDim2, parent: Instance, whole: bool
 				copy.Transparency = if face == "Rest" then 0 else 1
 				talker.faces[face] = talker.faces[face] or {}
 				table.insert(talker.faces[face], copy)
-			end
-			if part.Name == "Mouth" then
-				talker.mouth, talker.size = copy, copy.Size
 			end
 			copy.Parent = frame
 		end
@@ -93,13 +84,7 @@ function Faces.step()
 		return
 	end
 	local now = os.clock()
-	if talker.mouth then
-		local open = now < talkUntil and math.floor(now * 9) % 2 == 0
-		local size = if open then talker.size + Vector3.new(0, 0.12, 0.04) else talker.size
-		if talker.mouth.Size ~= size then
-			talker.mouth.Size = size
-		end
-	elseif talker.faces.Rest then
+	if talker.faces.Rest then
 		local face = if now < talkUntil then WORDS[math.floor(now * 8.5) % #WORDS + 1] elseif now % 3.4 < 0.13 then "Blink" else "Rest"
 		if face ~= talker.now and talker.faces[face] then
 			for _, part in talker.faces[talker.now] do

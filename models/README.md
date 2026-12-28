@@ -2,6 +2,10 @@
 
 Python that makes the realistic people, cars, trees and street things. The game works without them: until they are uploaded, everything is built from plain parts.
 
+## The people made of plain parts
+
+`python clay.py out kyree damari mike raman officera officerb officerc neighbor driver` looks at the detailed people and works out which few hundred rounded parts come closest to each. It writes `course/crew/*.json`, which `course/people.luau` turns into the people the game uses until the detailed ones are uploaded. It needs `jax` too, and has to run again whenever the detailed people change.
+
 ## Making them
 
 You need Python with `bpy`, `numpy`, `scipy`, `trimesh` and `pillow`, plus:

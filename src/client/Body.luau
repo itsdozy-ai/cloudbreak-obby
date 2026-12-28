@@ -64,10 +64,10 @@ local function follow(who: Player, character: Model, delta: number): boolean
 		return false
 	end
 	local figure = drawn[who]
-	if not figure or figure.name ~= hero or not figure.real then
+	local look = Figure.look(hero)
+	if not figure or figure.look ~= look then
 		undraw(who)
-		local look, real = Figure.look(hero)
-		if not look or not real then
+		if not look then
 			return false
 		end
 		figure = Figure.new(hero, crowd)
