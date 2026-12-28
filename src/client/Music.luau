@@ -22,6 +22,9 @@ local fade = 1
 local waiting, stuck, lastPosition = 0, 0, 0
 local loading = 0 -- how long the next song has been loading
 local volume = Config.Music.Volume
+local quietUntil = 0
+local level = 1
+local push = false
 local onSong: (song: Songs.Song, genre: string) -> () = function() end
 
 -- Every song in the genre once, in a new order, then again.
@@ -78,8 +81,24 @@ function Music.set(on: boolean)
 	volume = if on then Config.Music.Volume else 0
 end
 
-function Music.skip()
-	change()
+-- Turns the music down while somebody is speaking.
+function Music.duck(seconds: number)
+	quietUntil = math.max(quietUntil, os.clock() + seconds)
+end
+
+-- Something with more push for the chase, or back to the usual rotation.
+function Music.chase(on: boolean)
+	push = on
+	if on then
+		table.clear(queue)
+		for _, track in Songs[1].Songs do
+			if track.Name == "Run" or track.Name == "Get Em" then
+				table.insert(queue, track)
+			end
+		end
+		upNext = nil
+		change()
+	end
 end
 
 function Music.step(delta: number)
@@ -96,8 +115,10 @@ function Music.step(delta: number)
 
 	fade = math.min(1, fade + delta / Config.Music.FadeSeconds)
 	local deck = decks[live]
-	deck.Volume = volume * fade
-	decks[3 - live].Volume = volume * (1 - fade)
+	local goal = if os.clock() < quietUntil then 0.35 elseif push then 1.35 else 1
+	level += (goal - level) * math.min(1, delta * 5)
+	deck.Volume = volume * level * fade
+	decks[3 - live].Volume = volume * level * (1 - fade)
 	if fade >= 1 and not upNext then
 		cue()
 	elseif upNext and not decks[3 - live].IsLoaded then
@@ -123,15 +144,6 @@ function Music.step(delta: number)
 	if ending or stuck > 5 or (stuck > 1 and not deck.IsPlaying) then
 		change()
 	end
-end
-
--- For the dancers.
-function Music.beatsPerMinute(): number
-	return song.Beats
-end
-
-function Music.loudness(): number
-	return decks[live].PlaybackLoudness
 end
 
 return Music

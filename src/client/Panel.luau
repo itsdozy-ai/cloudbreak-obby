@@ -132,6 +132,11 @@ function Panel:button(value: string, activated: (button: TextButton) -> (), left
 	return button
 end
 
+-- Whether any panel is open.
+function Panel.busy(): boolean
+	return open ~= nil
+end
+
 function Panel:isOpen(): boolean
 	return open == self
 end

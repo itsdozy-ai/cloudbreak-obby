@@ -1,0 +1,784 @@
+--!strict
+-- The night from start to finish: hanging out at the gazebo, spades, the snitch,
+-- the run, and the ride home. Everything here plays on this player's screen only.
+
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Lines = require(ReplicatedStorage.Shared.Lines)
+local Body = require(script.Parent.Body)
+local Chase = require(script.Parent.Chase)
+local Feedback = require(script.Parent.Feedback)
+local Figure = require(script.Parent.Figure)
+local Hud = require(script.Parent.Hud)
+local Music = require(script.Parent.Music)
+local Panel = require(script.Parent.Panel)
+local Spades = require(script.Parent.Table)
+local Talk = require(script.Parent.Talk)
+local Track = require(script.Parent.Track)
+local Ui = require(script.Parent.Ui)
+local Voice = require(script.Parent.Voice)
+
+local Story = {}
+
+local GREEN, RED = Color3.fromRGB(120, 235, 130), Color3.fromRGB(255, 72, 66)
+
+local stage: Folder -- everything made for the scenes
+local remotes: any
+local gazebo: CFrame
+local people: { any } = {} -- everybody who moves this frame
+local friends: { any } = {}
+local chasing = false
+local view: ((t: number) -> CFrame)? = nil -- where a scene wants the camera
+local viewSince = 0
+local lens = 70
+local sitPrompt: ProximityPrompt
+local marker: any, markerText: any
+local grade: ColorCorrectionEffect
+local sat: BindableEvent = Instance.new("BindableEvent")
+local answered: BindableEvent = Instance.new("BindableEvent")
+local flashing: { { red: BasePart, blue: BasePart } } = {}
+local busy = false
+local finishedOnce = false
+
+---------------------------------------------------------------- the camera
+local function look(from: Vector3, at: Vector3): CFrame
+	return CFrame.lookAt(from, at)
+end
+
+-- A shot that drifts from one place to another.
+local function shot(from: CFrame, to: CFrame?, seconds: number?, wide: number?)
+	viewSince = os.clock()
+	lens = wide or 60
+	view = function(t)
+		if not to then
+			return from
+		end
+		local share = math.clamp(t / (seconds or 4), 0, 1)
+		return from:Lerp(to, share * share * (3 - 2 * share))
+	end
+end
+
+local function cut()
+	Hud.fade(1, 0.25)
+end
+local function reveal()
+	task.spawn(Hud.fade, 0, 0.35)
+end
+
+---------------------------------------------------------------- the cast
+local function bring(name: string, at: CFrame, move: string): any
+	local figure = Figure.new(name, stage)
+	figure.at = at
+	figure.move = move
+	Talk.figures[name] = figure
+	table.insert(people, figure)
+	figure:step(0, true)
+	return figure
+end
+
+local function dismiss(figure: any)
+	local index = table.find(people, figure)
+	if index then
+		table.remove(people, index)
+	end
+	if Talk.figures[figure.name] == figure then
+		Talk.figures[figure.name] = nil
+	end
+	figure:destroy()
+end
+
+-- A flashlight that really shines, with a beam you can see.
+local function torch(figure: any)
+	local bulb = figure.model:FindFirstChild("Bulb")
+	if not bulb then
+		return
+	end
+	local spot = Instance.new("SpotLight")
+	spot.Face = Enum.NormalId.Bottom
+	spot.Angle, spot.Range, spot.Brightness, spot.Color = 46, 60, 5, Color3.fromRGB(255, 246, 214)
+	spot.Parent = bulb
+	local near, far = Instance.new("Attachment"), Instance.new("Attachment")
+	far.CFrame = CFrame.new(0, -30, 0)
+	near.Parent, far.Parent = bulb, bulb
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = near, far
+	beam.Width0, beam.Width1 = 0.4, 13
+	beam.FaceCamera = true
+	beam.LightEmission, beam.LightInfluence = 1, 0
+	beam.Color = ColorSequence.new(Color3.fromRGB(255, 246, 214))
+	beam.Transparency = NumberSequence.new(0.62, 1)
+	beam.Segments = 1
+	beam.Parent = bulb
+end
+
+local function officers(): { any }
+	local list = {}
+	for i, name in { "OfficerA", "OfficerB", "OfficerC" } do
+		local cop = bring(name, CFrame.new(0, -500, 0), "beam")
+		torch(cop)
+		if i == 1 then
+			Talk.figures.Officer = cop
+		end
+		list[i] = cop
+	end
+	return list
+end
+
+local function vehicle(name: string): Model
+	local model = (ReplicatedStorage:WaitForChild("Rides"):WaitForChild(name) :: Model):Clone()
+	-- Remember where each part sits, so the whole thing can be moved as one.
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part:SetAttribute("Rest", part.CFrame)
+			part.CanCollide = false
+		end
+	end
+	model.Parent = stage
+	return model
+end
+
+local function drive(model: Model, to: CFrame)
+	local parts, places = {}, {}
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			table.insert(parts, part)
+			table.insert(places, to * (part:GetAttribute("Rest") :: CFrame))
+		end
+	end
+	workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+end
+
+local function level(x: number, z: number, near: number): Vector3
+	return Vector3.new(x, Track.ground(x, z, near), z)
+end
+
+---------------------------------------------------------------- hanging out
+local function seatFriends()
+	for _, friend in friends do
+		dismiss(friend)
+	end
+	friends = {}
+	for i, name in Talk.others do
+		friends[i] = bring(name, gazebo, "sit")
+	end
+	Spades.sit(friends)
+end
+
+local sitPanel: any, losePanel: any, winPanel: any
+local function ask(panel: any, fallback: string): string
+	local answer: string? = nil
+	panel.closed = function()
+		answered:Fire(answer or fallback)
+	end
+	panel.choose = function(value: string)
+		answer = value
+		panel:hide()
+	end
+	panel:show()
+	return answered.Event:Wait()
+end
+
+-- Waits for the player to walk up and sit down.
+local walkedUp = false
+local function hang(): string
+	view = nil
+	-- The first time, you walk over from where you came in.
+	Body.back(if walkedUp then gazebo * CFrame.new(0, 3.2, 13) else nil)
+	walkedUp = true
+	Talk.setYou(Talk.you)
+	seatFriends()
+	Hud.objective("Sit down with the crew")
+	marker.Enabled = true
+	sitPrompt.Enabled = true
+	local arrived = false
+	local waiting = true
+	task.spawn(function()
+		while waiting do
+			local away = Body.near(gazebo.Position)
+			if away < 70 and not arrived then
+				arrived = true
+				Talk.scene(Lines.Arrive)
+			elseif away < 90 then
+				local who = Talk.others[math.random(3)]
+				Talk.chat(who, Talk.pick(Lines.Waiting[who]), 9)
+			end
+			task.wait(1)
+		end
+	end)
+	local choice = "story"
+	repeat
+		sat.Event:Wait()
+		choice = if finishedOnce then ask(sitPanel, "cancel") else "story"
+	until choice ~= "cancel"
+	waiting = false
+	Talk.stop()
+	marker.Enabled = false
+	sitPrompt.Enabled = false
+	Hud.objective(nil)
+	Body.leave()
+	return choice
+end
+
+-- Your own view of the table.
+local function atTable()
+	lens = 66
+	shot(look((gazebo * CFrame.new(0, 6.3, 8.9)).Position, (gazebo * CFrame.new(0, 2.7, -1.6)).Position), nil, nil, 66)
+end
+
+---------------------------------------------------------------- out of nowhere
+local window: Folder?
+-- A window that is not on any real building, up out of the way of the map.
+local function neighborWindow(): (CFrame, () -> ())
+	local home = CFrame.new(0, 900, 0)
+	local folder = Instance.new("Folder")
+	folder.Name = "Window"
+	local function add(x: number, y: number, z: number, sx: number, sy: number, sz: number, color: Color3, material: Enum.Material?): Part
+		local part = Instance.new("Part")
+		part.Size, part.CFrame, part.Color = Vector3.new(sx, sy, sz), home * CFrame.new(x, y, z), color
+		part.Material = material or Enum.Material.SmoothPlastic
+		part.Anchored, part.CanCollide = true, false
+		part.Parent = folder
+		return part
+	end
+	local rgb = Color3.fromRGB
+	local siding, trim = rgb(110, 132, 152), rgb(238, 238, 234)
+	add(-13, 5, 0, 18, 26, 1, siding, Enum.Material.WoodPlanks)
+	add(13, 5, 0, 18, 26, 1, siding, Enum.Material.WoodPlanks)
+	add(0, 14, 0, 8, 10, 1, siding, Enum.Material.WoodPlanks)
+	add(0, -4, 0, 8, 10, 1, siding, Enum.Material.WoodPlanks)
+	add(-4.2, 5, -0.4, 0.8, 9, 1, trim)
+	add(4.2, 5, -0.4, 0.8, 9, 1, trim)
+	add(0, 9.3, -0.4, 9.2, 0.8, 1, trim)
+	add(0, 1, -0.7, 10, 0.6, 1.8, trim)
+	local wall = add(0, 5, 7, 14, 14, 0.5, rgb(34, 30, 40))
+	add(-3.1, 5, 0.9, 2, 8.4, 0.3, rgb(150, 70, 84), Enum.Material.Fabric)
+	add(3.1, 5, 0.9, 2, 8.4, 0.3, rgb(150, 70, 84), Enum.Material.Fabric)
+	add(2.8, 3.4, 5, 0.3, 5, 0.3, rgb(90, 80, 70))
+	for row = 0, 15 do -- the edges of the boards
+		local y = -7 + row * 1.5
+		for _, x in if y > 0.5 and y < 9.8 then { -13, 13 } else { 0 } do
+			add(x, y, -0.52, if x == 0 then 44 else 17.4, 0.12, 0.06, rgb(84, 104, 122))
+		end
+	end
+	for _, side in { -1, 1 } do
+		add(side * 6.1, 5, -0.7, 2.6, 8.8, 0.3, rgb(44, 52, 66))
+		for slat = 0, 8 do
+			add(side * 6.1, 1.4 + slat * 0.9, -0.9, 2.1, 0.5, 0.16, rgb(58, 68, 84))
+		end
+	end
+	add(0, 0, -1.4, 8.6, 1.2, 1.5, rgb(122, 84, 58), Enum.Material.WoodPlanks)
+	for i = 0, 8 do
+		add(-3.8 + i * 0.95, 0.9, -1.4, 0.8, 0.9, 0.9, rgb(70, 112, 58), Enum.Material.LeafyGrass)
+		add(-3.8 + i * 0.95, 1.5, -1.5, 0.5, 0.5, 0.5, if i % 2 == 0 then rgb(232, 84, 96) else rgb(250, 206, 92))
+	end
+	local shade = add(2.8, 6.4, 5, 2, 1.6, 2, rgb(60, 56, 54))
+	folder.Parent = stage
+	window = folder
+	return home, function()
+		wall.Color = rgb(232, 196, 140)
+		shade.Color = rgb(255, 232, 176)
+		shade.Material = Enum.Material.Neon
+		local light = Instance.new("PointLight")
+		light.Range, light.Brightness, light.Color = 26, 2.4, rgb(255, 214, 150)
+		light.Parent = shade
+		Feedback.play("Switch")
+	end
+end
+
+local function snitch()
+	-- Somebody's light comes on.
+	Talk.ready(Lines.Snitch)
+	cut()
+	local home, lightUp = neighborWindow()
+	local neighbor = bring("Neighbor", home * CFrame.new(0, 0.6, 3.2), "idle")
+	shot(look(home * Vector3.new(-5, 7, -19), home * Vector3.new(0, 5, 0)), look(home * Vector3.new(-1.6, 6, -10), home * Vector3.new(0.2, 5, 2)), 6, 50)
+	reveal()
+	task.wait(0.8)
+	lightUp()
+	neighbor.move = "phone"
+	task.wait(0.7)
+	Talk.scene(Lines.Snitch)
+
+	-- Back at the gazebo.
+	Talk.ready(Lines.Notice)
+	cut()
+	dismiss(neighbor)
+	if window then
+		window:Destroy()
+	end
+	for _, friend in friends do
+		friend.move = "sit"
+	end
+	local you = bring(Talk.you, Spades.seat(1), "sit")
+	shot(look((gazebo * CFrame.new(4, 6.7, 13)).Position, (gazebo * CFrame.new(-0.6, 3.9, -2)).Position), look((gazebo * CFrame.new(2.6, 6.4, 11.6)).Position, (gazebo * CFrame.new(-0.4, 4, -2)).Position), 6, 50)
+	reveal()
+	Talk.scene(Lines.Notice)
+
+	-- Two cruisers pull up on the lake path, and three officers get out.
+	local cars = { vehicle("Cruiser"), vehicle("Cruiser") }
+	for i, car in cars do
+		flashing[i] = { red = car:FindFirstChild("Red") :: BasePart, blue = car:FindFirstChild("Blue") :: BasePart }
+	end
+	local near = gazebo.Position.Y
+	local road = { level(-417, -30, near), level(-416, -87, near), level(-411, -114, near), level(-405, -132, near) }
+	local function along(t: number): CFrame
+		local place = math.clamp(t, 0, 0.999) * (#road - 1)
+		local i = math.floor(place) + 1
+		local ahead = road[i + 1] - road[i]
+		local at = road[i]:Lerp(road[i + 1], place % 1)
+		return CFrame.lookAt(at, at + ahead) + Vector3.new(0, 0.3, 0)
+	end
+	Talk.ready(Lines.Police)
+	Feedback.play("Siren")
+	Hud.lights(0.45)
+	for _, one in { friends[1], friends[2], friends[3], you } do
+		one.at = one.at * CFrame.new(0, 0, 1.6)
+		one.move = "shock"
+	end
+	local stop = along(0.99)
+	shot(look((stop * CFrame.new(5, 3.4, -21)).Position, (stop * CFrame.new(0, 3, 16)).Position), look((stop * CFrame.new(3.4, 3, -17)).Position, (stop * CFrame.new(0, 3, 6)).Position), 2.6, 58)
+	local from = os.clock()
+	while os.clock() - from < 2.4 do
+		local t = 1 - (1 - (os.clock() - from) / 2.4) ^ 2
+		drive(cars[1], along(t * 0.99))
+		drive(cars[2], along(t * 0.62))
+		task.wait()
+	end
+	local cops = officers()
+	-- They line up beside the cars, facing the gazebo, one in front.
+	local edge = Vector3.new(gazebo.X - stop.X, 0, gazebo.Z - stop.Z).Unit
+	local line = look(stop.Position + edge * 9, stop.Position + edge * 20)
+	for i, cop in cops do
+		local at = line * CFrame.new(({ -5.5, 5.5, 0 })[i], 0, ({ 1, 1, -2.5 })[i])
+		local feet = level(at.X, at.Z, near)
+		cop.at = look(feet, Vector3.new(gazebo.X, feet.Y, gazebo.Z))
+		Feedback.play("Click")
+		task.wait(0.12)
+	end
+	local lead = cops[3].at
+	shot(look((lead * CFrame.new(-3.4, 3, -12)).Position, (lead * CFrame.new(0, 4.1, 3)).Position), look((lead * CFrame.new(3, 2.6, -10.4)).Position, (lead * CFrame.new(0, 4.2, 3)).Position), 5, 60)
+	Talk.scene({ Lines.Police[1] })
+	shot(look((gazebo * CFrame.new(5, 7, 15)).Position, (gazebo * CFrame.new(-0.4, 3.8, -1)).Position), look((gazebo * CFrame.new(4.4, 6.6, 13.4)).Position, (gazebo * CFrame.new(-0.4, 3.9, -1)).Position), 3, 50)
+	Talk.scene({ Lines.Police[2] })
+	cut()
+	dismiss(you)
+	return cops
+end
+
+local function clearCars()
+	table.clear(flashing)
+	for _, item in stage:GetChildren() do
+		if item.Name == "Cruiser" or item.Name == "Ride" then
+			item:Destroy()
+		end
+	end
+end
+
+---------------------------------------------------------------- how it ends
+local function caught(result: Chase.Result, you: any, cops: { any })
+	-- The cops catch up and crowd round, and the color drains away.
+	Feedback.play("Oof")
+	TweenService:Create(grade, TweenInfo.new(0.8), { Saturation = -0.75, Contrast = 0.25 }):Play()
+	you.move = "caught"
+	local at = you.at
+	for i, cop in cops do
+		local spot = at * CFrame.Angles(0, ({ 2.5, 3.8, 3.14 })[i], 0) * CFrame.new(0, 0, -5.8)
+		local feet = level(spot.X, spot.Z, at.Y)
+		cop.at = look(feet, Vector3.new(at.X, feet.Y, at.Z))
+		cop.move = "beam"
+	end
+	for i, friend in friends do
+		friend.move = "caught"
+		friend.at = at * CFrame.new(({ -4.2, 4.2, 7.4 })[i], 0, ({ 0.6, 0.4, 1.4 })[i])
+	end
+	Chase.tidy()
+	viewSince = os.clock()
+	lens = 56
+	-- From in front, down the way you were running, where nothing is in the way.
+	view = function(t)
+		local turn = at * CFrame.Angles(0, -0.24 + math.min(0.5, t * 0.07), 0)
+		return look((turn * CFrame.new(0, 6, -16)).Position, at.Position + Vector3.new(0, 8, 0)) -- faces sit below the words
+	end
+	Hud.big("MISSION FAILED", result.reason, RED)
+	Talk.scene({ Lines.Caught[math.random(#Lines.Caught)] })
+	task.wait(1)
+end
+
+-- Two people reach out and slap hands in the middle.
+local function dap(a: any, b: any)
+	local middle = (a.at * CFrame.new(0, 4.1, 0)).Position:Lerp((b.at * CFrame.new(0, 4.1, 0)).Position, 0.5)
+	a.move, b.move = "reach", "reach"
+	a.reaching, b.reaching = middle, middle
+	local from = os.clock()
+	local hit = false
+	while os.clock() - from < 0.75 do
+		local t = (os.clock() - from) / 0.75
+		local share = math.sin(math.min(1, t * 1.25) * math.pi) ^ 0.6
+		a.reachShare, b.reachShare = share, share
+		-- They ride along, so the meeting place does too.
+		middle = (a.at * CFrame.new(0, 4.1, 0)).Position:Lerp((b.at * CFrame.new(0, 4.1, 0)).Position, 0.5)
+		a.reaching, b.reaching = middle, middle
+		if t > 0.38 and not hit then
+			hit = true
+			Feedback.play("Dap")
+			local spark = Instance.new("Part")
+			spark.Shape = Enum.PartType.Ball
+			spark.Size = Vector3.new(0.3, 0.3, 0.3)
+			spark.Color, spark.Material = Color3.fromRGB(255, 236, 160), Enum.Material.Neon
+			spark.Anchored, spark.CanCollide = true, false
+			spark.CFrame = CFrame.new(middle)
+			spark.Parent = stage
+			TweenService:Create(spark, TweenInfo.new(0.2), { Size = Vector3.new(1.5, 1.5, 1.5), Transparency = 1 }):Play()
+			task.delay(0.25, function()
+				spark:Destroy()
+			end)
+		end
+		task.wait()
+	end
+	a.reaching, b.reaching = nil, nil
+	a.move, b.move = "sit", "sit"
+end
+
+local function ride(result: Chase.Result, you: any, cops: { any })
+	-- The van is waiting at the front entrance with its door open.
+	Hud.lights(0)
+	Talk.ready(Lines.GetIn)
+	Talk.ready(Lines.Safe)
+	local start = Track.at(Track.drive, 0)
+	start = CFrame.new(start.X, Track.ground(start.X, start.Z, start.Y), start.Z) * start.Rotation
+	local van = vehicle("Ride")
+	drive(van, start)
+	local driver = bring("Driver", start * CFrame.new(-1.8, 1.75, -4.6), "sit")
+	for _, name in { "Door", "DoorGlass" } do
+		local door = van:FindFirstChild(name) :: BasePart
+		door:SetAttribute("Rest", CFrame.new(0.3, 0, 5.4) * (door:GetAttribute("Rest") :: CFrame))
+	end
+	drive(van, start)
+	shot(look((start * CFrame.new(15, 6, -8)).Position, (start * CFrame.new(3, 4, 4)).Position), look((start * CFrame.new(18, 5, 2)).Position, (start * CFrame.new(3, 4, 3)).Position), 5, 62)
+	-- Everybody piles in, one after another.
+	local crew = { friends[1], friends[2], friends[3], you }
+	task.spawn(function()
+		Talk.scene(Lines.GetIn)
+	end)
+	local from = os.clock()
+	local done = { false, false, false, false }
+	while os.clock() - from < 2.9 do
+		for i, one in crew do
+			local t = (os.clock() - from - (i - 1) * 0.45) / 1.35
+			if t < 1 then
+				local path = (start * CFrame.new(7.4, 0, 30)).Position:Lerp((start * CFrame.new(6.6, 0, 1)).Position, math.max(0, t))
+				if t > 0.86 then
+					path = (start * CFrame.new(6.6, 0, 1)).Position:Lerp((start * CFrame.new(3, 1.6, 2)).Position, (t - 0.86) / 0.14)
+				end
+				local ahead = if t > 0.86 then start * Vector3.new(0, 0, 2) else (start * CFrame.new(6.6, 0, 0)).Position
+				one.move = "run"
+				one.stride += 0.32
+				local flat = Vector3.new(ahead.X, path.Y, ahead.Z)
+				one.at = if (flat - path).Magnitude > 0.2 then look(path, flat) else one.at
+			elseif not done[i] then
+				done[i] = true
+				one.at = CFrame.new(0, -500, 0)
+				Feedback.play("Swish")
+			end
+		end
+		for i, cop in cops do
+			local t = math.clamp((os.clock() - from - 1.2) / 2.4, 0, 1)
+			cop.move = "chase"
+			cop.stride += 0.3
+			cop.at = start * CFrame.new(5 + ({ 0, 3.5, -3 })[i], 0, 62 - t * 38 + i * 3)
+		end
+		task.wait()
+	end
+	for _, name in { "Door", "DoorGlass" } do
+		local door = van:FindFirstChild(name) :: BasePart
+		door:SetAttribute("Rest", CFrame.new(-0.3, 0, -5.4) * (door:GetAttribute("Rest") :: CFrame))
+	end
+	Feedback.play("Door")
+	drive(van, start)
+	Feedback.play("Peel")
+
+	-- And off it goes. From here the van keeps driving behind the talking.
+	local seats = { { friends[1], -1.7, 0.4, math.pi }, { friends[2], 1.7, 0.4, math.pi }, { friends[3], -1.7, 5.8, 0 }, { you, 1.7, 5.8, 0 } }
+	local moving = true
+	local here = start
+	task.spawn(function()
+		local s, speed = 0, 0
+		local last = os.clock()
+		while moving do
+			local delta = os.clock() - last
+			last = os.clock()
+			speed = math.min(25, speed + delta * 12)
+			s = math.min(Track.drive.total - 1, s + speed * delta)
+			local at = Track.at(Track.drive, s)
+			here = CFrame.new(at.X, Track.ground(at.X, at.Z, at.Y) + 0.1, at.Z) * at.Rotation
+			drive(van, here)
+			driver.at = here * CFrame.new(-1.8, 1.75, -4.6)
+			for _, seat in seats do
+				seat[1].at = here * CFrame.new(seat[2], 1.75, seat[3]) * CFrame.Angles(0, seat[4], 0)
+			end
+			task.wait()
+		end
+	end)
+	for _, seat in seats do
+		seat[1].move = "sit"
+	end
+	for i, cop in cops do
+		cop.at = start * CFrame.new(3 + ({ 0, 4, -4 })[i], 0, 14 + i * 3)
+		cop.move = "tired"
+	end
+	viewSince = os.clock()
+	lens = 60
+	local post = (start * CFrame.new(9, 6.4, 31)).Position
+	view = function()
+		return look(post, here.Position + Vector3.new(0, 9, 0)) -- keeps the van under the words
+	end
+	Feedback.play("Win")
+	Hud.big("MISSION SUCCESSFUL", string.format("Got away in %d seconds with %d cards", math.floor(result.time), result.cards), GREEN)
+	task.wait(3.6)
+	Hud.big(nil)
+
+	-- Inside: the near wall comes off so we can see everybody.
+	cut()
+	for _, part in van:GetChildren() do
+		if part:IsA("BasePart") and part:GetAttribute("Shell") then
+			part.Transparency = 1
+			for _, child in part:GetChildren() do
+				if child:IsA("SurfaceGui") then
+					child.Enabled = false
+				end
+			end
+		end
+	end
+	viewSince = os.clock()
+	lens = 52
+	view = function(t)
+		local drift = math.sin(t * 0.3) * 0.5
+		return look((here * CFrame.new(11.6 - math.min(1.4, t * 0.12), 6.6, 3.1 + drift)).Position, (here * CFrame.new(0, 4.9, 3.1)).Position)
+	end
+	reveal()
+	Talk.scene(Lines.Safe)
+	for _, name in { Talk.you, table.unpack(Talk.others) } do
+		Voice.prepare(name, Lines.Yay, true)
+	end
+	dap(friends[1], friends[3])
+	dap(friends[2], you)
+	task.spawn(dap, friends[1], friends[3])
+	dap(friends[2], you)
+	task.wait(0.15)
+	for _, seat in seats do
+		seat[1].move = "cheer"
+		seat[1].talkUntil = os.clock() + 2.4
+	end
+	Feedback.play("Cheer")
+	Hud.say("Everybody", Lines.Yay, Ui.Gold, 2.4)
+	Voice.chorus({ Talk.you, table.unpack(Talk.others) }, Lines.Yay)
+	task.wait(2.8)
+	for _, seat in seats do
+		seat[1].move = "sit"
+	end
+	Talk.scene(Lines.After)
+	moving = false
+	dismiss(driver)
+end
+
+-- The run itself, again and again until you get away or walk off.
+local function run(cops: { any }?)
+	local again = true
+	while again do
+		cut()
+		Body.leave()
+		if not cops then
+			cops = officers()
+		end
+		for _, friend in friends do
+			friend.reaching = nil
+		end
+		local you = bring(Talk.you, gazebo, "run")
+		Chase.prepare({ you = you, friends = friends, cops = cops }, stage)
+		TweenService:Create(grade, TweenInfo.new(0.1), { Saturation = 0.1, Contrast = 0.08 }):Play()
+		Music.chase(true)
+		remotes.RunStarted:FireServer()
+		chasing = true
+		view = nil
+		task.spawn(Hud.fade, 0, 0.3)
+		Hud.prompt("Left stick: move and turn    A: jump    B: slide", "A D: move and turn    Space: jump    S: slide", "Swipe to move, turn, jump and slide", 5)
+		local result = Chase.go()
+		shot(Chase.eye(), nil, nil, 74)
+		chasing = false
+		clearCars()
+		Talk.stop()
+		if result.ok then
+			remotes.Escaped:FireServer(result.time, result.cards)
+			cut()
+			Chase.clear()
+			reveal()
+			ride(result, you, cops)
+			finishedOnce = true
+			winPanel.detail.Text = string.format("Got away in %d seconds with %d cards.", math.floor(result.time), result.cards)
+			again = ask(winPanel, "back") == "again"
+		else
+			caught(result, you, cops)
+			Hud.big(nil)
+			again = ask(losePanel, "back") == "again"
+		end
+		Hud.big(nil)
+		Hud.lights(0)
+		Music.chase(false)
+		cut()
+		Chase.clear()
+		clearCars()
+		dismiss(you)
+		for _, cop in cops :: { any } do
+			dismiss(cop)
+		end
+		Talk.figures.Officer = nil
+		cops = nil
+	end
+	TweenService:Create(grade, TweenInfo.new(0.3), { Saturation = 0.1, Contrast = 0.08 }):Play()
+end
+
+---------------------------------------------------------------- running it all
+local function night()
+	while true do
+		busy = false
+		local choice = hang()
+		busy = true
+		cut()
+		if choice == "run" then
+			run()
+		else
+			atTable()
+			reveal()
+			local ended = Spades.play(if choice == "story" then 3 else nil, if choice == "story" then "Skip to the run" else "Get up")
+			Talk.stop()
+			if choice == "story" then
+				if ended == "leave" then
+					run()
+				else
+					run(snitch())
+				end
+			else
+				cut()
+			end
+		end
+		reveal()
+	end
+end
+
+-- True while the player is walking around, not in a scene.
+function Story.free(): boolean
+	return not busy
+end
+
+-- Somebody new to play as.
+function Story.recast(name: string)
+	Talk.setYou(name)
+	if not busy and gazebo and #friends > 0 then
+		seatFriends()
+	end
+end
+
+function Story.begin(root: Frame, playerGui: Instance, folder: any, escapedBefore: boolean)
+	remotes = folder
+	finishedOnce = escapedBefore
+	stage = Instance.new("Folder")
+	stage.Name = "Stage"
+	stage.Parent = workspace
+	local place = workspace:WaitForChild("Map"):WaitForChild("Gazebo")
+	local floor = place:GetAttribute("Frame") :: Vector3
+	gazebo = CFrame.lookAt(floor, floor + (place:GetAttribute("Out") :: Vector3))
+	grade = Lighting:FindFirstChild("Grade") :: ColorCorrectionEffect
+	Spades.setup(gazebo, root, stage)
+
+	local seat = Instance.new("Part")
+	seat.Name = "YourSeat"
+	seat.Size, seat.Transparency = Vector3.new(1, 1, 1), 1
+	seat.Anchored, seat.CanCollide, seat.CanQuery = true, false, false
+	seat.CFrame = gazebo * CFrame.new(0, 2.6, 4.7)
+	seat.Parent = stage
+	sitPrompt = Instance.new("ProximityPrompt")
+	sitPrompt.ActionText, sitPrompt.ObjectText = "Sit down", "Spades"
+	sitPrompt.KeyboardKeyCode, sitPrompt.GamepadKeyCode = Enum.KeyCode.E, Enum.KeyCode.ButtonX
+	sitPrompt.MaxActivationDistance, sitPrompt.RequiresLineOfSight = 13, false
+	sitPrompt.Enabled = false
+	sitPrompt.Parent = seat
+	sitPrompt.Triggered:Connect(function()
+		if not busy and not Panel.busy() then
+			sat:Fire()
+		end
+	end)
+	marker = Ui.create("BillboardGui", { Name = "Marker", ResetOnSpawn = false, Size = UDim2.fromOffset(160, 74), StudsOffsetWorldSpace = Vector3.new(0, 15, 0), AlwaysOnTop = true, Enabled = false, Adornee = seat, Parent = playerGui }, {
+		Ui.create("Frame", { Name = "Mark", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.06), Size = UDim2.fromOffset(24, 24), Rotation = 45, BackgroundColor3 = Ui.Gold, BorderSizePixel = 0 }),
+	})
+	markerText = Ui.text({ Name = "Away", Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromScale(1, 0.5), TextSize = 22, TextStrokeTransparency = 0.4, Parent = marker })
+
+	sitPanel = Panel.new(root, "Pull up a seat")
+	sitPanel:button("Play the whole story", function()
+		sitPanel.choose("story")
+	end)
+	sitPanel:button("Skip to the run", function()
+		sitPanel.choose("run")
+	end)
+	sitPanel:button("Just play spades", function()
+		sitPanel.choose("cards")
+	end)
+	sitPanel:button("Never mind", function()
+		sitPanel.choose("cancel")
+	end)
+	losePanel = Panel.new(root, "Mission failed")
+	losePanel:button("Try again", function()
+		losePanel.choose("again")
+	end)
+	losePanel:button("Back to the gazebo", function()
+		losePanel.choose("back")
+	end)
+	winPanel = Panel.new(root, "Mission successful")
+	winPanel.detail = winPanel:text("", 30)
+	winPanel:button("Back to the gazebo", function()
+		winPanel.choose("back")
+	end)
+	winPanel:button("Run it again", function()
+		winPanel.choose("again")
+	end)
+	task.spawn(night)
+end
+
+function Story.step(delta: number)
+	if chasing then
+		Chase.step(delta) -- moves its own people
+	end
+	for _, figure in people do
+		if not chasing then
+			figure:step(delta)
+		end
+	end
+	Spades.step()
+	Body.step()
+	local now = os.clock()
+	if marker.Enabled then
+		markerText.Text = string.format("%d studs", math.floor(Body.near(gazebo.Position)))
+	end
+	local side = math.floor(now * 1.6) % 2 == 0
+	for _, bar in flashing do
+		for part, on in { [bar.red] = side, [bar.blue] = not side } do
+			part.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			local light = part:FindFirstChildOfClass("PointLight")
+			if light then
+				light.Enabled = on
+			end
+		end
+	end
+	local camera = workspace.CurrentCamera
+	if chasing or view then
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = if chasing then Chase.eye() else (view :: any)(now - viewSince)
+		camera.FieldOfView = if chasing then 74 else lens
+	elseif camera.CameraType == Enum.CameraType.Scriptable then
+		camera.CameraType = Enum.CameraType.Custom
+		camera.FieldOfView = 70
+	end
+end
+
+return Story

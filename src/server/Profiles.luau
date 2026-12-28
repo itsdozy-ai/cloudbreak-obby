@@ -8,24 +8,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 
 export type Profile = {
-	stage: number,
-	elapsed: number,
-	best: number?,
-	wins: number,
-	falls: number,
-	runFalls: number,
-	vibration: boolean,
-	music: boolean,
 	hero: string?, -- who they play as, nil until they pick
+	escapes: number,
+	best: number?, -- quickest getaway, in seconds
+	music: boolean,
+	voices: boolean,
+	vibration: boolean,
 	canSave: boolean,
 }
 
 local Profiles = {}
-
--- Version 1 had 20 stages. Version 2 added a boss level after every fifth one.
--- Version 3 put The Block after the first six and Galaxy on top. Version 4 put
--- The Mall after The Block, and The Dojo after Toy Works.
-local COURSE = 4
 
 local store: DataStore?
 do
@@ -79,35 +71,13 @@ function Profiles.load(userId: number): Profile
 		end
 	end
 	local data = if type(saved) == "table" then saved else {}
-	local stage = math.floor(number(data.stage, 1, 1, Config.StageCount + 1))
-	local best = if type(data.best) == "number" then data.best else nil
-	if data.course ~= COURSE then
-		if data.course ~= 3 then
-			if data.course ~= 2 then
-				stage = math.min(stage + (stage - 1) // 5, 25)
-			end
-			if stage > 6 then
-				stage += 6 -- anyone who had finished carries on into Galaxy
-			end
-		end
-		if stage > 18 then
-			stage += 12
-		elseif stage > 12 then
-			stage += 6
-		end
-		stage = math.min(stage, Config.StageCount + 1)
-		best = nil -- set on a shorter course
-	end
 	return {
-		stage = stage,
-		elapsed = number(data.elapsed, 0, 0, 1e7),
-		best = best,
-		wins = number(data.wins, 0, 0, 1e9),
-		falls = number(data.falls, 0, 0, 1e9),
-		runFalls = number(data.runFalls, 0, 0, 1e9),
-		vibration = data.vibration ~= false,
-		music = data.music ~= false,
 		hero = if type(data.hero) == "string" then data.hero else nil,
+		escapes = math.floor(number(data.escapes, 0, 0, 1e9)),
+		best = if type(data.best) == "number" and data.best == data.best then data.best else nil,
+		music = data.music ~= false,
+		voices = data.voices ~= false,
+		vibration = data.vibration ~= false,
 		canSave = canSave,
 	}
 end
@@ -120,22 +90,11 @@ function Profiles.save(userId: number, profile: Profile): boolean
 	local ok, result = retry(function()
 		return currentStore:UpdateAsync(key(userId), function(old: any)
 			local best = profile.best
-			local oldBest = if type(old) == "table" and old.course == COURSE then old.best else nil
+			local oldBest = type(old) == "table" and old.best
 			if type(oldBest) == "number" and (not best or oldBest < best) then
 				best = oldBest
 			end
-			return {
-				stage = profile.stage,
-				elapsed = profile.elapsed,
-				best = best,
-				wins = profile.wins,
-				falls = profile.falls,
-				runFalls = profile.runFalls,
-				vibration = profile.vibration,
-				music = profile.music,
-				hero = profile.hero,
-				course = COURSE,
-			}
+			return { hero = profile.hero, escapes = profile.escapes, best = best, music = profile.music, voices = profile.voices, vibration = profile.vibration }
 		end)
 	end)
 	if not ok then

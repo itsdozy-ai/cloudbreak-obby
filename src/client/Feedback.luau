@@ -10,25 +10,23 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local player = Players.LocalPlayer
 local Feedback = {}
 
-local volumes = { Checkpoint = 0.5, Fall = 0.35, Bounce = 0.5, Select = 0.35, Finish = 0.6,
-	Shoot = 0.3, Reload = 0.45, Laser = 0.3, Hurt = 0.6, Hit = 0.25, Boom = 0.5, Kablam = 0.8, Charge = 0.6, Whoosh = 0.6,
-	Shield = 0.5, Reflect = 0.5, Power = 0.5 }
+local volumes = { Select = 0.3, Pop = 0.35, Jump = 0.4, Win = 0.6, Oof = 0.35, Trip = 0.7, Swish = 0.25, Card = 0.6, Shuffle = 0.7,
+	Switch = 0.9, Click = 0.9, Siren = 0.45, Radio = 0.35, Honk = 0.4, Door = 0.6, Peel = 0.6, Dap = 0.9, Cheer = 0.4 }
 -- Sounds that repeat quickly get several copies, so they overlap instead of
 -- cutting each other off. Seconds is how much of the recording to use.
 local rapid: { [string]: { copies: number, seconds: number } } = {
-	Shoot = { copies = 4, seconds = 0.5 },
-	Hit = { copies = 3, seconds = 0.4 },
-	Boom = { copies = 3, seconds = 3 },
+	Card = { copies = 3, seconds = 0.6 },
+	Dap = { copies = 3, seconds = 1.2 },
+	Click = { copies = 3, seconds = 0.6 },
+	Honk = { copies = 2, seconds = 1 },
 }
 local rumbles = {
-	Checkpoint = Enum.HapticEffectType.UINotification,
-	Fall = Enum.HapticEffectType.GameplayCollision,
-	Finish = Enum.HapticEffectType.GameplayExplosion,
 	Select = Enum.HapticEffectType.UIClick,
-	Hurt = Enum.HapticEffectType.GameplayCollision,
-	Shoot = Enum.HapticEffectType.UIClick,
-	Boom = Enum.HapticEffectType.GameplayExplosion,
-	Kablam = Enum.HapticEffectType.GameplayExplosion,
+	Pop = Enum.HapticEffectType.UINotification,
+	Jump = Enum.HapticEffectType.UIClick,
+	Trip = Enum.HapticEffectType.GameplayCollision,
+	Dap = Enum.HapticEffectType.UINotification,
+	Win = Enum.HapticEffectType.GameplayExplosion,
 }
 
 local sounds: { [string]: { Sound } } = {}
@@ -66,7 +64,7 @@ function Feedback.play(name: string)
 	if copies then
 		turn[name] = turn[name] % #copies + 1
 		local sound = copies[turn[name]]
-		if #copies > 1 and name ~= "Boom" then
+		if #copies > 1 then
 			sound.PlaybackSpeed = 0.95 + math.random() * 0.1 -- so no two are quite alike
 		end
 		sound:Play()
@@ -75,6 +73,30 @@ function Feedback.play(name: string)
 	if effect and player:GetAttribute("Vibration") ~= false then
 		effect:Play()
 	end
+end
+
+-- Sounds that go on and on: crickets, footsteps and a heartbeat.
+local loops: { [string]: Sound } = {}
+function Feedback.loop(name: string, volume: number, speed: number?)
+	local sound = loops[name]
+	if not sound then
+		sound = Instance.new("Sound")
+		sound.Name = name
+		sound.SoundId = Config.Loops[name]
+		sound.Looped = true
+		sound.Volume = 0
+		sound.Parent = SoundService
+		loops[name] = sound
+	end
+	if speed then
+		sound.PlaybackSpeed = speed
+	end
+	if volume > 0 and sound.Volume == 0 then
+		sound:Play()
+	elseif volume == 0 and sound.Volume > 0 then
+		sound:Stop()
+	end
+	sound.Volume = volume
 end
 
 return Feedback

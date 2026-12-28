@@ -1,34 +1,42 @@
 --!strict
--- Who says what, and when: the story scenes, and the chatter in between. Lines
--- show up as captions with a portrait, one at a time. Chatter waits its turn, and
--- never talks over the story.
+-- Conversations: who speaks next, the caption, the voice, and whose mouth moves.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Lines = require(ReplicatedStorage.Shared.Lines)
 local Hud = require(script.Parent.Hud)
+local Music = require(script.Parent.Music)
+local Voice = require(script.Parent.Voice)
 
 local Talk = {}
 
-local QUIET = 9 -- seconds between bits of chatter, unless it matters
-local ANGRY = Color3.fromRGB(255, 120, 96)
+Talk.you = "Kyree"
+Talk.others = { "Damari", "Mike", "Raman" }
+Talk.figures = {} :: { [string]: any } -- people on screen, so their mouths move too
 
-local player = Players.LocalPlayer
-local quietUntil = 0
-local scene = 0 -- goes up with every scene, so a new one ends the one before
-local acting = false
+local colors: { [string]: Color3 } = {}
+for _, friend in Config.Friends do
+	colors[friend.Name] = friend.Color
+end
+for _, other in Config.Others do
+	colors[other.Name] = other.Color
+end
 local lastPick: { [any]: number } = {}
-local colors: { [string]: Color3 } = { [Config.Villain.Name] = ANGRY }
-for zone, episode in Lines.Episodes do
-	colors[episode.Neighbour] = Config.Zones[zone].Accent
-end
-for _, hero in Config.Heroes do
-	colors[hero.Name] = hero.Color
+local scene = 0 -- goes up whenever the talking changes, which ends what came before
+local quietUntil = 0
+
+function Talk.setYou(name: string)
+	Talk.you = name
+	Talk.others = {}
+	for _, friend in Config.Friends do
+		if friend.Name ~= name then
+			table.insert(Talk.others, friend.Name)
+		end
+	end
 end
 
-local function pick(from: { string }): string
+function Talk.pick(from: { string }): string
 	-- Never the same line twice running.
 	local index = math.random(#from)
 	if index == lastPick[from] then
@@ -38,76 +46,85 @@ local function pick(from: { string }): string
 	return from[index]
 end
 
-local function chat(who: string, line: string, important: boolean?)
-	local now = os.clock()
-	if acting or (not important and now < quietUntil) then
-		return
+local function person(who: string): string
+	local number = tonumber(who)
+	if number then
+		return Talk.others[number]
 	end
-	quietUntil = now + QUIET
-	Hud.say(who, line, colors[who])
+	return if who == "You" then Talk.you else who
 end
 
--- Who is speaking, once nobody is left talking to themselves.
-local function cast(who: string, line: string): (string, string)
-	if not string.find(line, "{you}", 1, true) then
-		return who, line
-	end
-	local playing: string? = nil
-	for i, hero in Config.Heroes do
-		if hero.Name == player:GetAttribute("Hero") then
-			playing = hero.Name
-			if hero.Name == who then
-				who = Config.Heroes[i % #Config.Heroes + 1].Name
-			end
-			break
-		end
-	end
-	return who, (string.gsub(line, "{you}", playing or "rookie"))
+local function words(line: string): string
+	return (string.gsub(string.gsub(line, "{you}", Talk.you), "{pal}", Talk.others[2]))
 end
 
--- Plays a scene from start to finish. `done` runs if nothing cuts it short.
-function Talk.scene(lines: { Lines.Line }, done: (() -> ())?)
+-- Says one line and returns how long it takes.
+local function speak(who: string, line: string, patience: number, important: boolean): number
+	local spoken = Voice.say(who, line, patience, important)
+	local seconds = math.max(spoken or 0, 0.9 + #line * 0.052)
+	Music.duck(spoken or 0)
+	Hud.say(who, line, colors[who] or Color3.new(1, 1, 1), seconds)
+	local figure = Talk.figures[who]
+	if figure then
+		figure.talkUntil = os.clock() + seconds
+	end
+	return seconds
+end
+
+-- Loads the voices for a scene that is coming up.
+function Talk.ready(lines: { Lines.Line })
+	for _, line in lines do
+		Voice.prepare(person(line[1]), words(line[2]), true)
+	end
+end
+
+-- Plays a scene and waits for it to end. Returns false if something cut it short.
+function Talk.scene(lines: { Lines.Line }): boolean
 	scene += 1
 	local mine = scene
-	acting = true
-	task.spawn(function()
-		for _, line in lines do
-			local who, words = cast(line[1], line[2])
-			task.wait(Hud.say(who, words, colors[who]))
-			if scene ~= mine then
-				return
-			end
+	quietUntil = math.huge -- nobody chats over a scene
+	for i, line in lines do
+		local following = lines[i + 1]
+		if following then
+			Voice.prepare(person(following[1]), words(following[2]), true)
 		end
-		acting = false
-		quietUntil = os.clock() + QUIET
-		if done then
-			done()
+		local seconds = speak(person(line[1]), words(line[2]), 1.6, true)
+		if scene ~= mine then
+			return false
+		end
+		local finished = os.clock() + seconds + 0.2
+		while scene == mine and os.clock() < finished do
+			task.wait() -- so that skipping ahead is immediate
+		end
+		if scene ~= mine then
+			return false
+		end
+	end
+	quietUntil = os.clock() + 1
+	return true
+end
+
+-- Something said in passing. It is skipped if somebody is already talking.
+function Talk.chat(who: string, line: string, rest: number?, important: boolean?)
+	if os.clock() < quietUntil then
+		return
+	end
+	quietUntil = os.clock() + 2
+	scene += 1
+	local mine = scene
+	task.spawn(function()
+		local seconds = speak(person(who), words(line), 0.7, important == true)
+		if scene == mine then
+			quietUntil = os.clock() + seconds + (rest or 2)
 		end
 	end)
 end
 
--- Ends whatever scene is playing.
 function Talk.stop()
 	scene += 1
-	acting = false
-end
-
-function Talk.villain(about: string, important: boolean?)
-	chat(Config.Villain.Name, pick(Lines.Villain[about]), important)
-end
-
-function Talk.fell(zone: number, watched: boolean)
-	if watched and math.random() < 0.35 then
-		Talk.villain("Fall")
-	else
-		local episode = Lines.Episodes[zone]
-		chat(episode.Neighbour, pick(episode.Fall))
-	end
-end
-
-function Talk.nice(zone: number)
-	local episode = Lines.Episodes[zone]
-	chat(episode.Neighbour, pick(episode.Nice))
+	quietUntil = 0
+	Voice.hush()
+	Hud.hush()
 end
 
 return Talk

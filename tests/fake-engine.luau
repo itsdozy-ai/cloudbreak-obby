@@ -10,7 +10,7 @@ local LIVE = {
 	"Position", "AssemblyLinearVelocity", "AssemblyAngularVelocity", "ViewportDisplaySize",
 	"PreferredInput", "SelectedObject", "Character", "RespawnLocation",
 	"UserId", "LocalPlayer", "AbsoluteSize", "ReducedMotionEnabled",
-	"Health", "HipHeight", "PlaybackLoudness", "CurrentCamera",
+	"Health", "HipHeight", "PlaybackLoudness", "CurrentCamera", "WorldPivot",
 	"IsLoaded", "TimeLength", "TimePosition", "IsPlaying", "Transform",
 }
 
@@ -124,7 +124,8 @@ return function(placePath: string, saves)
 
 	for class, names in {
 		DataModel = { "Loaded" }, Players = { "PlayerAdded", "PlayerRemoving" }, Player = { "CharacterAdded" },
-		Humanoid = { "Died" }, RemoteEvent = { "OnServerEvent" }, RunService = { "Heartbeat", "PreSimulation" },
+		Humanoid = { "Died" }, RemoteEvent = { "OnServerEvent" }, RunService = { "Heartbeat", "PreSimulation", "PreRender" },
+		UserInputService = { "InputBegan", "InputChanged", "InputEnded" }, ProximityPrompt = { "Triggered" }, BindableEvent = { "Event" },
 		Instance = { "DescendantAdded" },
 		GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up" }, Sound = { "Ended" }, GuiObject = { "SelectionGained", "SelectionLost", "MouseEnter", "MouseLeave" },
 	} do
@@ -203,6 +204,13 @@ return function(placePath: string, saves)
 		for i, part in parts do part.CFrame = places[i] end
 	end)
 
+	property("Model", "__WorldPivot", roblox.CFrame.new())
+	method("Model", "PivotTo", function(model, to)
+		local move = to * model.__WorldPivot:Inverse()
+		for _, d in model:GetDescendants() do if d:IsA("BasePart") then d.CFrame = move * d.CFrame end end
+		model.__WorldPivot = to
+	end)
+
 	implementProperty("GuiObject", "__Position", function(o) return o.Position end, function(o, v) o.Position = v end)
 
 	-- Exact box against box (separating axes), like Roblox's query.
@@ -261,7 +269,7 @@ return function(placePath: string, saves)
 						near, far = math.max(near, math.min(a, b)), math.min(far, math.max(a, b))
 					end
 				end
-				if near <= far and (not best or near < best.near) then best = { near = near, Instance = s.part } end
+				if near <= far and (not best or near < best.near) then best = { near = near, Instance = s.part, Position = origin + direction * near } end
 			end
 		end
 		return best
@@ -378,6 +386,15 @@ return function(placePath: string, saves)
 			if item[2].f(item[1], state or Enum.UserInputState.Begin, {}) == Enum.ContextActionResult.Sink then break end
 		end
 	end
+	method("BindableEvent", "Fire", function(e, ...) lazySignal(e, "Event"):Fire(...) end)
+	E.voxels = 0
+	method("Terrain", "WriteVoxelChannels", function(_, region, size, channels)
+		assert(size == 4, "voxels are 4 studs")
+		local solid = channels.SolidOccupancy
+		assert(#channels.SolidMaterial == #solid and #channels.LiquidOccupancy == #solid, "channels differ in size")
+		E.voxels += #solid * #solid[1] * #solid[1][1]
+	end)
+	method("Terrain", "SetMaterialColor", function() end)
 	method("Sound", "Play", function(s)
 		table.insert(E.played, s.Name)
 		loaded(s)
@@ -406,7 +423,9 @@ return function(placePath: string, saves)
 		local text = source.Source
 		for _, name in LIVE do
 			text = text:gsub("([%w_%)%]]+)%.(" .. name .. ")%f[^%w_]", function(owner, found)
-				return (owner == "Enum" or owner == "CFrame") and owner .. "." .. found or owner .. ".__" .. found
+				-- Only parts need the stand-in for Position. Interface and coordinates have their own.
+				local plain = owner == "Enum" or owner == "CFrame" or (found == "Position" and owner ~= "part")
+				return plain and owner .. "." .. found or owner .. ".__" .. found
 			end)
 		end
 		return luau.load(text, { debugName = source.Name, environment = env, injectGlobals = true })
@@ -423,7 +442,7 @@ return function(placePath: string, saves)
 	environment = {
 		game = game, workspace = workspace, Instance = Instance, task = task, Enum = Enum,
 		Vector3 = Vector3, Vector2 = roblox.Vector2, CFrame = roblox.CFrame, Color3 = roblox.Color3, UDim = roblox.UDim, UDim2 = roblox.UDim2,
-		Font = roblox.Font, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, ColorSequence = roblox.ColorSequence,
+		Font = roblox.Font, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, Region3 = roblox.Region3, ColorSequence = roblox.ColorSequence,
 		TweenInfo = { new = function(t, style) return { time = t, style = style } end },
 		OverlapParams = { new = function() return {} end }, RaycastParams = { new = function() return {} end },
 		os = setmetatable({ clock = function() return E.now end }, { __index = os }),
@@ -500,6 +519,7 @@ return function(placePath: string, saves)
 			E.now += 1 / 60
 			lazySignal(runService, "PreSimulation"):Fire(1 / 60)
 			if each then each() end
+			lazySignal(runService, "PreRender"):Fire(1 / 60)
 			lazySignal(runService, "Heartbeat"):Fire(1 / 60)
 			table.sort(queue, function(a, b) return a.at < b.at end)
 			while queue[1] and queue[1].at <= E.now do table.remove(queue, 1).run() end

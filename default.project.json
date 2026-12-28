@@ -1,46 +1,43 @@
 {
-  "name": "Cloudbreak Obby",
+  "name": "Lakeside",
   "tree": {
     "$className": "DataModel",
     "Workspace": {
-      "$properties": {
-        "StreamingEnabled": false,
-        "FallenPartsDestroyHeight": -200,
-        "Gravity": 196.2
-      },
+      "$properties": { "StreamingEnabled": false, "FallenPartsDestroyHeight": -600, "Gravity": 196.2 },
+      "Terrain": { "$className": "Terrain", "$properties": { "Decoration": true } },
       "Map": { "$path": "build/Map.rbxm" }
     },
     "Players": { "$properties": { "CharacterAutoLoads": false, "RespawnTime": 1 } },
     "Lighting": {
       "$properties": {
-        "Ambient": [0.41, 0.44, 0.63],
-        "OutdoorAmbient": [0.41, 0.44, 0.63],
-        "Brightness": 1.7,
-        "ClockTime": 0,
+        "Ambient": [0.27, 0.3, 0.44],
+        "OutdoorAmbient": [0.3, 0.34, 0.5],
+        "Brightness": 1.5,
+        "ClockTime": 21.4,
+        "GeographicLatitude": 38,
         "GlobalShadows": true,
-        "EnvironmentDiffuseScale": 0.3,
-        "EnvironmentSpecularScale": 0.6
+        "EnvironmentDiffuseScale": 0.35,
+        "EnvironmentSpecularScale": 0.7
       },
       "Sky": {
         "$className": "Sky",
-        "$properties": { "CelestialBodiesShown": true, "StarCount": 5000, "MoonAngularSize": 16, "SunAngularSize": 0 }
+        "$properties": { "CelestialBodiesShown": true, "StarCount": 3500, "MoonAngularSize": 13, "SunAngularSize": 0 }
       },
       "Atmosphere": {
         "$className": "Atmosphere",
-        "$properties": { "Density": 0.2, "Offset": 0, "Color": [0.2, 0.23, 0.55], "Decay": [0.2, 0.23, 0.55], "Glare": 0, "Haze": 0.6 }
+        "$properties": { "Density": 0.26, "Offset": 0, "Color": [0.2, 0.26, 0.42], "Decay": [0.12, 0.15, 0.3], "Glare": 0, "Haze": 1.2 }
       },
-      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.7, "Size": 26, "Threshold": 1.1 } },
-      "Grade": { "$className": "ColorCorrectionEffect", "$properties": { "Contrast": 0.1, "Saturation": 0.15 } }
+      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.6, "Size": 22, "Threshold": 1.2 } },
+      "Grade": { "$className": "ColorCorrectionEffect", "$properties": { "Contrast": 0.08, "Saturation": 0.1 } }
     },
-    "ReplicatedStorage": { "Shared": { "$path": "src/shared" }, "Draco": { "$path": "build/Draco.rbxm" }, "Katana": { "$path": "build/Katana.rbxm" }, "Crew": { "$path": "build/Crew.rbxm" } },
-    "ServerScriptService": { "Server": { "$path": "src/server" } },
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared", "Route": { "$path": "build/Route.luau" } },
+      "Crew": { "$path": "build/Crew.rbxm" },
+      "Rides": { "$path": "build/Rides.rbxm" }
+    },
+    "ServerScriptService": { "Server": { "$path": "src/server", "Land": { "$path": "build/Land.luau" } } },
     "StarterPlayer": {
-      "$properties": {
-        "CharacterUseJumpPower": false,
-        "CharacterJumpHeight": 7.2,
-        "CharacterWalkSpeed": 16,
-        "CameraMaxZoomDistance": 40
-      },
+      "$properties": { "CharacterUseJumpPower": false, "CharacterJumpHeight": 7.2, "CharacterWalkSpeed": 20, "CameraMaxZoomDistance": 40 },
       "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
     }
   }

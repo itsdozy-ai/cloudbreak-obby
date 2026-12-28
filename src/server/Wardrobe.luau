@@ -1,5 +1,5 @@
 --!strict
--- Turns players into Kyree, Damari or Mike. They get a plain Roblox body in the
+-- Turns players into Kyree, Damari, Mike or Raman. They get a plain Roblox body in the
 -- right colors with the character's hair, face and clothes on top, so everybody
 -- runs and jumps the same whoever they pick.
 
@@ -61,8 +61,9 @@ local function dress(character: Model, look: Instance)
 	local worn = Instance.new("Model")
 	worn.Name = "CrewLook"
 	for _, piece in look:GetChildren() do
-		if piece:IsA("BasePart") and not piece:GetAttribute("Base") then
-			local onHead = piece:GetAttribute("Joint") == "Head"
+		local joint = piece:GetAttribute("Joint")
+		if piece:IsA("BasePart") and not piece:GetAttribute("Base") and (joint == "Head" or joint == "Body") then
+			local onHead = joint == "Head"
 			local limb = if onHead then head else torso
 			if limb and limb:IsA("BasePart") then
 				local copy = piece:Clone()
