@@ -1,0 +1,411 @@
+-- A small stand-in for the Roblox engine, enough to run this game's real
+-- scripts from the real place file. Property names and types are checked
+-- against Roblox's own API database by Lune, so typos fail here.
+
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
+
+local LIVE = {
+	"Position", "AssemblyLinearVelocity", "AssemblyAngularVelocity", "ViewportDisplaySize",
+	"PreferredInput", "SelectedObject", "Character", "RespawnLocation",
+	"UserId", "LocalPlayer", "AbsoluteSize", "ReducedMotionEnabled",
+	"Health", "HipHeight",
+}
+
+-- Lune registers a property or method once per process, so register a forwarder
+-- and let each new engine swap what is behind it.
+local current = {}
+local function implementProperty(class, name, get, set)
+	local key = class .. "." .. name
+	if not current[key] then
+		roblox.implementProperty(class, name, function(i) return current[key].get(i) end, function(i, v) current[key].set(i, v) end)
+	end
+	current[key] = { get = get, set = set }
+end
+local function implementMethod(class, name, f)
+	local key = class .. ":" .. name
+	if not current[key] then
+		roblox.implementMethod(class, name, function(...) return current[key](...) end)
+	end
+	current[key] = f
+end
+
+return function(placePath: string, saves)
+	local E = { now = 1000, log = {}, warnings = {}, played = {}, rumbled = {}, saves = saves or {}, removed = false }
+	local game = roblox.deserializePlace(fs.readFile(placePath))
+	local Instance, Vector3, Enum = roblox.Instance, roblox.Vector3, roblox.Enum
+	local workspace = game:GetService("Workspace")
+	E.game, E.workspace = game, workspace
+
+	--------------------------------------------------------------- scheduler
+	local queue = {}
+	local function resume(thread, ...)
+		local ok, problem = coroutine.resume(thread, ...)
+		if not ok then error("script error: " .. tostring(problem) .. "\n" .. debug.traceback(thread), 0) end
+	end
+	local task = {}
+	function task.spawn(f, ...)
+		local thread = type(f) == "thread" and f or coroutine.create(f)
+		resume(thread, ...)
+		return thread
+	end
+	function task.delay(seconds, f, ...)
+		local args = { ... }
+		table.insert(queue, { at = E.now + seconds, run = function() task.spawn(f, table.unpack(args)) end })
+	end
+	function task.defer(f, ...) task.delay(0, f, ...) end
+	function task.wait(seconds)
+		local thread = coroutine.running()
+		local from = E.now
+		table.insert(queue, { at = E.now + (seconds or 0) + 1e-6, run = function() resume(thread, E.now - from) end })
+		return coroutine.yield()
+	end
+
+	----------------------------------------------------------------- signals
+	local function signal()
+		local s = { handlers = {} }
+		function s:Connect(f)
+			local entry = { f = f }
+			table.insert(self.handlers, entry)
+			return { Disconnect = function() entry.dead = true end }
+		end
+		function s:Once(f)
+			local entry
+			entry = { f = function(...) entry.dead = true; f(...) end }
+			table.insert(self.handlers, entry)
+		end
+		function s:Wait()
+			local thread = coroutine.running()
+			self:Once(function(...) resume(thread, ...) end)
+			return coroutine.yield()
+		end
+		function s:Fire(...)
+			for _, entry in table.clone(self.handlers) do
+				if not entry.dead then task.spawn(entry.f, ...) end
+			end
+		end
+		return s
+	end
+	E.signal = signal
+
+	-- Per-instance storage for things Lune does not model.
+	local slots = {}
+	local function slot(instance)
+		slots[instance] = slots[instance] or {}
+		return slots[instance]
+	end
+	E.slot = slot
+	local function lazySignal(instance, name)
+		local s = slot(instance)
+		s[name] = s[name] or signal()
+		return s[name]
+	end
+	E.event = lazySignal
+	local function event(class, name)
+		implementProperty(class, name, function(i) return lazySignal(i, name) end, function() error(name .. " is read only") end)
+	end
+	local function property(class, name, default, readOnly)
+		implementProperty(class, name, function(i)
+			local v = slot(i)[name]
+			if v == nil then return type(default) == "function" and default(i) or default end
+			return v
+		end, function(i, v)
+			if readOnly then error(name .. " is read only") end
+			slot(i)[name] = v
+			lazySignal(i, "Changed:" .. name:gsub("^__", "")):Fire()
+		end)
+	end
+	local method = implementMethod
+
+	for class, names in {
+		DataModel = { "Loaded" }, Players = { "PlayerAdded", "PlayerRemoving" }, Player = { "CharacterAdded" },
+		Humanoid = { "Died" }, RemoteEvent = { "OnServerEvent" }, RunService = { "Heartbeat", "PreSimulation" },
+		Instance = { "DescendantAdded" },
+		GuiButton = { "Activated" }, GuiObject = { "SelectionGained", "SelectionLost", "MouseEnter", "MouseLeave" },
+	} do
+		for _, name in names do event(class, name) end
+	end
+	method("Instance", "GetPropertyChangedSignal", function(i, name) return lazySignal(i, "Changed:" .. name) end)
+	method("Instance", "GetAttributeChangedSignal", function(i, name) return lazySignal(i, "Attribute:" .. name) end)
+	method("Instance", "WaitForChild", function(i, name)
+		for _ = 1, 100 do
+			local child = i:FindFirstChild(name)
+			if child then return child end
+			task.wait(0.05)
+		end
+		error("WaitForChild gave up on " .. name)
+	end)
+
+	---------------------------------------------------------------- services
+	method("DataModel", "IsLoaded", function() return true end)
+	method("DataModel", "BindToClose", function(_, f) E.onClose = f end)
+	local tagged = {}
+	method("CollectionService", "GetTagged", function(_, tag)
+		if not tagged[tag] then
+			tagged[tag] = {}
+			for _, d in workspace:GetDescendants() do
+				if d:HasTag(tag) then table.insert(tagged[tag], d) end
+			end
+		end
+		return table.clone(tagged[tag])
+	end)
+	E.tagged = function(tag) return game:GetService("CollectionService"):GetTagged(tag) end
+	method("PhysicsService", "RegisterCollisionGroup", function() end)
+	method("PhysicsService", "CollisionGroupSetCollidable", function() end)
+	method("Workspace", "GetServerTimeNow", function() return 1.79e9 + E.now end)
+
+	property("BasePart", "__Position", function(p) return p.CFrame.Position end, true)
+	property("BasePart", "__AssemblyLinearVelocity", Vector3.zero)
+	property("BasePart", "__AssemblyAngularVelocity", Vector3.zero)
+	property("BasePart", "CollisionGroup", "Default")
+	property("Humanoid", "__Health", 100)
+	property("Humanoid", "__HipHeight", 2)
+	method("Humanoid", "ChangeState", function() end)
+
+	implementProperty("GuiObject", "__Position", function(o) return o.Position end, function(o, v) o.Position = v end)
+
+	-- Exact box against box (separating axes), like Roblox's query.
+	local function overlaps(cf, size, part)
+		local a = { cf.RightVector, cf.UpVector, cf.LookVector }
+		local b = { part.CFrame.RightVector, part.CFrame.UpVector, part.CFrame.LookVector }
+		local ha, hb = { size.X / 2, size.Y / 2, size.Z / 2 }, { part.Size.X / 2, part.Size.Y / 2, part.Size.Z / 2 }
+		local d = part.CFrame.Position - cf.Position
+		local axes = { a[1], a[2], a[3], b[1], b[2], b[3] }
+		for _, u in a do for _, v in b do
+			local c = u:Cross(v)
+			if c.Magnitude > 1e-4 then table.insert(axes, c.Unit) end
+		end end
+		for _, axis in axes do
+			local r = 0
+			for i = 1, 3 do r += ha[i] * math.abs(axis:Dot(a[i])) + hb[i] * math.abs(axis:Dot(b[i])) end
+			if math.abs(d:Dot(axis)) > r then return false end
+		end
+		return true
+	end
+	method("WorldRoot", "GetPartBoundsInBox", function(_, cf, size, params)
+		local hits = {}
+		for _, part in params.FilterDescendantsInstances do
+			if (part.CFrame.Position - cf.Position).Magnitude < (part.Size.Magnitude + size.Magnitude) / 2 and overlaps(cf, size, part) then
+				table.insert(hits, part)
+			end
+		end
+		return hits
+	end)
+
+	local Players = game:GetService("Players")
+	property("Players", "__LocalPlayer", nil)
+	property("Player", "__Character", nil)
+	property("Player", "__UserId", 0)
+	property("Player", "__RespawnLocation", nil)
+	method("Players", "GetPlayers", function() return E.player and not E.removed and { E.player } or {} end)
+	method("Players", "GetPlayerByUserId", function(_, id) return E.player and E.player.__UserId == id and E.player or nil end)
+	method("Players", "GetNameFromUserIdAsync", function(_, id) return "Player" .. id end)
+	E.spawns = 0
+	method("Player", "LoadCharacterAsync", function(player)
+		task.wait(0.1)
+		assert(player.__RespawnLocation, "spawned with no RespawnLocation")
+		E.spawns += 1
+		local model = Instance.new("Model")
+		model.Name = player.Name
+		local root = Instance.new("Part")
+		root.Name = "HumanoidRootPart"
+		root.Size = Vector3.new(2, 2, 1)
+		root.CFrame = player.__RespawnLocation.CFrame + Vector3.new(0, 3, 0)
+		root.Parent = model
+		local humanoid = Instance.new("Humanoid")
+		humanoid.RigType = Enum.HumanoidRigType.R15
+		humanoid.Parent = model
+		model.Parent = workspace
+		player.__Character = model
+		lazySignal(player, "CharacterAdded"):Fire(model)
+	end)
+
+	method("RemoteEvent", "FireServer", function(remote, ...) lazySignal(remote, "OnServerEvent"):Fire(E.player, ...) end)
+
+	-- Data stores. E.storeDown makes every request fail.
+	local function dataStore(name)
+		E.saves[name] = E.saves[name] or {}
+		local data = E.saves[name]
+		local function guard() if E.storeDown then error("502: data store is down") end end
+		local s = {}
+		function s:GetAsync(key) guard(); return data[key] end
+		function s:UpdateAsync(key, f)
+			guard()
+			local v = f(data[key])
+			if v ~= nil then data[key] = v end
+			return data[key]
+		end
+		function s:GetSortedAsync(ascending, size)
+			guard()
+			assert(ascending == true)
+			local list = {}
+			for k, v in data do table.insert(list, { key = k, value = v }) end
+			table.sort(list, function(a, b) return a.value < b.value end)
+			return { GetCurrentPage = function() return { table.unpack(list, 1, size) } end }
+		end
+		return s
+	end
+	method("DataStoreService", "GetDataStore", function(_, name)
+		if E.unpublished then error("You must publish this place to the web to access DataStore.") end
+		return dataStore(name)
+	end)
+	method("DataStoreService", "GetOrderedDataStore", function(_, name)
+		if E.unpublished then error("You must publish this place to the web to access DataStore.") end
+		return dataStore(name)
+	end)
+
+	--------------------------------------------------------------------- gui
+	property("GuiService", "__ViewportDisplaySize", Enum.DisplaySize.Large)
+	property("GuiService", "__ReducedMotionEnabled", false)
+	property("UserInputService", "__PreferredInput", Enum.PreferredInput.Gamepad)
+	method("UserInputService", "GetImageForKeyCode", function(_, key) return "rbxasset://textures/ui/Controls/xbox" .. key.Name .. ".png" end)
+	property("ScreenGui", "__AbsoluteSize", function() return E.screen or roblox.Vector2.new(1920, 1022) end, true)
+	local selected
+	implementProperty("GuiService", "__SelectedObject", function() return selected end, function(_, object)
+		if selected == object then return end
+		local old = selected
+		selected = object
+		if old then lazySignal(old, "SelectionLost"):Fire() end
+		if object then
+			assert(object.Selectable, "selected something that is not selectable")
+			lazySignal(object, "SelectionGained"):Fire()
+		end
+	end)
+	local actions = {}
+	local function bind(_, name, f, touch, priority, ...)
+		actions[name] = { f = f, priority = priority, keys = { ... }, order = E.now }
+	end
+	method("ContextActionService", "BindAction", function(s, name, f, touch, ...) bind(s, name, f, touch, 2000, ...) end)
+	method("ContextActionService", "BindActionAtPriority", bind)
+	method("ContextActionService", "UnbindAction", function(_, name) actions[name] = nil end)
+	function E.press(key)
+		local list = {}
+		for name, action in actions do
+			if table.find(action.keys, key) then table.insert(list, { name, action }) end
+		end
+		table.sort(list, function(a, b) return a[2].priority > b[2].priority end)
+		for _, item in list do
+			if item[2].f(item[1], Enum.UserInputState.Begin, {}) == Enum.ContextActionResult.Sink then break end
+		end
+	end
+	method("Sound", "Play", function(s) table.insert(E.played, s.Name) end)
+	method("HapticEffect", "Play", function(s) table.insert(E.rumbled, s.Name) end)
+	method("ParticleEmitter", "Emit", function(_, n) E.confetti = (E.confetti or 0) + n end)
+	method("TweenService", "Create", function(_, object, info, goal)
+		return { Play = function()
+			task.delay(info.time, function() for k, v in goal do object[k] = v end end)
+		end }
+	end)
+
+	---------------------------------------------------------- running scripts
+	local modules = {}
+	local environment
+	local function run(source)
+		local env = table.clone(environment)
+		env.script = source
+		-- Lune cannot supply values the live engine computes, so reads and writes
+		-- of those few go to stand-ins named __Property.
+		local text = source.Source
+		for _, name in LIVE do
+			text = text:gsub("([%w_%)%]]+)%.(" .. name .. ")%f[^%w_]", function(owner, found)
+				return owner == "Enum" and owner .. "." .. found or owner .. ".__" .. found
+			end)
+		end
+		return luau.load(text, { debugName = source.Name, environment = env, injectGlobals = true })
+	end
+	local side = "server"
+	local function requireModule(module)
+		if type(module) == "table" then return module end
+		local cache = modules[side] or {}
+		modules[side] = cache
+		if cache[module] == nil then cache[module] = run(module)() end
+		return cache[module]
+	end
+	E.controls = true
+	environment = {
+		game = game, workspace = workspace, Instance = Instance, task = task, Enum = Enum,
+		Vector3 = Vector3, Vector2 = roblox.Vector2, CFrame = roblox.CFrame, Color3 = roblox.Color3, UDim = roblox.UDim, UDim2 = roblox.UDim2,
+		Font = roblox.Font, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence, ColorSequence = roblox.ColorSequence,
+		TweenInfo = { new = function(t, style) return { time = t, style = style } end },
+		OverlapParams = { new = function() return {} end },
+		os = setmetatable({ clock = function() return E.now end }, { __index = os }),
+		warn = function(...) table.insert(E.warnings, table.concat({ tostring((...)), tostring((select(2, ...))) }, " ")) end,
+		require = function(module)
+			if typeof(module) == "Instance" and module.Name == "PlayerModule" then
+				return { GetControls = function() return {
+					Enable = function() E.controls = true end, Disable = function() E.controls = false end } end }
+			end
+			return requireModule(module)
+		end,
+	}
+
+	local function runScript(where, source)
+		task.spawn(function()
+			local before = side
+			side = where
+			run(source)()
+			side = before
+		end)
+	end
+	function E.startServer()
+		runScript("server", game:GetService("ServerScriptService").Server.Main)
+	end
+	function E.join(userId, name)
+		local player = Instance.new("Player")
+		player.Name = name
+		player.__UserId = userId
+		player.Parent = Players
+		E.player, E.removed = player, false
+		Players.__LocalPlayer = player
+		local gui = Instance.new("PlayerGui")
+		gui.Name = "PlayerGui"
+		gui.Parent = player
+		local scripts = Instance.new("PlayerScripts")
+		scripts.Name = "PlayerScripts"
+		scripts.Parent = player
+		local module = Instance.new("ModuleScript")
+		module.Name = "PlayerModule"
+		module.Parent = scripts
+		E.gui = gui
+		lazySignal(Players, "PlayerAdded"):Fire(player)
+	end
+	function E.startClient()
+		local client = game:GetService("StarterPlayer").StarterPlayerScripts.Client
+		runScript("client", client.Main)
+	end
+	function E.leave()
+		E.removed = true
+		lazySignal(Players, "PlayerRemoving"):Fire(E.player)
+	end
+
+	-- Attribute changes reach scripts at the end of each frame.
+	local seen = {}
+	local function sendAttributes()
+		if not E.player then return end
+		local current = E.player:GetAttributes()
+		local changed = {}
+		for k, v in current do if seen[k] ~= v then table.insert(changed, k) end end
+		for k in seen do if current[k] == nil then table.insert(changed, k) end end
+		seen = current
+		for _, k in changed do lazySignal(E.player, "Attribute:" .. k):Fire() end
+	end
+
+	local runService = game:GetService("RunService")
+	function E.step(seconds, each)
+		local frames = math.max(1, math.floor(seconds * 60 + 0.5))
+		for _ = 1, frames do
+			E.now += 1 / 60
+			lazySignal(runService, "PreSimulation"):Fire(1 / 60)
+			if each then each() end
+			lazySignal(runService, "Heartbeat"):Fire(1 / 60)
+			table.sort(queue, function(a, b) return a.at < b.at end)
+			while queue[1] and queue[1].at <= E.now do table.remove(queue, 1).run() end
+			sendAttributes()
+		end
+	end
+	function E.root()
+		return E.player.__Character and E.player.__Character:FindFirstChild("HumanoidRootPart")
+	end
+	return E
+end
