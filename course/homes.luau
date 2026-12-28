@@ -11,6 +11,8 @@ local SIDING = { rgb(122, 138, 152), rgb(196, 189, 176), rgb(142, 153, 162), rgb
 
 return function(rng)
 	local Homes = {}
+	local fine = Kit.random(91) -- for the small things, so they do not change anything else
+	local number = 0
 
 	-- A sash window. Some are lit, with the blinds part of the way down.
 	local function window(add, x, y, z, wide, tall, face, detailed)
@@ -24,6 +26,14 @@ return function(rng)
 			{ solid = false, shadow = false, material = lit and M.Neon or M.Glass })
 		if detailed then
 			local down = lit and rng(0.25, 0.7) or (rng() < 0.5 and rng(0.3, 1) or 0)
+			if lit and fine() < 0.7 then
+				-- Curtains, pulled to the sides.
+				local cloth = ({ rgb(150, 128, 104), rgb(186, 176, 160), rgb(120, 70, 66), rgb(96, 108, 124) })[1 + math.floor(fine() * 4)]
+				for _, side in { -1, 1 } do
+					local w = wide * fine(0.14, 0.26)
+					add("Curtain", x + side * (wide - w) / 2, y, z + face * 0.225, w, tall, 0.05, cloth, { solid = false, shadow = false, material = M.Fabric })
+				end
+			end
 			if down > 0 then add("Blind", x, y + tall * (1 - down) / 2, z + face * 0.2, wide, tall * down, 0.06, lit and rgb(214, 190, 150) or rgb(150, 152, 156), { solid = false, shadow = false, material = M.Fabric }) end
 			add("Bar", x, y, z + face * 0.28, wide, 0.18, 0.1, TRIM, table.clone(q))
 			for _, side in { -1, 1 } do
@@ -46,6 +56,104 @@ return function(rng)
 		end
 	end
 
+	-- What is only worth making on the sides people run past: the shadow line under every
+	-- board, bands between floors, windows and lights on the ends, and balcony furniture.
+	local function dress(m, frame, b, siding, floors, step)
+		local long, deep, tall = b.long, b.deep, b.eave - b.base
+		local core = deep * 0.66
+		local q = { solid = false, shadow = false }
+		local line = Kit.shade(siding, 0.7)
+		local function near(x, z) local p = frame:PointToWorldSpace(Vector3.new(x, 0, z)); return Homes.fromRoute(p.X, p.Z) end
+		-- One wall, seen from the front: z is out.
+		local function wall(face, wide, out, laps)
+			local add = Kit.within(m, face, false)
+			if laps then
+				for y = 1.85, tall - 0.5, 1.12 do add("Lap", 0, y, out + 0.03, wide - 0.06, 0.09, 0.1, line, table.clone(q)) end
+			end
+			return add
+		end
+		local turned = { [1] = frame, [-1] = frame * CFrame.Angles(0, math.pi, 0) }
+		for _, face in { -1, 1 } do
+			-- In a turned frame the wall always looks along +Z.
+			local view = turned[face]
+			for _, side in { -1, 1 } do
+				for _, w in { { 0.4, 0.2, deep / 2, true }, { 0.165, 0.16, deep * 0.43, false }, { 0.2725, 0.053, core / 2, false } } do
+					local away = near(side * face * w[1] * long, face * w[3])
+					if away < 62 then
+						local add = wall(view * CFrame.new(side * w[1] * long, 0, 0), w[2] * long, w[3], true)
+						if w[4] then for floor = 1, floors - 1 do add("Band", 0, floor * step + 0.2, w[3] + 0.06, w[2] * long, 0.5, 0.26, TRIM, table.clone(q)) end end
+					end
+				end
+				-- Balcony things: chairs, a plant, sometimes a grill or a dish.
+				local bx, bz = side * long * 0.165, deep * 0.43 + 2
+				if near(bx * face, bz * face) < 70 then
+					local add = Kit.within(m, view, false)
+					for floor = 1, floors do
+						local y = (floor - 0.46) * step + 0.4 - 3.4
+						local cloth = ({ rgb(64, 92, 120), rgb(140, 62, 52), rgb(98, 104, 82), rgb(190, 180, 160) })[1 + math.floor(fine() * 4)]
+						for _, cx in { -2.6, 0.4 } do
+							if fine() < 0.66 then
+								local turn = CFrame.Angles(0, fine(-0.5, 0.5), 0)
+								local seat = CFrame.new(bx + cx, y, bz - 0.2) * turn
+								local put = Kit.within(m, view * seat, false)
+								put("Chair", 0, 1.2, 0, 1.5, 0.16, 1.5, cloth, { solid = false, shadow = false, material = M.Fabric })
+								put("Chair", 0, 2.2, -0.72, 1.5, 1.8, 0.14, cloth, { solid = false, shadow = false, material = M.Fabric, turn = CFrame.Angles(-0.16, 0, 0) })
+								for _, lx in { -0.7, 0.7 } do put("ChairLeg", lx, 0.8, 0, 0.1, 1.6, 1.3, rgb(60, 62, 66), { solid = false, shadow = false, clear = 0, material = M.Metal }) end
+							end
+						end
+						if fine() < 0.6 then
+							Kit.post(m, view, bx + 3.7, y + 0.5, bz + 1, 1, 1, rgb(150, 92, 66), { name = "Pot", solid = false, shadow = false, material = M.Concrete })
+							for k = 1, 7 do add("Fern", bx + 3.7, y + 1.5, bz + 1, 0.16, 1.7, 0.4, Kit.shade(rgb(70, 104, 54), fine(0.8, 1.2)), { solid = false, shadow = false, material = M.LeafyGrass, turn = CFrame.Angles(0, k * 0.9, 0) * CFrame.Angles(0.55, 0, 0) * CFrame.new(0, 0.3, 0) }) end
+						end
+						if fine() < 0.3 then
+							local dish = view * CFrame.new(bx - 4.8, y + 3.4, bz + 1.9) * CFrame.Angles(0, 0.7, 0) * CFrame.Angles(0.5, 0, 0)
+							Kit.part(m, { name = "Dish", shape = "Cylinder", size = Vector3.new(0.14, 1.7, 1.7), at = dish * CFrame.Angles(0, math.pi / 2, 0), color = rgb(196, 198, 200), solid = false, shadow = false })
+							Kit.part(m, { name = "DishArm", size = Vector3.new(0.08, 0.08, 1.2), at = dish * CFrame.new(0, -0.3, 0.6), color = rgb(120, 122, 126), solid = false, shadow = false })
+						end
+					end
+				end
+			end
+			-- The number, between the stairs and the balconies.
+			if near(0, face * core / 2) < 75 then
+				local add = Kit.within(m, view, false)
+				local plate = add("Number", 0, step - 0.9, core / 2 + 1.98, 3.4, 1, 0.08, rgb(40, 52, 66), table.clone(q))
+				Kit.sign(plate, "Back", "BLDG " .. number, rgb(240, 236, 222), 34)
+			end
+		end
+		for _, side in { -1, 1 } do
+			local away = near(side * long / 2, 0)
+			local face = frame * CFrame.Angles(0, side * math.pi / 2, 0)
+			local add = wall(face, deep, long / 2, away < 62)
+			local keep = rng
+			rng = fine
+			for floor = 1, floors do
+				for _, off in { -0.27, 0.27 } do window(add, off * deep, (floor - 0.46) * step + 0.4, long / 2, 2.8, 4.2, 1, true) end
+			end
+			rng = keep
+			if away < 80 then
+				for floor = 1, floors - 1 do add("Band", 0, floor * step + 0.2, long / 2 + 0.06, deep, 0.5, 0.26, TRIM, table.clone(q)) end
+				-- A light high on the wall, and the power meters.
+				add("Fixture", 0, tall * 0.7 + 0.5, long / 2 + 0.4, 1.3, 0.4, 0.8, rgb(46, 48, 52), { solid = false, shadow = false, material = M.Metal })
+				local bulb = add("Fixture", 0, tall * 0.7 + 0.2, long / 2 + 0.45, 1, 0.24, 0.6, rgb(255, 226, 176), { solid = false, shadow = false, material = M.Neon })
+				if away < 50 then Kit.light(bulb, rgb(255, 214, 158), 38, 1.1) end
+				local mx = -deep * 0.1
+				add("MeterBoard", mx, 4.2, long / 2 + 0.2, 4.4, 2.8, 0.4, rgb(148, 152, 154), { solid = false, shadow = false, material = M.Metal })
+				add("Conduit", mx + 1.6, 1.6, long / 2 + 0.2, 0.3, 3, 0.3, rgb(140, 144, 146), { solid = false, shadow = false, material = M.Metal })
+				for k = 0, 5 do
+					local at = face * CFrame.new(mx + (k % 3 - 1) * 1.36, 4.8 - (k // 3) * 1.26, long / 2 + 0.52)
+					Kit.part(m, { name = "Meter", shape = "Cylinder", size = Vector3.new(0.4, 0.86, 0.86), at = at * CFrame.Angles(0, math.pi / 2, 0), color = rgb(178, 188, 192), material = M.Glass, solid = false, shadow = false })
+				end
+			end
+		end
+		-- The ridge, and pipes through the roof.
+		local add = Kit.within(m, frame, false)
+		add("Ridge", 0, b.ridge - b.base + 0.06, 0, long + 1, 0.24, 0.9, Kit.shade(ROOF, 0.84), { solid = false, shadow = false, material = M.RoofShingles })
+		for k = 1, 5 do
+			local x, z = (k / 6 - 0.5) * long * 0.9, (k % 2 * 2 - 1) * core * 0.2
+			Kit.post(m, frame, x, tall + (b.ridge - b.eave) * (1 - 2 * math.abs(z) / (core + 2.4)) + 0.5, z, 2, 0.45, rgb(150, 152, 154), { name = "Pipe", solid = false, shadow = false, material = M.Metal })
+		end
+	end
+
 	-- An apartment block: a long ridge, four gables on each side, white chimneys,
 	-- a stairwell in the middle and balconies.
 	function Homes.block(parent, b, detailed)
@@ -56,17 +164,20 @@ return function(rng)
 		local add = Kit.within(m, frame, true)
 		local siding = SIDING[1 + math.floor(rng() * #SIDING)]
 		local core = deep * 0.66
-		add("Wall", 0, tall / 2 - 1, 0, long - 1, tall + 2, core, siding, { material = M.WoodPlanks })
+		number += 1
+		-- Close to the way the boards are made one by one, so the wall behind is plain.
+		local boards = if b.near < 30 then M.Plastic else M.WoodPlanks
+		add("Wall", 0, tall / 2 - 1, 0, long - 1, tall + 2, core, siding, { material = boards })
 		add("Footing", 0, 0.4, 0, long - 0.4, 2.4, core + 0.5, rgb(150, 112, 96), { material = M.Brick })
 		local wings = { { long * 0.4, long * 0.2, deep }, { long * 0.165, long * 0.16, deep * 0.86 } }
 		for _, w in wings do
 			for _, side in { -1, 1 } do
-				add("Wall", side * w[1], tall / 2 - 1, 0, w[2], tall + 2, w[3], siding, { material = M.WoodPlanks })
+				add("Wall", side * w[1], tall / 2 - 1, 0, w[2], tall + 2, w[3], siding, { material = boards })
 				add("Footing", side * w[1], 0.4, 0, w[2] + 0.5, 2.4, w[3] + 0.5, rgb(150, 112, 96), { material = M.Brick })
 				local top = frame * CFrame.new(side * w[1], tall, 0) * CFrame.Angles(0, math.pi / 2, 0)
 				local rise = math.max(3, (ridge - eave) * 0.86)
 				Kit.gable(m, top, w[3] + 2.4, w[2] + 2, rise, ROOF, M.RoofShingles, { solid = false })
-				Kit.gable(m, top * CFrame.new(0, 0.05, 0), w[3] + 2.7, w[2] - 0.6, rise * 0.8, siding, M.WoodPlanks, { solid = false, shadow = false, name = "Gable" })
+				Kit.gable(m, top * CFrame.new(0, 0.05, 0), w[3] + 2.7, w[2] - 0.6, rise * 0.8, siding, boards, { solid = false, shadow = false, name = "Gable" })
 				for _, face in { -1, 1 } do
 					add("Fascia", side * w[1], tall - 0.1, face * (w[3] / 2 + 1.3), w[2] + 1.6, 0.6, 0.3, TRIM, { solid = false, shadow = false })
 					if detailed then
@@ -130,6 +241,7 @@ return function(rng)
 				end
 			end
 		end
+		if b.near < 40 then dress(m, frame, b, siding, floors, step) end
 		return m
 	end
 
@@ -139,13 +251,50 @@ return function(rng)
 		local tall = math.clamp(b.eave - b.base, 7, 10)
 		local frame = CFrame.new(b.x, b.base, b.z) * CFrame.Angles(0, math.rad(b.turn), 0)
 		local add = Kit.within(m, frame, true)
-		add("Wall", 0, tall / 2 - 1, 0, b.long, tall + 2, b.deep, SIDING[2], { material = M.WoodPlanks })
+		local close = b.near < 40
+		add("Wall", 0, tall / 2 - 1, 0, b.long, tall + 2, b.deep, SIDING[2], { material = close and M.Plastic or M.WoodPlanks })
+		if close then
+			local q = { solid = false, shadow = false }
+			local line, white, brick = Kit.shade(SIDING[2], 0.72), TRIM, rgb(146, 98, 82)
+			-- Boards on the ends, a brick foot, corner posts, gutters and downspouts.
+			for _, side in { -1, 1 } do
+				for y = 2, tall - 0.4, 1.12 do add("Lap", side * (b.long / 2 + 0.03), y, 0, 0.1, 0.09, b.deep - 0.1, line, table.clone(q)) end
+				add("Foot", side * (b.long / 2 + 0.05), 0.5, 0, 0.3, 1.6, b.deep + 0.3, brick, { solid = false, shadow = false, material = M.Brick })
+				for _, face in { -1, 1 } do
+					add("Corner", side * b.long / 2, tall / 2, face * b.deep / 2, 0.7, tall, 0.7, white, table.clone(q))
+					add("Spout", side * (b.long / 2 - 0.7), tall / 2, face * (b.deep / 2 + 0.3), 0.32, tall, 0.32, white, table.clone(q))
+					Kit.part(m, { name = "Spout", size = Vector3.new(0.32, 1.1, 0.32), at = frame * CFrame.new(side * (b.long / 2 - 0.7), 0.3, face * (b.deep / 2 + 0.7)) * CFrame.Angles(face * -0.95, 0, 0), color = white, solid = false, shadow = false })
+				end
+			end
+			for _, face in { -1, 1 } do add("Gutter", 0, tall + 0.02, face * (b.deep / 2 + 1), b.long + 2, 0.4, 0.4, white, table.clone(q)) end
+			-- A band of boards above the doors.
+			for _, face in { -1, 1 } do for y = 8.2, tall - 0.3, 1.12 do add("Lap", 0, y, face * (b.deep / 2 + 0.03), b.long - 0.7, 0.09, 0.1, line, table.clone(q)) end end
+		end
 		Kit.gable(m, frame * CFrame.new(0, tall, 0), b.long + 2, b.deep + 2, 5, ROOF, M.RoofShingles, { solid = false })
 		local doors = math.max(1, math.floor(b.long / 11))
 		for i = 1, doors do
 			for _, face in { -1, 1 } do
 				local x = (i - (doors + 1) / 2) * b.long / doors
 				add("Door", x, 3.4, face * b.deep / 2, b.long / doors - 2.4, 6.6, 0.3, TRIM, { solid = false, shadow = false })
+				if close then
+					local out = face * (b.deep / 2 + 0.2)
+					-- The frame round the door, raised panels, a dark gap at the bottom and wear.
+					local w = b.long / doors - 2.4
+					for _, side in { -1, 1 } do add("Jamb", x + side * (w / 2 + 0.2), 3.4, face * (b.deep / 2 + 0.06), 0.42, 6.9, 0.44, rgb(206, 202, 192), { solid = false, shadow = false }) end
+					add("Jamb", x, 6.92, face * (b.deep / 2 + 0.06), w + 0.84, 0.44, 0.44, rgb(206, 202, 192), { solid = false, shadow = false })
+					add("Sweep", x, 0.16, face * (b.deep / 2 + 0.1), w, 0.18, 0.26, rgb(34, 34, 36), { solid = false, shadow = false, material = M.Rubber })
+					for row = 0, 3 do
+						for col = 1, 4 do
+							add("Panel", x + (col - 2.5) * w / 4, 1.05 + row * 1.56, face * (b.deep / 2 + 0.17), w / 4 - 0.5, 1.02, 0.06, rgb(218, 214, 204), { solid = false, shadow = false })
+						end
+					end
+					add("Pull", x, 1, out, 0.7, 0.14, 0.1, rgb(40, 42, 46), { solid = false, shadow = false, material = M.Metal })
+					Kit.sign(add("Number", x, 7.4, out, 0.9, 0.7, 0.05, TRIM, { solid = false, shadow = false }), face < 0 and "Front" or "Back", tostring(i + (face > 0 and doors or 0)), rgb(40, 44, 50), 26)
+					local lx = x + b.long / doors / 2 - 0.2
+					add("Coach", lx, 5.6, out, 0.5, 0.9, 0.5, rgb(30, 32, 34), { solid = false, shadow = false, material = M.Metal })
+					local bulb = add("Coach", lx, 5.5, face * (b.deep / 2 + 0.34), 0.34, 0.6, 0.34, rgb(255, 220, 164), { solid = false, shadow = false, material = M.Neon })
+					if i == math.ceil(doors / 2) then Kit.light(bulb, rgb(255, 208, 150), 24, 1) end
+				end
 				for j = 1, 3 do add("Groove", x, 1.2 + j * 1.5, face * (b.deep / 2 + 0.17), b.long / doors - 2.6, 0.08, 0.05, rgb(190, 190, 188), { solid = false, shadow = false }) end
 			end
 		end

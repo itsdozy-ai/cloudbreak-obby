@@ -68,8 +68,18 @@ function Rides.cruiser(parent)
 	for _, side in { -1, 1 } do
 		add("Door", side * 2.68, 1.9, 0.4, 0.04, 1.5, 5.6, BLACK, q())
 		Kit.sign(add("Badge", side * 2.71, 2, 0.4, 0.04, 1, 4.8, BLACK, q()), side < 0 and "Left" or "Right", "POLICE", rgb(255, 255, 255), 46)
-		local bar = add(side < 0 and "Red" or "Blue", side * 0.95, 4.28, 0.4, 1.8, 0.4, 0.8, side < 0 and rgb(255, 40, 40) or rgb(60, 110, 255), q({ material = M.Neon }))
+		local bar = add(side < 0 and "Red" or "Blue", side * 1.02, 4.3, 0.4, 1.36, 0.26, 0.62, side < 0 and rgb(255, 40, 40) or rgb(60, 110, 255), q({ material = M.Neon }))
 		Kit.light(bar, side < 0 and rgb(255, 40, 40) or rgb(60, 110, 255), 50, 3)
+	end
+	-- The bar they sit in: a black tray on feet, clear ends, and a white lamp in the middle.
+	add("BarTray", 0, 4.14, 0.4, 4, 0.1, 0.96, BLACK, q({ material = M.Metal }))
+	add("BarLid", 0, 4.46, 0.4, 3.7, 0.07, 0.8, BLACK, q())
+	add("BarLamp", 0, 4.3, 0.4, 0.5, 0.22, 0.7, rgb(214, 216, 212), q({ material = M.Glass }))
+	for _, side in { -1, 1 } do
+		add("BarSplit", side * 0.31, 4.3, 0.4, 0.08, 0.28, 0.84, BLACK, q())
+		add("BarSplit", side * 1.02, 4.3, 0.4, 0.05, 0.28, 0.66, BLACK, q())
+		add("BarEnd", side * 1.84, 4.3, 0.4, 0.26, 0.28, 0.78, side < 0 and rgb(150, 30, 30) or rgb(34, 58, 140), q({ material = M.Glass }))
+		add("BarFoot", side * 1.6, 4.05, 0.4, 0.22, 0.16, 0.6, BLACK, q())
 	end
 	add("Push", 0, 1.6, -7, 3, 1.5, 0.24, BLACK, q({ material = M.Metal }))
 	add("Spotlight", -2.5, 3.1, -2.5, 0.4, 0.4, 0.5, rgb(200, 204, 210), q({ material = M.Metal }))

@@ -229,7 +229,9 @@ local function cruiser(models: Instance)
 	for _, part in plain:GetChildren() do
 		if part:IsA("BasePart") then
 			if part.Name == "Red" or part.Name == "Blue" then
-				part.CFrame = CFrame.new(part.Position.X, roof + 0.12, 0.6)
+				part.CFrame = CFrame.new(part.Position.X, roof + 0.22, 0.6)
+			elseif string.sub(part.Name, 1, 3) == "Bar" then
+				part.CFrame = CFrame.new(part.Position.X, roof + 0.22 + part.Position.Y - 4.3, 0.6)
 			elseif part.Name == "Headlight" then
 				part.Transparency = 1 -- the real car has its own lamps; this one only throws the light
 			elseif part.Name == "Badge" then

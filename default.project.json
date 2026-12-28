@@ -3,7 +3,7 @@
   "tree": {
     "$className": "DataModel",
     "Workspace": {
-      "$properties": { "StreamingEnabled": false, "FallenPartsDestroyHeight": -600, "Gravity": 196.2 },
+      "$properties": { "StreamingEnabled": false, "GlobalWind": [5, 0, 3], "FallenPartsDestroyHeight": -600, "Gravity": 196.2 },
       "Terrain": { "$className": "Terrain", "$properties": { "Decoration": true }, "Clouds": { "$className": "Clouds", "$properties": { "Cover": 0.52, "Density": 0.35, "Color": [0.34, 0.37, 0.46] } } },
       "Map": { "$path": "build/Map.rbxm" }
     },

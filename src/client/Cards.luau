@@ -74,10 +74,12 @@ end
 Cards.Flat = CFrame.fromMatrix(Vector3.zero, Vector3.new(-1, 0, 0), Vector3.new(0, 0, -1), Vector3.new(0, -1, 0))
 
 -- A card in the world, standing up with its face forward. Blank if `card` is nil.
-function Cards.part(card: number?, parent: Instance): Part
+-- A `loose` one is bigger and lit from within, to be seen from far down the way.
+function Cards.part(card: number?, parent: Instance, loose: boolean?): Part
+	local scale = if loose then 1.28 else 1
 	local part = Instance.new("Part")
 	part.Name = "Card"
-	part.Size = Vector3.new(0.86, 1.2, 0.03)
+	part.Size = Vector3.new(0.86 * scale, 1.2 * scale, 0.03)
 	part.Color = if card then Color3.fromRGB(250, 250, 246) else Color3.fromRGB(38, 60, 128)
 	part.Material = Enum.Material.SmoothPlastic
 	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
@@ -85,11 +87,33 @@ function Cards.part(card: number?, parent: Instance): Part
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = Enum.NormalId.Front
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 100
-		gui.LightInfluence = 0.3
+		gui.PixelsPerStud = 100 / scale
+		gui.LightInfluence = if loose then 0 else 0.3
+		gui.MaxDistance = 130
 		gui.Parent = part
 		Cards.face(gui, card, 86)
 	end
+	-- The printed back: a white edge round a pattern of diamonds.
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 100 / scale
+	gui.LightInfluence = if loose then 0 else 0.3
+	gui.MaxDistance = 130
+	local function box(x: number, y: number, w: number, h: number, color: Color3, turn: number)
+		Ui.create("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), Rotation = turn, BorderSizePixel = 0, BackgroundColor3 = color, Parent = gui })
+	end
+	local blue, pale = Color3.fromRGB(34, 54, 122), Color3.fromRGB(226, 230, 242)
+	box(43, 60, 86, 120, Color3.fromRGB(250, 250, 246), 0)
+	box(43, 60, 74, 108, blue, 0)
+	box(43, 60, 66, 100, pale, 0)
+	box(43, 60, 63, 97, blue, 0)
+	for row = 0, 4 do
+		for column = 0, 2 do
+			box(43 + (column - 1) * 19, 60 + (row - 2) * 18, 10, 10, pale, 45)
+		end
+	end
+	gui.Parent = part
 	part.Parent = parent
 	return part
 end

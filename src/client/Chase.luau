@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Lines = require(ReplicatedStorage.Shared.Lines)
+local Cards = require(script.Parent.Cards)
 local Feedback = require(script.Parent.Feedback)
 local Hud = require(script.Parent.Hud)
 local Obstacles = require(script.Parent.Obstacles)
@@ -36,6 +37,12 @@ local people: People
 local folder: Folder
 local obstacles: { Obstacles.Obstacle } = {}
 local cards: { Card } = {}
+
+-- What is drawn on a card stays in sight when the card itself is clear, so it goes too.
+local function hide(card: BasePart)
+	card.Transparency = 1
+	card:ClearAllChildren()
+end
 local turns: { Track.Turn } = {}
 local finished: BindableEvent = Instance.new("BindableEvent")
 
@@ -210,10 +217,7 @@ local function meet(before: number)
 	for _, card in cards do
 		if not card.taken and math.abs(card.at - s) < 2.2 and math.abs(x - card.lane * C.Lane) < 2.2 and math.abs(y - card.up) < 3.4 then
 			card.taken = true
-			card.part.Transparency = 1
-			for _, child in card.part:GetChildren() do
-				child:Destroy()
-			end
+			hide(card.part)
 			collected += 1
 			Feedback.play("Card")
 		end
@@ -374,7 +378,7 @@ function Chase.step(delta: number)
 
 	for _, card in cards do
 		if not card.taken and card.at > s - 10 and card.at < s + 120 then
-			card.part.CFrame = card.base * CFrame.Angles(0, now * 3 + card.at, 0) * CFrame.Angles(math.rad(78), 0, 0)
+			card.part.CFrame = card.base * CFrame.Angles(0, now * 3 + card.at, 0) * CFrame.Angles(math.rad(-12), 0, 0)
 		end
 	end
 	for _, o in obstacles do
@@ -416,7 +420,7 @@ function Chase.tidy()
 	end
 	for _, card in cards do
 		if math.abs(card.at - s) < 32 then
-			card.part.Transparency = 1
+			hide(card.part)
 		end
 	end
 end
@@ -437,16 +441,11 @@ function Chase.prepare(cast: People, parent: Instance)
 	local spots
 	obstacles, spots = Obstacles.lay(turns, folder)
 	cards = {}
-	for _, spot in spots do
-		local part = Instance.new("Part")
+	for i, spot in spots do
+		local part = Cards.part((i * 23 - 1) % 52 + 1, folder, true) -- every card of the deck once
 		part.Name = "LooseCard"
-		part.Size = Vector3.new(1.1, 0.1, 1.5)
-		part.Color = Color3.fromRGB(226, 218, 196)
-		part.Material = Enum.Material.Neon
-		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
 		local base = Track.at(Track.run, spot.at, spot.lane * C.Lane) * CFrame.new(0, 2.2 + spot.up, 0)
-		part.CFrame = base * CFrame.Angles(math.rad(78), 0, 0)
-		part.Parent = folder
+		part.CFrame = base * CFrame.Angles(math.rad(-12), 0, 0)
 		table.insert(cards, { at = spot.at, lane = spot.lane, up = spot.up, part = part, base = base, taken = false })
 	end
 	s, x, y, rise, lane = 9, 0, 0, 0, 0

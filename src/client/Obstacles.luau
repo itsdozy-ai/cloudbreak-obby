@@ -51,29 +51,93 @@ local Builders: { [string]: (add: Add) -> () } = {
 		add(2.4, 2.1, 0.2, 0.5, 1.2, 0.5, rgb(98, 72, 52), { Material = M.Wood })
 		add(-2.8, 1.9, -0.3, 1.4, 0.5, 1.2, rgb(74, 116, 52), { Material = M.LeafyGrass })
 	end,
-	Barrier = function(add)
-		for i = 0, 5 do
-			add(-5 + i * 2, 2, 0, 2, 0.8, 0.3, if i % 2 == 0 then rgb(214, 100, 34) else rgb(234, 234, 230), { Material = M.Plastic })
-			add(-5 + i * 2, 1, 0, 2, 0.6, 0.3, if i % 2 == 1 then rgb(214, 100, 34) else rgb(234, 234, 230), { Material = M.Plastic })
-		end
-		for _, x in { -5.4, 0, 5.4 } do
-			add(x, 1.2, 0, 0.3, 2.4, 1.6, rgb(230, 230, 230))
-			add(x, 2.7, 0, 0.6, 0.6, 0.6, rgb(255, 180, 40), { Material = M.Neon, Shape = Enum.PartType.Ball })
+	Barrier = function(add) -- two A-frame barricades with a lamp on each
+		for _, side in { -1, 1 } do
+			local middle = side * 3
+			for _, up in { 2.05, 1.15 } do
+				add(middle, up, 0.42, 5.8, 0.72, 0.12, rgb(232, 232, 228), { Material = M.Plastic })
+				for i = -2, 2 do -- slanted orange stripes
+					add(middle + i * 1.12, up, 0.49, 0.5, 0.78, 0.03, rgb(222, 98, 30), { Material = M.Plastic, Turn = CFrame.Angles(0, 0, side * -0.5) })
+				end
+			end
+			for _, x in { middle - 2.5, middle + 2.5 } do
+				for _, lean in { -1, 1 } do
+					add(x, 1.25, lean * 0.36, 0.2, 2.6, 0.24, rgb(206, 208, 206), { Material = M.Metal, Turn = CFrame.Angles(lean * -0.26, 0, 0) })
+				end
+				add(x, 0.55, 0, 0.1, 0.12, 0.9, rgb(150, 152, 154), { Material = M.Metal })
+			end
+			add(middle + side * 2.2, 2.62, 0.2, 0.5, 0.4, 0.5, rgb(40, 42, 44), { Material = M.Plastic })
+			add(middle + side * 2.2, 3, 0.2, 0.3, 0.66, 0.66, rgb(255, 176, 48), { Material = M.Neon, Shape = Enum.PartType.Cylinder, Turn = CFrame.Angles(0, math.pi / 2, 0) })
+			add(middle + side * 2.2, 3, 0.2, 0.22, 0.84, 0.84, rgb(60, 48, 30), { Shape = Enum.PartType.Cylinder, Turn = CFrame.Angles(0, math.pi / 2, 0) })
+			-- A sandbag over each foot.
+			add(middle - side * 2.5, 0.3, 0.1, 1.1, 0.5, 1.5, rgb(150, 136, 106), { Material = M.Fabric, Turn = CFrame.Angles(0.05, 0.2, 0.08) })
 		end
 	end,
-	Boxes = function(add)
-		add(-0.5, 0.8, 0, 2, 1.6, 1.8, rgb(196, 152, 104), { Material = M.Cardboard })
-		add(1.1, 0.6, 0.2, 1.4, 1.2, 1.4, rgb(184, 140, 94), { Material = M.Cardboard })
-		add(-0.4, 1.9, 0.1, 1.3, 0.7, 1.2, rgb(204, 162, 114), { Material = M.Cardboard })
-		add(-0.5, 0.8, -0.92, 0.3, 1.6, 0.05, rgb(226, 206, 160))
+	Boxes = function(add) -- somebody is moving
+		local function box(x: number, y: number, z: number, w: number, h: number, d: number, color: Color3, turn: number, open: boolean?)
+			local at = CFrame.new(x, y, z) * CFrame.Angles(0, turn, 0)
+			local function bit(px: number, py: number, pz: number, sx: number, sy: number, sz: number, tone: Color3, lean: CFrame?)
+				local p = at * CFrame.new(px, py, pz)
+				add(p.X, p.Y, p.Z, sx, sy, sz, tone, { Material = M.Cardboard, Turn = p.Rotation * (lean or CFrame.new()) })
+			end
+			local dark = Color3.new(color.R * 0.72, color.G * 0.7, color.B * 0.66)
+			bit(0, 0, 0, w, h, d, color)
+			if open then
+				bit(0, h / 2 + 0.01, 0, w - 0.12, 0.03, d - 0.12, rgb(52, 38, 26))
+				for _, s in { -1, 1 } do
+					bit(s * (w / 2 + 0.28), h / 2 + 0.12, 0, 0.66, 0.04, d, color, CFrame.Angles(0, 0, s * -0.7))
+					bit(0, h / 2 + 0.2, s * (d / 2 + 0.2), w, 0.04, 0.66, color, CFrame.Angles(s * 0.95, 0, 0))
+				end
+			else
+				bit(0, h / 2 + 0.01, 0, w, 0.02, 0.26, rgb(214, 190, 140))
+				bit(0, h / 2 - 0.22, d / 2 + 0.01, 0.26, 0.44, 0.02, rgb(214, 190, 140))
+				bit(0, h / 2 + 0.012, 0, w, 0.024, 0.03, dark)
+			end
+			-- A grip, a printed label and the up arrows.
+			bit(0, h * 0.18, d / 2 + 0.012, 0.44, 0.15, 0.02, rgb(46, 34, 24))
+			bit(-w * 0.28, -h * 0.18, d / 2 + 0.012, w * 0.24, h * 0.24, 0.02, rgb(236, 234, 226))
+			for _, off in { 0.24, 0.36 } do
+				bit(w * off, -h * 0.2, d / 2 + 0.012, 0.05, h * 0.2, 0.02, dark)
+				bit(w * off, -h * 0.08, d / 2 + 0.013, 0.12, 0.12, 0.02, dark, CFrame.Angles(0, 0, math.pi / 4))
+			end
+		end
+		box(-0.5, 0.8, 0, 2, 1.6, 1.8, rgb(178, 136, 92), 0.06)
+		box(1.2, 0.6, 0.15, 1.4, 1.2, 1.4, rgb(166, 124, 82), -0.22, true)
+		box(-0.4, 1.95, 0.05, 1.3, 0.7, 1.2, rgb(188, 146, 100), -0.14)
 	end,
 	BallRack = function(add)
-		add(0, 1, 0, 6, 0.2, 1.2, rgb(60, 64, 74), { Material = M.Metal })
-		for _, x in { -2.8, 2.8 } do
-			add(x, 0.6, 0, 0.2, 1.2, 1.2, rgb(60, 64, 74), { Material = M.Metal })
+		local steel = { Material = M.Metal, Shape = Enum.PartType.Cylinder }
+		local function bar(x: number, y: number, z: number, long: number, thick: number, turn: CFrame?)
+			local o = table.clone(steel) :: { [string]: any }
+			o.Turn = turn
+			add(x, y, z, long, thick, thick, rgb(66, 70, 80), o)
 		end
-		for i = -2, 2 do
-			add(i * 1.15, 1.6, 0, 1.1, 1.1, 1.1, rgb(222, 112, 48), { Shape = Enum.PartType.Ball })
+		local up, back = CFrame.Angles(0, 0, math.pi / 2), CFrame.Angles(0, math.pi / 2, 0)
+		for _, y in { 0.55, 1.15 } do
+			for _, z in { -0.36, 0.36 } do
+				bar(0, y, z, 6, 0.12)
+			end
+		end
+		for _, x in { -2.95, 2.95 } do
+			for _, z in { -0.55, 0.55 } do
+				bar(x, 0.95, z, 1.6, 0.14, up)
+				add(x, 0.12, z, 0.12, 0.26, 0.26, rgb(24, 24, 26), steel)
+			end
+			bar(x, 1.7, 0, 1.2, 0.12, back)
+			bar(x, 0.5, 0, 1.2, 0.12, back)
+		end
+		for i = 0, 8 do
+			local top = i < 5
+			local x = if top then (i - 2) * 1.15 else (i - 6.5) * 1.2
+			local at = CFrame.new(x, if top then 1.72 else 0.98, if top then 0 else 0.06) * CFrame.Angles(i * 1.3, i * 0.9, i * 0.5)
+			if not top then
+				at -= Vector3.new(0, 0.16, 0)
+			end
+			local size = if top then 1.06 else 0.8
+			add(at.X, at.Y, at.Z, size, size, size, rgb(188, 92, 42), { Shape = Enum.PartType.Ball, Material = M.Fabric })
+			for _, turn in { CFrame.new(), CFrame.Angles(0, math.pi / 2, 0), CFrame.Angles(0, 0, math.pi / 2) } do -- the seams
+				add(at.X, at.Y, at.Z, 0.035, size + 0.02, size + 0.02, rgb(26, 22, 20), { Shape = Enum.PartType.Cylinder, Turn = at.Rotation * turn })
+			end
 		end
 	end,
 	Goose = function(add)
@@ -90,12 +154,42 @@ local Builders: { [string]: (add: Add) -> () } = {
 		end
 	end,
 	Branch = function(add)
-		add(-1, 4.1, 0, 18, 0.8, 0.8, rgb(88, 74, 62), { Shape = Enum.PartType.Cylinder, Material = M.Wood, Turn = CFrame.Angles(0, 0, 0.05) })
-		add(-10.6, 4, 0, 11, 1.8, 1.8, rgb(82, 68, 56), { Shape = Enum.PartType.Cylinder, Material = M.Wood, Turn = CFrame.Angles(0, 0, math.pi / 2) })
-		add(1.5, 4.7, -0.6, 5, 0.34, 0.34, rgb(88, 74, 62), { Shape = Enum.PartType.Cylinder, Material = M.Wood, Turn = CFrame.Angles(0, 0.6, 0.3) })
+		local bark = rgb(84, 70, 58)
+		local function limb(a: Vector3, b: Vector3, thick: number)
+			local middle, along = (a + b) / 2, b - a
+			add(middle.X, middle.Y, middle.Z, along.Magnitude + thick * 0.4, thick, thick, bark, { Shape = Enum.PartType.Cylinder, Material = M.Wood, Turn = CFrame.lookAt(Vector3.zero, along).Rotation * CFrame.Angles(0, math.pi / 2, 0) })
+		end
+		-- The trunk it broke from, and a limb that thins out over the path.
+		limb(Vector3.new(-10.6, -1, 0), Vector3.new(-10.5, 9.4, 0.2), 1.8)
+		local points = { Vector3.new(-10.4, 3.9, 0), Vector3.new(-6.6, 4.5, 0.3), Vector3.new(-2.2, 4.2, -0.2), Vector3.new(2.6, 4.45, 0.2), Vector3.new(8, 4.15, -0.3) }
+		for i = 1, #points - 1 do
+			limb(points[i], points[i + 1], 1 - i * 0.17)
+		end
+		for i, twig in { { -5, 5.7, 1.6 }, { -3.4, 5.4, -1.7 }, { 0.6, 5.7, 1.4 }, { 1.4, 5.3, -1.6 }, { 5, 5.6, 1 }, { 5.6, 4.9, -1.4 } } do
+			limb(points[1 + (i + 1) // 2]:Lerp(points[2 + (i + 1) // 2], 0.3), Vector3.new(twig[1], twig[2], twig[3]), 0.22)
+		end
+		local ready = ReplicatedStorage:FindFirstChild("Models")
+		local bush = ready and ready:FindFirstChild("BushA")
 		for i = -5, 5 do
-			local size = 1.5 + (i * 7 % 5) * 0.22
-			add(i * 1.45, 4.55 + (i % 3) * 0.32, (i % 4 - 1.5) * 0.5, size * 1.2, size, size, if i % 2 == 0 then rgb(66, 88, 50) else rgb(78, 100, 56), { Shape = Enum.PartType.Ball, Material = M.LeafyGrass, Turn = CFrame.Angles(i, i * 2, 0) })
+			local x, y, z = i * 1.5, 4.7 + (i % 3) * 0.3, (i % 4 - 1.5) * 0.5
+			if bush then
+				if i % 2 ~= 0 then
+					for _, piece in bush:GetChildren() do
+						if piece:IsA("BasePart") then
+							local leaves = add(x, y, z, 1, 1, 1, piece.Color, { Transparency = 1 })
+							local copy = piece:Clone()
+							copy.Size = piece.Size * 0.62
+							copy.CFrame = leaves.CFrame * CFrame.Angles(0, i * 1.7, 0) * CFrame.new(0, -0.9, 0) * CFrame.new(piece.CFrame.Position * 0.62) * piece.CFrame.Rotation
+							copy.Parent = leaves
+						end
+					end
+				end
+			else
+				for k = 1, 3 do
+					local size = 0.95 + ((i * 7 + k * 3) % 5) * 0.16
+					add(x + math.sin(i * 3 + k * 2) * 0.6, y + (k - 2) * 0.34, z + math.cos(i * 2 + k * 2) * 0.6, size, size, size, if (i + k) % 2 == 0 then rgb(58, 78, 44) else rgb(74, 94, 52), { Shape = Enum.PartType.Ball, Material = M.LeafyGrass, Turn = CFrame.Angles(i, i * 2 + k, 0) })
+				end
+			end
 		end
 	end,
 	Tape = function(add)
@@ -128,11 +222,23 @@ local Builders: { [string]: (add: Add) -> () } = {
 		end
 	end,
 	GateArm = function(add)
-		add(-6.6, 1.9, 0, 1.4, 3.8, 1.4, rgb(196, 158, 44), { Material = M.Metal })
-		for i = 0, 8 do
-			add(-5.4 + i * 1.4, 3.7, 0, 1.4, 0.6, 0.4, if i % 2 == 0 then rgb(168, 34, 34) else rgb(232, 232, 228))
+		local yellow, steel = rgb(196, 158, 44), rgb(150, 152, 156)
+		add(-6.6, 0.12, 0, 2.2, 0.36, 2.2, rgb(150, 148, 142), { Material = M.Concrete })
+		add(-6.6, 1.95, 0, 1.4, 3.5, 1.4, yellow, { Material = M.Metal })
+		add(-6.6, 3.78, 0, 1.56, 0.18, 1.56, rgb(150, 118, 32), { Material = M.Metal })
+		add(-6.6, 1.7, 0.72, 1.1, 2.3, 0.04, rgb(180, 144, 38), { Material = M.Metal })
+		add(-6.24, 1.7, 0.77, 0.14, 0.3, 0.08, rgb(30, 30, 32), { Material = M.Metal })
+		for i = 0, 3 do
+			add(-6.6, 2.9 + i * 0.14, 0.75, 0.8, 0.05, 0.03, rgb(40, 34, 20))
 		end
-		add(-6.6, 4, 0, 0.4, 0.4, 0.4, rgb(214, 66, 40), { Material = M.Neon, Shape = Enum.PartType.Ball })
+		add(-5.8, 3.7, 0, 0.5, 0.9, 0.9, steel, { Material = M.Metal, Shape = Enum.PartType.Cylinder })
+		for i = 0, 8 do
+			add(-5.4 + i * 1.4, 3.7, 0, 1.4, 0.44, 0.16, if i % 2 == 0 then rgb(168, 34, 34) else rgb(232, 232, 228), { Material = M.Metal })
+		end
+		for i = 0, 2 do
+			add(-2.6 + i * 3.6, 3.7, 0.12, 0.24, 0.24, 0.06, rgb(236, 60, 40), { Material = M.Neon })
+		end
+		add(-6.6, 4.06, 0, 0.44, 0.44, 0.44, rgb(214, 66, 40), { Material = M.Neon, Shape = Enum.PartType.Ball })
 	end,
 	Trash = function(add)
 		add(0, 1.9, 0, 2.6, 3.6, 2.4, rgb(38, 62, 48), { Material = M.Plastic })
@@ -146,15 +252,50 @@ local Builders: { [string]: (add: Add) -> () } = {
 		add(0, 3.9, 0, 2.8, 0.4, 2.7, rgb(26, 60, 108), { Material = M.Plastic })
 		add(0, 2.2, -1.22, 1.2, 1.2, 0.05, rgb(240, 244, 250))
 	end,
-	Mower = function(add)
-		add(0, 1, 0, 2.8, 1, 3.8, rgb(150, 34, 32), { Reflectance = 0.08 })
-		add(0, 1.9, 0.6, 1.8, 0.8, 1.6, rgb(28, 28, 32))
-		add(0, 2.9, 1.3, 1.8, 1.6, 0.4, rgb(28, 28, 32))
-		add(0, 2.8, -0.7, 1.2, 0.2, 1.2, rgb(28, 28, 32))
-		add(0, 2.2, -0.9, 0.2, 1.4, 0.2, rgb(60, 60, 66))
-		for _, x in { -1.4, 1.4 } do
-			for _, z in { -1.3, 1.3 } do
-				add(x, 0.7, z, 0.6, 1.4, 1.4, rgb(22, 22, 26), { Shape = Enum.PartType.Cylinder })
+	Mower = function(add) -- a lawn tractor, facing away
+		local red, black, steel = rgb(146, 30, 28), rgb(26, 26, 29), rgb(132, 134, 138)
+		local function tube(x: number, y: number, z: number, long: number, thick: number, color: Color3, turn: CFrame?)
+			add(x, y, z, long, thick, thick, color, { Shape = Enum.PartType.Cylinder, Material = M.Metal, Turn = turn })
+		end
+		-- The hood, rounded off at the top, with a grille and lamps.
+		add(0, 1.5, -1.35, 1.5, 0.9, 2, red, { Reflectance = 0.08 })
+		add(0, 1.95, -1.35, 2, 1.16, 1.16, red, { Reflectance = 0.08, Shape = Enum.PartType.Cylinder, Turn = CFrame.Angles(0, math.pi / 2, 0) })
+		for _, x in { -0.42, 0.42 } do
+			add(x, 1.95, -1.35, 2, 0.9, 0.9, red, { Reflectance = 0.08, Shape = Enum.PartType.Cylinder, Turn = CFrame.Angles(0, math.pi / 2, 0) })
+			add(x, 1.9, -2.37, 0.34, 0.2, 0.04, rgb(236, 230, 206), { Material = M.Glass })
+		end
+		for i = 0, 3 do
+			add(0, 1.2 + i * 0.13, -2.37, 1.1, 0.06, 0.05, black)
+			for _, s in { -1, 1 } do
+				add(s * 0.76, 1.3 + i * 0.13, -1.5, 0.04, 0.06, 0.8, black)
+			end
+		end
+		-- The dash, wheel and seat.
+		add(0, 1.9, -0.2, 1.3, 1.1, 0.4, black, { Turn = CFrame.Angles(-0.25, 0, 0) })
+		tube(0, 2.6, 0.02, 0.9, 0.12, steel, CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(0, 0, 0.9))
+		for k = 0, 9 do
+			local a = k / 10 * math.pi * 2
+			local p = CFrame.new(0, 2.95, 0.3) * CFrame.Angles(0.65, 0, 0) * CFrame.Angles(0, a, 0) * CFrame.new(0.5, 0, 0)
+			add(p.X, p.Y, p.Z, 0.12, 0.12, 0.34, black, { Turn = p.Rotation })
+		end
+		add(0, 1.6, 1.15, 1.8, 0.66, 1.9, red, { Reflectance = 0.08 })
+		add(0, 2.06, 1.05, 1.3, 0.3, 1.2, black, { Material = M.Leather })
+		add(0, 2.7, 1.72, 1.3, 1.2, 0.3, black, { Material = M.Leather, Turn = CFrame.Angles(-0.16, 0, 0) })
+		add(0, 1.7, 2.12, 0.9, 0.24, 0.05, rgb(170, 36, 30), { Material = M.Plastic })
+		-- The deck that cuts, with its chute.
+		add(0, 0.62, 0, 3, 0.36, 1.7, red)
+		add(1.75, 0.6, 0.1, 0.7, 0.2, 0.9, black, { Turn = CFrame.Angles(0, 0, -0.3) })
+		add(0, 1, 0, 1.7, 0.16, 1.5, rgb(48, 48, 52), { Material = M.DiamondPlate })
+		-- Wheels: small in front, big behind, with treads.
+		for _, wheel in { { 0.95, -1.75, 1.05, 0.4 }, { 1.05, 1.35, 1.6, 0.62 } } do
+			for _, s in { -1, 1 } do
+				local x, z, tall, wide = s * wheel[1], wheel[2], wheel[3], wheel[4]
+				add(x, tall / 2, z, wide, tall, tall, rgb(22, 22, 24), { Shape = Enum.PartType.Cylinder, Material = M.Rubber })
+				add(x, tall / 2, z, wide + 0.03, tall * 0.52, tall * 0.52, rgb(214, 206, 170), { Shape = Enum.PartType.Cylinder, Material = M.Metal })
+				add(x, tall / 2, z, wide + 0.08, tall * 0.16, tall * 0.16, steel, { Shape = Enum.PartType.Cylinder, Material = M.Metal })
+				for k = 0, 5 do
+					add(x, tall / 2, z, wide * 0.94, tall + 0.05, 0.12, rgb(28, 28, 30), { Material = M.Rubber, Turn = CFrame.Angles(k * math.pi / 6, 0, 0) })
+				end
 			end
 		end
 	end,

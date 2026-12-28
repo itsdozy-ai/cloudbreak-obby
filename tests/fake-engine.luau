@@ -399,6 +399,7 @@ return function(placePath: string, saves)
 		E.voxels += #solid * #solid[1] * #solid[1][1]
 	end)
 	method("Terrain", "SetMaterialColor", function() end)
+	method("WireframeHandleAdornment", "AddLines", function(_, points) assert(#points > 0 and #points % 2 == 0, "AddLines needs pairs of points") end)
 	method("Sound", "Play", function(s)
 		table.insert(E.played, s.Name)
 		loaded(s)
@@ -454,6 +455,7 @@ return function(placePath: string, saves)
 		Font = roblox.Font, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, Region3 = roblox.Region3, ColorSequence = roblox.ColorSequence,
 		TweenInfo = { new = function(t, style) return { time = t, style = style } end },
 		OverlapParams = { new = function() return {} end }, RaycastParams = { new = function() return {} end },
+		Random = { new = function() return { NextNumber = function(_, low, high) return (low or 0) + math.random() * ((high or 1) - (low or 0)) end, NextInteger = function(_, low, high) return math.random(low, high) end } end },
 		os = setmetatable({ clock = function() return E.now end }, { __index = os }),
 		warn = function(...) table.insert(E.warnings, table.concat({ tostring((...)), tostring((select(2, ...))), tostring((select(3, ...))) }, " ")) end,
 		require = function(module)

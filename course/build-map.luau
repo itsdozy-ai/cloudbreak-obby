@@ -17,6 +17,7 @@ local rgb, shade, M, part, within, post, strip = Kit.rgb, Kit.shade, Kit.M, Kit.
 local world = serde.decode("json", fs.readFile("course/world.json"))
 local rng = Kit.random(77)
 local Homes = require("./homes")(rng)
+local Details = require("./details")
 
 local LEFT, TOP = -645, -855 -- the map's north-west corner
 local function V(x, y, z) return Vector3.new(x, y, z) end
@@ -63,13 +64,22 @@ local function fromRoute(x, z)
 	for _, p in routeAt do best = math.min(best, (p.X - x) ^ 2 + (p.Z - z) ^ 2) end
 	return math.sqrt(best)
 end
+-- How far two pieces of path must overlap where the way bends here, and no further, so
+-- no ends stick up where it only goes over a rise.
+local function lap(line, i)
+	local a, b, c = line[i - 1], line[i], line[i + 1]
+	if not a or not c then return 0.7 end
+	local turn = math.abs(math.atan2(c[1] - b[1], c[3] - b[3]) - math.atan2(b[1] - a[1], b[3] - a[3]))
+	if turn > math.pi then turn = 2 * math.pi - turn end
+	return math.clamp(3.7 * math.tan(math.min(turn, 2) / 2) + 0.03, 0.03, 1.6)
+end
 for _, line in world.paths do
 	local last
 	for i, p in line do
 		local at = V(p[1], ground(p[1], p[3]) + 0.35, p[3])
 		-- Paths stop where a road begins.
 		if last and cover((last.X + at.X) / 2, (last.Z + at.Z) / 2) ~= "b" then
-			strip(floor, last, at, 7.4, 1.6, ASPHALT, { name = "Path", material = M.Asphalt, over = 1.4, shadow = false })
+			strip(floor, last, at, 7.4, 1.6, ASPHALT, { name = "Path", material = M.Asphalt, over = 2 * math.max(lap(line, i - 1), lap(line, i)), shadow = false })
 		end
 		last = at
 	end
@@ -306,7 +316,7 @@ local function court(cx, cz, turn, wide, long, surround, inner, gaps)
 		local wideOf = math.abs(x2 - x1) + math.abs(z2 - z1)
 		if wideOf < 1 then return end
 		local flat = math.abs(x2 - x1) > 0.1
-		add("Fence", (x1 + x2) / 2, 5, (z1 + z2) / 2, flat and wideOf or 0.12, 10, flat and 0.12 or wideOf, rgb(120, 130, 134), { clear = 0.72, solid = true, shadow = false, material = M.DiamondPlate })
+		add("Fence", (x1 + x2) / 2, 5, (z1 + z2) / 2, flat and wideOf or 0.12, 10, flat and 0.12 or wideOf, rgb(120, 130, 134), { clear = 0.94, solid = true, shadow = false })
 		add("FenceBar", (x1 + x2) / 2, 10, (z1 + z2) / 2, flat and wideOf or 0.24, 0.24, flat and 0.24 or wideOf, rgb(70, 78, 82), { shadow = false })
 		local posts = math.ceil(wideOf / 12)
 		for i = 0, posts do post(scenery, frame, x1 + (x2 - x1) * i / posts, 5, z1 + (z2 - z1) * i / posts, 10, 0.3, rgb(70, 78, 82), { name = "FencePost", solid = false, shadow = false }) end
@@ -463,7 +473,19 @@ do
 			local function edge(p, out, up) local q = p + side * s * out; return V(q.X, ground(q.X, q.Z) + up, q.Z) end
 			strip(floor, edge(a, 14.6, 0.5), edge(b, 14.6, 0.5), 5, 1.6, TAN, { name = "Walk", material = M.Brick, over = 0.6, shadow = false })
 			strip(floor, edge(a, 11.8, 0.45), edge(b, 11.8, 0.45), 0.8, 1.6, rgb(206, 202, 192), { name = "Curb", material = M.Concrete, over = 0.2, shadow = false })
-			if i % 2 == 0 then strip(scenery, edge(a, 18.6, 2.4), edge(b, 18.6, 2.4), 2.2, 2.8, rgb(56, 88, 50), { name = "Hedge", material = M.LeafyGrass, over = 2.6, shadow = false, solid = false }) end
+			if i % 2 == 0 then
+				-- A clipped hedge in short pieces, which the detailed shrubs stand in for.
+				local from, to = edge(a, 18.6, -0.1), edge(b, 18.6, -0.1)
+				local pieces = math.max(1, math.floor((to - from).Magnitude / 3.7 + 0.5))
+				for k = 1, pieces do
+					local foot = CFrame.lookAt(from:Lerp(to, (k - 0.5) / pieces), to + (to - from))
+					local piece = Kit.group("HedgeRow", scenery)
+					local tone = Kit.shade(rgb(56, 84, 48), rng(0.9, 1.1))
+					part(piece, { name = "Hedge", size = V(2.2, 2.7, (to - from).Magnitude / pieces + 0.3), at = foot * CFrame.new(0, 1.2, 0), color = tone, material = M.LeafyGrass, shadow = false, solid = false })
+					Kit.looks(piece, "Shrub", foot * CFrame.Angles(0, k % 2 * math.pi, 0), V(1.02, 0.98, 1.6))
+					piece:SetAttribute("Leaves", tone)
+				end
+			end
 		end
 	end
 	for _, spot in { 6, #lane - 4 } do
@@ -490,8 +512,9 @@ do
 end
 
 ---------------------------------------------------------------- buildings, trees, cars, lamps
+Homes.fromRoute = fromRoute
 for _, b in world.buildings do
-	local home = { x = b[2], z = b[3], turn = b[4], long = b[5], deep = b[6], base = b[7], eave = b[8], ridge = b[9] }
+	local home = { x = b[2], z = b[3], turn = b[4], long = b[5], deep = b[6], base = b[7], eave = b[8], ridge = b[9], near = b[10] }
 	if b[1] == "home" then Homes.block(scenery, home, b[10] < 75)
 	elseif b[1] == "shed" then Homes.shed(scenery, home)
 	elseif b[1] == "club" then Homes.club(scenery, home)
@@ -629,6 +652,7 @@ do
 		end
 	end
 	print(count .. " street things")
+	Details({ scenery = scenery, floor = floor, street = street, world = world, route = routeAt, ground = ground, cover = cover, fromRoute = fromRoute })
 end
 
 -- Where players start: on the lake path, looking toward the gazebo.

@@ -31,6 +31,38 @@ local function unseen(p)
 	local ok, v = pcall(function() return p.LocalTransparencyModifier end)
 	return ok and v or 0
 end
+-- What is drawn on a part: boxes and words, in pixels from the top left of its face.
+local function drawn(part)
+	local out
+	for _, gui in part:GetChildren() do
+		if gui:IsA("SurfaceGui") then
+			out = out or {}
+			local s, k = part.Size, gui.PixelsPerStud
+			local face = gui.Face.Name
+			local wide = ((face == "Left" or face == "Right") and s.Z or s.X) * k
+			local tall = ((face == "Top" or face == "Bottom") and s.Z or s.Y) * k
+			local list = {}
+			local function walk(parent, x, y, w, h)
+				for _, item in parent:GetChildren() do
+					if item:IsA("GuiObject") then
+						local ok, set = pcall(function() return item.Position end)
+						local place = ok and set or roblox.UDim2.new()
+						local iw, ih = item.Size.X.Scale * w + item.Size.X.Offset, item.Size.Y.Scale * h + item.Size.Y.Offset
+						local ix, iy = x + place.X.Scale * w + place.X.Offset - item.AnchorPoint.X * iw, y + place.Y.Scale * h + place.Y.Offset - item.AnchorPoint.Y * ih
+						local words = item:IsA("TextLabel")
+						local c = item.BackgroundColor3
+						local t = words and item.TextColor3 or c
+						table.insert(list, { x = ix + iw / 2, y = iy + ih / 2, w = iw, h = ih, turn = item.Rotation or 0, round = item:FindFirstChildOfClass("UICorner") ~= nil, back = item.BackgroundTransparency < 0.5 and { c.R, c.G, c.B } or nil, text = words and item.Text or nil, size = words and item.TextSize or nil, color = { t.R, t.G, t.B } })
+						walk(item, ix, iy, iw, ih)
+					end
+				end
+			end
+			walk(gui, 0, 0, wide, tall)
+			table.insert(out, { face = face, w = wide, h = tall, k = k, items = list })
+		end
+	end
+	return out
+end
 local function dump(name)
 	local parts, lights = {}, {}
 	local cam = E.camera
@@ -55,7 +87,7 @@ local function dump(name)
 			if away.Magnitude - reach < 230 and away:Dot(look) + reach > 0 and unseen(p) ~= 1 then
 				local light = p:FindFirstChildOfClass("PointLight")
 				table.insert(parts, { n = p.Name, g = p.Parent.Name, mesh = p:GetAttribute("Mesh"), shape = p.ClassName == "WedgePart" and "Wedge" or p.ClassName == "MeshPart" and "Mesh" or p:FindFirstChildOfClass("SpecialMesh") and "Ball" or p.Shape.Name, size = { p.Size.X, p.Size.Y, p.Size.Z },
-					cf = { p.CFrame:GetComponents() }, color = { p.Color.R, p.Color.G, p.Color.B }, material = p.Material.Name, clear = p.Transparency, light = light and light.Range or nil, bulb = p.Name == "Bulb" and p.Parent.Name:sub(1, 7) == "Officer" })
+					cf = { p.CFrame:GetComponents() }, color = { p.Color.R, p.Color.G, p.Color.B }, material = p.Material.Name, clear = p.Transparency, drawn = away.Magnitude < 90 and drawn(p) or nil, light = light and light.Range or nil, bulb = p.Name == "Bulb" and p.Parent.Name:sub(1, 7) == "Officer" })
 			end
 		end
 	end

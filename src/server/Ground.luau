@@ -8,7 +8,7 @@ local Ground = {}
 
 local CELL, DEEP, CHUNK = 4, 16, 48
 local M = Enum.Material
-local SURFACE = { a = M.Grass, b = M.Asphalt, c = M.Pavement, d = M.Cobblestone, e = M.Mud, f = M.Mud, g = M.Mud, h = M.LeafyGrass, i = M.Asphalt } :: { [string]: Enum.Material }
+local SURFACE = { a = M.Grass, b = M.Asphalt, c = M.Pavement, d = M.Cobblestone, e = M.Mud, f = M.Mud, g = M.Mud, h = M.LeafyGrass, i = M.LeafyGrass } :: { [string]: Enum.Material }
 
 local function digit(line: string, i: number): number
 	local n = string.byte(line, i)
