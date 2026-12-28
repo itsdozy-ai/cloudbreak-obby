@@ -36,7 +36,13 @@ return function(rng)
 	local function shrubs(add, x, z, count, spread)
 		for i = 1, count do
 			local s = rng(1.8, 2.8)
-			add("Shrub", x + (i - (count + 1) / 2) * spread + rng(-0.3, 0.3), s * 0.32, z + rng(-0.3, 0.3), s * 1.15, s, s, Kit.shade(rgb(62, 82, 46), rng(0.8, 1.2)), { shape = "Ball", solid = false, shadow = false, material = M.LeafyGrass })
+			local px, pz = x + (i - (count + 1) / 2) * spread + rng(-0.3, 0.3), z + rng(-0.3, 0.3)
+			local ball = add("Shrub", px, s * 0.32, pz, s * 1.15, s, s, Kit.shade(rgb(62, 82, 46), rng(0.8, 1.2)), { shape = "Ball", solid = false, shadow = false, material = M.LeafyGrass })
+			local home = Kit.group("Shrubs", ball.Parent)
+			ball.Parent = home
+			local foot = ball.CFrame.Position - Vector3.new(0, s * 0.32, 0)
+			Kit.looks(home, "Shrub", CFrame.new(foot) * CFrame.Angles(0, rng(0, 6.28), 0), Vector3.new(s * 1.12 / 3, s / 3, s * 1.12 / 3))
+			home:SetAttribute("Leaves", ball.Color)
 		end
 	end
 

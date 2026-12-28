@@ -154,6 +154,22 @@ local function drive(model: Model, to: CFrame, rolled: number?)
 	workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
+-- Opens the ride's door: 0 is shut, 1 is wide open. A real one swings, a van's slides.
+local function door(van: Model, open: number)
+	local hinge = van:GetAttribute("Hinge") :: Vector3?
+	for _, part in van:GetChildren() do
+		if part:IsA("BasePart") and (part:GetAttribute("Swings") or part:GetAttribute("Slides")) then
+			local shut = part:GetAttribute("Shut") :: CFrame? or part:GetAttribute("Rest") :: CFrame
+			part:SetAttribute("Shut", shut)
+			if hinge then
+				part:SetAttribute("Rest", CFrame.new(hinge) * CFrame.Angles(0, open * 1.15, 0) * CFrame.new(-hinge) * shut)
+			else
+				part:SetAttribute("Rest", CFrame.new(0.3 * math.min(1, open * 6), 0, 5.4 * open) * shut)
+			end
+		end
+	end
+end
+
 local function level(x: number, z: number, near: number): Vector3
 	return Vector3.new(x, Track.ground(x, z, near), z)
 end
@@ -456,13 +472,19 @@ local function ride(result: Chase.Result, you: any, cops: { any })
 	start = CFrame.new(start.X, Track.ground(start.X, start.Z, start.Y), start.Z) * start.Rotation
 	local van = vehicle("Ride")
 	drive(van, start)
-	local driver = bring("Driver", start * CFrame.new(-1.8, 1.85, -4.6), "sit")
-	for _, name in { "Door", "DoorGlass" } do
-		local door = van:FindFirstChild(name) :: BasePart
-		door:SetAttribute("Rest", CFrame.new(0.3, 0, 5.4) * (door:GetAttribute("Rest") :: CFrame))
+	local function fact(name: string): any
+		return van:GetAttribute(name)
 	end
+	local wheel, curb, step = CFrame.new(fact("Driver")), fact("Curb") :: Vector3, fact("Step") :: Vector3
+	local driver = bring("Driver", start * wheel, "drive")
+	door(van, 1)
 	drive(van, start)
-	shot(look((start * CFrame.new(15, 6, -8)).Position, (start * CFrame.new(3, 4, 4)).Position), look((start * CFrame.new(18, 5, 2)).Position, (start * CFrame.new(3, 4, 3)).Position), 5, 62)
+	if fact("Hinge") then
+		-- The door opens forward, so look in from behind it.
+		shot(look((start * CFrame.new(17, 5.5, 15)).Position, (start * CFrame.new(2, 3.6, 2)).Position), look((start * CFrame.new(13.5, 5, 10)).Position, (start * CFrame.new(1.5, 3.8, 1.8)).Position), 5, 58)
+	else
+		shot(look((start * CFrame.new(15, 6, -8)).Position, (start * CFrame.new(3, 4, 4)).Position), look((start * CFrame.new(18, 5, 2)).Position, (start * CFrame.new(3, 4, 3)).Position), 5, 62)
+	end
 	-- Everybody piles in, one after another.
 	local crew = { friends[1], friends[2], friends[3], you }
 	task.spawn(function()
@@ -477,12 +499,13 @@ local function ride(result: Chase.Result, you: any, cops: { any })
 		for i, one in crew do
 			local t = (os.clock() - from - (i - 1) * 0.45) / 1.35
 			if t < 1 then
-				local path = (start * CFrame.new(7.4, 0, 30)).Position:Lerp((start * CFrame.new(6.6, 0, 1)).Position, math.max(0, t))
+				local path = (start * CFrame.new(7.4, 0, 30)).Position:Lerp(start * curb, math.clamp(t / 0.86, 0, 1))
 				if t > 0.86 then
-					path = (start * CFrame.new(6.6, 0, 1)).Position:Lerp((start * CFrame.new(3, 1.6, 2)).Position, (t - 0.86) / 0.14)
+					path = (start * curb):Lerp(start * step, (t - 0.86) / 0.14)
 				end
-				local ahead = if t > 0.86 then start * Vector3.new(0, 0, 2) else (start * CFrame.new(6.6, 0, 0)).Position
-				one.move = "run"
+				local ahead = if t > 0.86 then start * Vector3.new(0, 0, step.Z) else start * (curb - Vector3.zAxis)
+				-- Up onto the seat at the end, so heads clear the roof.
+				one.move = if t > 0.9 then "sit" else "run"
 				one.stride += beat
 				local flat = Vector3.new(ahead.X, path.Y, ahead.Z)
 				one.at = if (flat - path).Magnitude > 0.2 then look(path, flat) else one.at
@@ -500,38 +523,43 @@ local function ride(result: Chase.Result, you: any, cops: { any })
 		end
 		task.wait()
 	end
-	for _, name in { "Door", "DoorGlass" } do
-		local door = van:FindFirstChild(name) :: BasePart
-		door:SetAttribute("Rest", CFrame.new(-0.3, 0, -5.4) * (door:GetAttribute("Rest") :: CFrame))
-	end
 	Feedback.play("Door")
+	local shutting = os.clock()
+	while os.clock() - shutting < 0.28 do
+		door(van, 1 - (os.clock() - shutting) / 0.28)
+		drive(van, start)
+		task.wait()
+	end
+	door(van, 0)
 	drive(van, start)
 	Feedback.play("Peel")
 
 	-- And off it goes. From here the van keeps driving behind the talking.
-	local seats = { { friends[1], -1.7, 0.4, math.pi }, { friends[2], 1.7, 0.4, math.pi }, { friends[3], -1.7, 5.8, 0 }, { you, 1.7, 5.8, 0 } }
+	local side, rows, floor = fact("Side") :: number, fact("Rows") :: Vector2, fact("Floor") :: number
+	local seats = { { friends[1], -side, rows.X, math.pi }, { friends[2], side, rows.X, math.pi }, { friends[3], -side, rows.Y, 0 }, { you, side, rows.Y, 0 } }
 	local moving = true
 	local here = start
 	task.spawn(function()
 		local s, speed = 0, 0
-		local last = os.clock()
+		local before = os.clock()
 		while moving do
-			local delta = os.clock() - last
-			last = os.clock()
+			local delta = os.clock() - before
+			before = os.clock()
 			speed = math.min(25, speed + delta * 12)
 			s = math.min(Track.drive.total - 1, s + speed * delta)
 			local at = Track.at(Track.drive, s)
 			here = CFrame.new(at.X, Track.ground(at.X, at.Z, at.Y) + 0.1, at.Z) * at.Rotation
 			drive(van, here, s / 1.5)
-			driver.at = here * CFrame.new(-1.8, 1.85, -4.6)
-			for _, seat in seats do
-				seat[1].at = here * CFrame.new(seat[2], 1.85, seat[3]) * CFrame.Angles(0, seat[4], 0)
+			driver.at = here * wheel
+			for _, one in seats do
+				one[1].at = here * CFrame.new(one[2], floor, one[3]) * CFrame.Angles(0, one[4], 0)
 			end
 			task.wait()
 		end
 	end)
-	for _, seat in seats do
-		seat[1].move = "sit"
+	for _, one in seats do
+		one[1].move = "sit"
+		one[1].low = fact("Low") == true
 	end
 	for i, cop in cops do
 		cop.at = start * CFrame.new(3 + ({ 0, 4, -4 })[i], 0, 14 + i * 3)
@@ -561,10 +589,15 @@ local function ride(result: Chase.Result, you: any, cops: { any })
 		end
 	end
 	viewSince = os.clock()
-	lens = 52
+	local real = fact("Hinge") ~= nil
+	lens = if real then 66 else 52
 	view = function(t)
-		local drift = math.sin(t * 0.3) * 0.5
-		return look((here * CFrame.new(11.6 - math.min(1.4, t * 0.12), 6.1, 3.1 + drift)).Position, (here * CFrame.new(0, 4.4, 3.1)).Position)
+		local drift = math.sin(t * 0.3)
+		if real then
+			-- Right by the open side, so all you see is the inside of the car.
+			return look((here * CFrame.new(5.5 - math.min(0.5, t * 0.05), 4.7, 3 + drift * 0.25)).Position, (here * CFrame.new(-0.6, 3.85, 3)).Position)
+		end
+		return look((here * CFrame.new(11.6 - math.min(1.4, t * 0.12), 6.1, 3.1 + drift * 0.5)).Position, (here * CFrame.new(0, 4.4, 3.1)).Position)
 	end
 	reveal()
 	Talk.scene(Lines.Safe)
@@ -576,16 +609,16 @@ local function ride(result: Chase.Result, you: any, cops: { any })
 	task.spawn(dap, friends[1], friends[3])
 	dap(friends[2], you)
 	task.wait(0.15)
-	for _, seat in seats do
-		seat[1].move = "cheer"
-		seat[1].talkUntil = os.clock() + 2.4
+	for _, one in seats do
+		one[1].move = "cheer"
+		one[1].talkUntil = os.clock() + 2.4
 	end
 	Feedback.play("Cheer")
 	Hud.say("Everybody", Lines.Yay, Ui.Gold, 2.4)
 	Voice.chorus({ Talk.you, table.unpack(Talk.others) }, Lines.Yay)
 	task.wait(2.8)
-	for _, seat in seats do
-		seat[1].move = "sit"
+	for _, one in seats do
+		one[1].move = "sit"
 	end
 	Talk.scene(Lines.After)
 	moving = false

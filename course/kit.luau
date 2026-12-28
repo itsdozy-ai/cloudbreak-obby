@@ -110,6 +110,15 @@ function Kit.light(part, color, range, strength)
 	return light
 end
 
+-- A headlight's light on the road ahead.
+function Kit.beam(part)
+	local light = Instance.new("SpotLight")
+	light.Color, light.Brightness, light.Range, light.Angle = Color3.fromRGB(255, 240, 214), 3, 48, 62
+	light.Face, light.Shadows = Enum.NormalId.Front, false
+	light.Parent = part
+	return light
+end
+
 -- Writing on a part. Text is 50 pixels to the stud.
 function Kit.sign(part, face, text, color, size, font)
 	local gui = Instance.new("SurfaceGui")

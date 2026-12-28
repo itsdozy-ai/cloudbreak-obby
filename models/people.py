@@ -74,6 +74,7 @@ class Person:
         self.skin = L.skin_picture(tone, skin or {})
         self.eyes = eyes
         self.head_extra = []
+        self.sits = name in ("Kyree", "Damari", "Mike", "Raman", "Driver")
 
     # ---- helpers
     def stiff(self, v, f, uv, share, image, name, more, only=None):
@@ -128,7 +129,16 @@ class Person:
             head[:, J["Head"]] = 1
             n = normals(v, f)
             still = deep[f].any(1)
-            self.pieces.append(Piece(self.name, "Skull", v, f[still], uv, n, self.skin, {"Joint": "Head", **color}))
+            # The bottom of the neck that turns with the head is a plain stub inside
+            # the throat, so it never shows through a collar.
+            part, pivot = share[:, J["Head"]], self.rest.at["Head"]
+            off = (v - pivot) * [1, 0, 1]
+            far = np.linalg.norm(off, axis=1)
+            ring = (part > 0.55) & (part < 0.85) & (v[:, 1] < pivot[1] + 0.25)
+            r = np.percentile(far[ring], 40) if ring.sum() > 5 else 0.2
+            pull = np.clip((0.7 - part) / 0.25, 0, 1)
+            stub = v - off + off * (1 + (np.minimum(1, r * 0.93 / np.maximum(far, 1e-6)) - 1) * pull)[:, None]
+            self.pieces.append(Piece(self.name, "Skull", stub, f[still], uv, n, self.skin, {"Joint": "Head", **color}))
             low = share[:, J["Head"]] < 0.6
             chest = low[f].all(1)
             if chest.any():
@@ -254,8 +264,31 @@ class Person:
             v, f, uv, s = self.lighter(whole.v, whole.f, whole.uv, share, top_goal if which == "top" else pants_goal)
             if which == "top":
                 self.top = (v, f, uv, s)
-            self.stiff(v, f, uv, s, image, "Top" if which == "top" else "Pants", {"Material": material, "Color": [int(c * 255) for c in sheet[spot(uv)].mean(0)]})
+            name, more = "Top" if which == "top" else "Pants", {"Material": material, "Color": [int(c * 255) for c in sheet[spot(uv)].mean(0)]}
+            since = len(self.pieces)
+            self.stiff(v, f, uv, s, image, name, more)
+            if self.sits:
+                self.lap(whole, share, 2600 if which == "top" else 3400, image, name, more)
+                for p in self.pieces[since:]:
+                    if p.more["Joint"][:3] in ("Bod", "Leg", "Shi", "Foo"):
+                        p.more["Stand"] = True
         self.sheet = image
+
+    def lap(self, whole, share, goal, image, name, more):
+        """What is worn below the waist, as one seamless piece for sitting down."""
+        v, f, uv, s = self.lighter(whole.v, whole.f, whole.uv, share, goal)
+        n = normals(v, f)
+        arms = sum(s[:, J[k]] for k in ("ArmL", "ArmR", "ForeL", "ForeR", "HandL", "HandR"))
+        up = self.rest.at["Chest"][1]
+        keep = (arms < 0.2) & (v[:, 1] < up + 0.14)
+        out = v.copy()
+        figure.under(out, v[:, 1] > up, n, (v[:, 1] - up) / 0.05, 1.6)
+        f = f[keep[f].any(1) & (arms < 0.3)[f].all(1)]
+        if len(f) < 2:
+            return
+        used, back = np.unique(f, return_inverse=True)
+        sv, sn = figure.sitting(out[used], n[used], s[used], self.rest)
+        self.pieces.append(Piece(self.name, "Sit" + name, sv, back.reshape(-1, 3), uv[used], sn, image, {"Joint": "Seat", "Sit": True, **more}))
 
     def shoes(self, name, tint=None):
         w = self.wear("clothes", name)

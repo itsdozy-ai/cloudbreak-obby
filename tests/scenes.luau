@@ -5,9 +5,12 @@ local fs, serde, roblox, process = require("@lune/fs"), require("@lune/serde"), 
 local PLACE, OUT, PACKS = process.args[1], process.args[2], process.args[3]
 local E = require("./fake-engine")(PLACE, {})
 local CFrame, Vector3 = roblox.CFrame, roblox.Vector3
+local infos = {}
+for id, name in { "kyree", "damari", "mike", "raman", "officera", "officerb", "officerc", "neighbor", "driver", "cars", "town" } do
+	infos[id] = serde.decode("json", fs.readFile(PACKS .. "/" .. name .. ".json"))
+end
 E.assets = function(id)
-	local names = { "kyree", "damari", "mike", "raman", "officera", "officerb", "officerc", "neighbor", "driver", "cars", "town" }
-	local info = serde.decode("json", fs.readFile(PACKS .. "/" .. names[id] .. ".json"))
+	local info = infos[id]
 	local tree = roblox.Instance.new("Model")
 	local turn = CFrame.Angles(0, math.pi / 2 * id, 0) * CFrame.Angles(math.pi / 2 * (id % 3), 0, 0)
 	for _, p in info do
@@ -29,9 +32,22 @@ local function unseen(p)
 	return ok and v or 0
 end
 local function dump(name)
-	local parts = {}
+	local parts, lights = {}, {}
 	local cam = E.camera
 	local at, look = cam.CFrame.Position, cam.CFrame.LookVector
+	for _, light in E.workspace:GetDescendants() do
+		if light:IsA("Light") and light.Enabled and light.Parent:IsA("BasePart") then
+			local p = light.Parent
+			if (p.CFrame.Position - at).Magnitude < 160 then
+				local ahead = p.CFrame.LookVector
+				if light:IsA("SpotLight") then
+					local side = ({ Front = -Vector3.zAxis, Back = Vector3.zAxis, Right = Vector3.xAxis, Left = -Vector3.xAxis, Top = Vector3.yAxis, Bottom = -Vector3.yAxis })[light.Face.Name]
+					ahead = p.CFrame:VectorToWorldSpace(side)
+				end
+				table.insert(lights, { at = { p.CFrame.X, p.CFrame.Y, p.CFrame.Z }, range = light.Range, power = light.Brightness, color = { light.Color.R, light.Color.G, light.Color.B }, ahead = { ahead.X, ahead.Y, ahead.Z }, angle = light:IsA("SpotLight") and light.Angle or nil })
+			end
+		end
+	end
 	for _, p in E.workspace:GetDescendants() do
 		if p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 then
 			local away = p.CFrame.Position - at
@@ -43,7 +59,7 @@ local function dump(name)
 			end
 		end
 	end
-	fs.writeFile(OUT .. "/" .. name .. ".json", serde.encode("json", { cam = { cam.CFrame:GetComponents() }, fov = cam.FieldOfView, parts = parts }))
+	fs.writeFile(OUT .. "/" .. name .. ".json", serde.encode("json", { cam = { cam.CFrame:GetComponents() }, fov = cam.FieldOfView, parts = parts, lights = lights }))
 	print(string.format("%-9s parts %d camera %s  warnings %d", name, #parts, cam.CameraType.Name, #E.warnings))
 end
 local function find(name) return E.gui:FindFirstChild(name, true) end

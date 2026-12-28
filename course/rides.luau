@@ -52,7 +52,8 @@ function Rides.car(parent, frame, color, lights, look)
 		for _, z in { -0.1, 2.3 } do body("Handle", side * 2.68, 2.36, z, 0.06, 0.12, 0.5, { shadow = false }) end
 		add("Sill", side * 2.62, 1.06, 0, 0.12, 0.26, 6.2, rgb(28, 28, 32), q())
 		for _, z in { -4.1, 4.1 } do add("Arch", side * 2.42, 1.26, z, 0.52, 2.5, 2.5, rgb(16, 16, 18), q({ shape = "Cylinder" })) end
-		add("Headlight", side * 1.95, 1.98, -6.68, 1, 0.42, 0.1, lights and rgb(255, 244, 220) or rgb(186, 192, 198), q({ material = lights and M.Neon or M.Glass }))
+		local lamp = add("Headlight", side * 1.95, 1.98, -6.68, 1, 0.42, 0.1, lights and rgb(255, 244, 220) or rgb(186, 192, 198), q({ material = lights and M.Neon or M.Glass }))
+		if lights then Kit.beam(lamp) end
 		add("Taillight", side * 2, 2.1, 6.32, 1, 0.42, 0.1, rgb(134, 20, 22), q({ material = lights and M.Neon or M.Glass }))
 	end
 	add("Plate", 0, 1.7, 6.33, 1.2, 0.5, 0.05, rgb(226, 228, 230), q())
@@ -102,7 +103,7 @@ function Rides.van(parent)
 		piece(shell, "SideGlass", side * 3.7, 7.1, 1.2, 0.14, 2.8, 16.2, GLASS, { material = M.Glass, clear = 0.55 })
 		for _, z in { -6.8, -2.9, 3.2, 9.2 } do piece(shell, "Pillar", side * 3.7, 7.1, z, 0.34, 2.8, 0.5, paint, { material = M.Metal }) end
 		piece(shell, "Stripe", side * 3.88, 3.4, 1.2, 0.05, 0.24, 16, glow, { material = M.Neon })
-		add("Headlight", side * 2.7, 3.5, -10.64, 1.3, 0.7, 0.1, rgb(255, 248, 220), { material = M.Neon })
+		Kit.beam(add("Headlight", side * 2.7, 3.5, -10.64, 1.3, 0.7, 0.1, rgb(255, 248, 220), { material = M.Neon }))
 		add("Taillight", side * 3.2, 4.4, 9.6, 0.6, 1.8, 0.1, rgb(220, 30, 40), { material = M.Neon })
 	end
 	-- The sliding door on the curb side.
@@ -116,16 +117,16 @@ function Rides.van(parent)
 	local sign = add("RoofSign", 0, 9.9, -3, 3.4, 1, 1.2, glow, { material = M.Neon })
 	Kit.light(sign, glow, 34, 1.6)
 	-- Two bench seats facing each other, a driver's seat, and party lights.
-	for _, seat in { { 0.4, 1 }, { 5.8, -1 } } do
-		add("Seat", 0, 2.85, seat[1], 6.6, 0.9, 2.5, rgb(54, 50, 54), { material = M.Leather })
-		add("SeatFoot", 0, 2.1, seat[1], 6, 0.7, 2, trim)
-		add("SeatBack", 0, 4.9, seat[1] - seat[2] * 1.35, 6.6, 3.6, 0.6, rgb(62, 57, 61), { material = M.Leather })
+	for _, seat in { { 0.7, 1 }, { 5.5, -1 } } do
+		add("Seat", 0, 2.85, seat[1], 6.6, 0.9, 1.9, rgb(54, 50, 54), { material = M.Leather })
+		add("SeatFoot", 0, 2.1, seat[1] - seat[2] * 0.15, 6, 0.7, 1.4, trim)
+		add("SeatBack", 0, 4.9, seat[1] - seat[2] * 1.1, 6.6, 3.6, 0.6, rgb(62, 57, 61), { material = M.Leather })
 	end
-	add("DriverSeat", -1.8, 2.85, -4.6, 2.4, 0.9, 2.4, trim, { material = M.Leather })
-	add("DriverBack", -1.8, 4.9, -3.3, 2.4, 3.6, 0.5, trim, { material = M.Leather })
+	add("DriverSeat", -1.8, 2.85, -4.3, 2.4, 0.9, 1.9, trim, { material = M.Leather })
+	add("DriverBack", -1.8, 4.9, -3.25, 2.4, 3.6, 0.5, trim, { material = M.Leather })
 	add("Dash", 0, 4, -6.9, 6.8, 1.2, 1, trim)
 	for _, side in { -1, 1 } do
-		for _, z in { 0.4, 5.8 } do add("Stitch", side * 1.1, 3.31, z, 0.04, 0.02, 2.4, rgb(120, 112, 112), { shadow = false }) end
+		for _, z in { 0.7, 5.5 } do add("Stitch", side * 1.1, 3.31, z, 0.04, 0.02, 1.8, rgb(120, 112, 112), { shadow = false }) end
 	end
 	for i = 0, 11 do
 		local a = i * math.pi / 6
@@ -137,6 +138,14 @@ function Rides.van(parent)
 	end
 	Kit.light(add("Dome", 0, 8.9, 2.8, 1.4, 0.16, 1.4, rgb(255, 226, 190), { material = M.Neon }), rgb(255, 214, 190), 20, 2.4)
 	wheels(m, CFrame.new(), 3.4, 6, 3)
+	-- What the story needs to know: how high the floor is, where the
+	-- driver and the two rows sit, and where people stand and step to get in.
+	m:SetAttribute("Floor", 1.85)
+	m:SetAttribute("Driver", Vector3.new(-1.8, 1.85, -4.6))
+	m:SetAttribute("Rows", roblox.Vector2.new(0.75, 5.45))
+	m:SetAttribute("Side", 1.7)
+	m:SetAttribute("Curb", Vector3.new(6.6, 0, 1))
+	m:SetAttribute("Step", Vector3.new(3, 1.6, 2))
 	return m
 end
 

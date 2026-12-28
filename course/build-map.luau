@@ -111,11 +111,13 @@ for _, l in world.lakes do
 			if rng() < 0.62 and (V(x, 0, z) - V(-337, 0, -168)).Magnitude > 13 then
 				local s = rng(1.6, 4)
 				if rng() < 0.6 then
-					part(scenery, { name = "Bush", shape = "Ball", size = V(s, s, s), at = CFrame.new(x, l.level + s * 0.22, z), color = ({ rgb(74, 104, 48), rgb(96, 118, 54), rgb(140, 124, 70) })[1 + math.floor(rng() * 3)], material = M.LeafyGrass, solid = false, shadow = false })
+					local home = Kit.looks(Kit.group("ShoreBush", scenery), rng() < 0.5 and "BushA" or "BushB", CFrame.new(x, l.level - 0.1, z) * CFrame.Angles(0, rng(0, 6.28), 0), V(s / 4.2, s / 3.4, s / 4.2))
+					part(home, { name = "Bush", shape = "Ball", size = V(s, s, s), at = CFrame.new(x, l.level + s * 0.22, z), color = ({ rgb(74, 104, 48), rgb(96, 118, 54), rgb(140, 124, 70) })[1 + math.floor(rng() * 3)], material = M.LeafyGrass, solid = false, shadow = false })
 				else
+					local home = Kit.looks(Kit.group("Reeds", scenery), "Reeds", CFrame.new(x, l.level - 0.4, z) * CFrame.Angles(0, rng(0, 6.28), 0), V(1, rng(0.75, 1.15), 1))
 					for _ = 1, 3 do
 						local tall = rng(2.4, 4.4)
-						part(scenery, { name = "Reed", size = V(0.16, tall, 0.16), at = CFrame.new(x + rng(-0.8, 0.8), l.level + tall / 2 - 0.3, z + rng(-0.8, 0.8)) * CFrame.Angles(rng(-0.16, 0.16), 0, rng(-0.16, 0.16)), color = rgb(150, 142, 84), solid = false, shadow = false })
+						part(home, { name = "Reed", size = V(0.16, tall, 0.16), at = CFrame.new(x + rng(-0.8, 0.8), l.level + tall / 2 - 0.3, z + rng(-0.8, 0.8)) * CFrame.Angles(rng(-0.16, 0.16), 0, rng(-0.16, 0.16)), color = rgb(150, 142, 84), solid = false, shadow = false })
 					end
 				end
 			end

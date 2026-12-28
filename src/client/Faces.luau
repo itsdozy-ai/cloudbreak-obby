@@ -49,7 +49,7 @@ function Faces.portrait(name: string, size: UDim2, parent: Instance, whole: bool
 	camera.Parent = frame
 	local talker: Talker = { mouth = nil, size = Vector3.zero, faces = {}, now = "Rest" }
 	for _, part in look:GetChildren() do
-		if part:IsA("BasePart") and part:GetAttribute("Fist") ~= true then
+		if part:IsA("BasePart") and not part:GetAttribute("Fist") and not part:GetAttribute("Sit") then
 			local copy = part:Clone()
 			local face = part:GetAttribute("Face") :: string?
 			if face then

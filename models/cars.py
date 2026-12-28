@@ -12,7 +12,8 @@ import numpy as np
 import trimesh
 from PIL import Image, ImageDraw, ImageFilter
 
-from pack import Piece, join, save
+from cabin import cabin
+from pack import Piece, join, normals, save, split
 from paint import picture, shape, spread
 
 SOURCE, OUT = sys.argv[1], sys.argv[2]
@@ -40,8 +41,42 @@ PAINTS = {
     "Hatch": {"Silver": (0.62, 0.64, 0.67), "Blue": (0.09, 0.17, 0.34), "Red": (0.42, 0.05, 0.06), "Police": (0.93, 0.94, 0.95)},
     "Sedan": {"White": (0.9, 0.9, 0.88), "Black": (0.075, 0.078, 0.085), "Gray": (0.27, 0.285, 0.3)},
     "Truck": {"White": (0.88, 0.88, 0.86), "Red": (0.36, 0.04, 0.05), "Navy": (0.06, 0.09, 0.16)},
-    "Suv": {"Black": (0.09, 0.09, 0.1), "Green": (0.16, 0.2, 0.15)},
+    "Suv": {"Black": (0.09, 0.09, 0.1), "Green": (0.16, 0.2, 0.15), "Ride": (0.075, 0.075, 0.085)},
 }
+# The ride's back door on the curb side, which swings open: from and to, in studs.
+DOOR = ((2.2, 1.86, 0.12), (9, 6.02, 3.3))
+
+
+def door(body):
+    """Cuts the door out of the body. Gives back what is left and the door."""
+    keep, rest = [], body
+    for axis in range(3):
+        for edge, way in ((DOOR[0][axis], 1), (DOOR[1][axis], -1)):
+            normal = np.zeros(3)
+            normal[axis] = way
+            rest, off = split(rest, normal * edge * way, normal)
+            keep.append(off)
+    # Only the skin: the rest of the box (floor, far panels) stays on the car.
+    keep = [k for k in keep if len(k.f)]
+    return crisp(join(keep, "Body")), crisp(rest)
+
+
+def crisp(p):
+    """Flat panels stay flat and edges sharp, wherever it was cut."""
+    v, f, n, old = normals(p.v, p.f, 32)
+    return Piece(p.group, p.name, v, f, p.uv[old], n, p.image, p.more)
+
+
+def skin(p, x, y, end):
+    """How far forward (or back) a body reaches at this spot."""
+    a, b, c = (p.v[p.f[:, k]] for k in range(3))
+    d = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1])
+    d = np.where(abs(d) < 1e-9, np.inf, d)
+    s = ((x - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (y - a[:, 1])) / d
+    t = ((b[:, 0] - a[:, 0]) * (y - a[:, 1]) - (x - a[:, 0]) * (b[:, 1] - a[:, 1])) / d
+    on = (s >= 0) & (t >= 0) & (s + t <= 1) & np.isfinite(d)
+    z = (a[:, 2] + s * (b[:, 2] - a[:, 2]) + t * (c[:, 2] - a[:, 2]))[on]
+    return z.max() if end > 0 else z.min()
 
 
 def load(kind):
@@ -121,18 +156,53 @@ for kind in KINDS:
     hub = join(wheel, "Wheels")
     hub.image = wheels_picture(kind)
     print(kind, np.ptp(body.v, axis=0).round(2), "body", len(body.f), "wheels", len(hub.f), "extra", [(e.name, len(e.f)) for e in extra])
+
+    def fours(group):
+        """Four wheels that turn."""
+        middle = hub.v[hub.f].mean(1)
+        for side, sx in (("L", -1), ("R", 1)):
+            for end, sz in (("F", -1), ("B", 1)):
+                mine = hub.f[(np.sign(middle[:, 0]) == sx) & (np.sign(middle[:, 2]) == sz)]
+                more = {"Color": [30, 30, 32], "Spins": True}
+                pieces.append(Piece(group, "Wheel" + end + side, hub.v, mine, hub.uv, hub.n, hub.image, dict(more, Shell=True) if group == "SuvRide" else more))
+
     for paint, color in PAINTS[kind].items():
         group = kind + paint
+        if paint == "Ride":
+            left, leaf = door(body)
+            look = body_picture(kind, color, body)
+            shine = {"Material": "SmoothPlastic", "Reflectance": 0.09, "Color": [round(c * 255) for c in color]}
+            pieces.append(Piece(group, "Body", left.v, left.f, left.uv, left.n, look, dict(shine, Shell=True)))
+            pieces.append(Piece(group, "Door", leaf.v, leaf.f, leaf.uv, leaf.n, look, dict(shine, Shell=True, Swings=True)))
+            pieces.append(Piece(group, "DoorInside", leaf.v - [0.14, 0, 0], leaf.f[:, ::-1], None, -leaf.n, None, {"Color": [30, 29, 31], "Material": "Leather", "Shell": True, "Swings": True}))
+            fours(group)
+            continue
         pieces.append(Piece(group, "Body", body.v, body.f, body.uv, body.n, body_picture(kind, color, body), {"Material": "SmoothPlastic", "Reflectance": 0.06, "Color": [round(c * 255) for c in color]}))
         for e in extra:
             pieces.append(Piece(group, "Glass", e.v, e.f, None, e.n, None, {"Color": [16, 19, 24], "Material": "SmoothPlastic", "Reflectance": 0.12}))
         if paint == "Police":
-            # Four wheels that turn.
-            middle = hub.v[hub.f].mean(1)
-            for side, sx in (("L", -1), ("R", 1)):
-                for end, sz in (("F", -1), ("B", 1)):
-                    mine = hub.f[(np.sign(middle[:, 0]) == sx) & (np.sign(middle[:, 2]) == sz)]
-                    pieces.append(Piece(group, "Wheel" + end + side, hub.v, mine, hub.uv, hub.n, hub.image, {"Color": [30, 30, 32], "Spins": True}))
+            fours(group)
         else:
             pieces.append(Piece(group, "Wheels", hub.v, hub.f, hub.uv, hub.n, hub.image, {"Color": [30, 30, 32]}))
+
+
+def lamps(group, x, y, size, color, end, **more):
+    """Small glowing discs on the lamps, just proud of the body."""
+    body = next(p for p in pieces if p.group == group and p.name == "Body")
+    z = skin(body, x, y, end) + end * 0.03
+    t = np.linspace(0, 2 * np.pi, 19)[:-1]
+    for side in (-1, 1):
+        # Square-ish when they are taller than wide.
+        k = 1 if size[0] == size[1] else 0.45
+        ring = np.stack([np.sign(np.cos(t)) * abs(np.cos(t)) ** k * size[0] / 2, np.sign(np.sin(t)) * abs(np.sin(t)) ** k * size[1] / 2, 0 * t], 1) + [side * x, y, z]
+        v = np.concatenate([[[side * x, y, z + end * 0.02]], ring])
+        f = np.array([(0, 1 + i, 1 + (i + 1) % 18) for i in range(18)])
+        if end < 0:
+            f = f[:, ::-1]
+        pieces.append(Piece(group, ("Headlight" if end < 0 else "Taillight") + ("L" if side < 0 else "R"), v, f, None, None, None, dict({"Color": color, "Material": "Neon", "Shell": True}, **more)))
+
+
+lamps("SuvRide", 2.04, 3.41, (0.44, 0.44), [255, 244, 222], -1, Beam=True)
+lamps("SuvRide", 2.8, 3.84, (0.2, 0.72), [214, 30, 30], 1)
+pieces += cabin()
 save(pieces, OUT + "/cars")

@@ -73,6 +73,39 @@ def join(pieces, name=None):
     return Piece(first.group, name or first.name, np.concatenate(v), np.concatenate(f), np.concatenate(uv), np.concatenate(n), first.image, dict(first.more))
 
 
+def split(p, point, normal):
+    """Cuts a piece along a plane. Gives the part on the normal's side, then the rest."""
+    away = (p.v - point) @ normal
+    v, uv, n = list(p.v), list(p.uv), list(p.n)
+    sides, seen = ([], []), {}
+
+    def cross(a, b):
+        key = (min(a, b), max(a, b))
+        if key not in seen:
+            t = away[a] / (away[a] - away[b])
+            seen[key] = len(v)
+            for one in (v, uv, n):
+                one.append(one[a] + (one[b] - one[a]) * t)
+        return seen[key]
+
+    for tri in p.f:
+        for side, way in enumerate((1, -1)):
+            inside = [away[k] * way >= 0 for k in tri]
+            if way < 0 and all(away[k] == 0 for k in tri):
+                continue
+            ring = []
+            for j in range(3):
+                a, b = tri[j], tri[(j + 1) % 3]
+                if inside[j]:
+                    ring.append(a)
+                if inside[j] != inside[(j + 1) % 3]:
+                    ring.append(cross(a, b))
+            for j in range(1, len(ring) - 1):
+                sides[side].append((ring[0], ring[j], ring[j + 1]))
+    v, uv, n = np.array(v), np.array(uv), np.array(n)
+    return tuple(tidy(Piece(p.group, p.name, v, np.array(s, int).reshape(-1, 3), uv, n, p.image, dict(p.more))) if s else Piece(p.group, p.name, v[:0], np.zeros((0, 3), int), uv[:0], n[:0], p.image, dict(p.more)) for s in sides)
+
+
 def tidy(p):
     """Drops corners nothing uses and triangles with no area."""
     a, b, c = p.v[p.f[:, 0]], p.v[p.f[:, 1]], p.v[p.f[:, 2]]

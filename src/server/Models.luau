@@ -12,7 +12,7 @@ local Models = {}
 
 type Piece = {
 	Id: string, Group: string, Name: string, Middle: { number }, Size: { number }, Shift: { number }, Block: string?,
-	Color: { number }?, Material: string?, Joint: string?, Face: string?, Fist: boolean?, Eye: boolean?, Spins: boolean?, Reflectance: number?, Transparency: number?,
+	Color: { number }?, Material: string?, Joint: string?, Face: string?, Fist: boolean?, Eye: boolean?, Sit: boolean?, Stand: boolean?, Spins: boolean?, Shell: boolean?, Swings: boolean?, Beam: boolean?, Reflectance: number?, Transparency: number?,
 }
 type Pack = { Id: number, Name: string, Joints: { [string]: { number } }?, Pieces: { Piece } }
 
@@ -64,6 +64,14 @@ function Models.fit(pairs_: { { is: Vector3, was: Vector3 } }): (CFrame?, number
 	return best, scale
 end
 
+-- Light thrown down the road ahead.
+local function headlight(part: BasePart)
+	local light = Instance.new("SpotLight")
+	light.Color, light.Brightness, light.Range, light.Angle = Color3.fromRGB(255, 240, 214), 3, 48, 62
+	light.Face, light.Shadows = Enum.NormalId.Front, false
+	light.Parent = part
+end
+
 local function finish(part: BasePart, piece: Piece)
 	part.Name = piece.Name
 	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery = true, false, false, false
@@ -78,7 +86,14 @@ local function finish(part: BasePart, piece: Piece)
 	part:SetAttribute("Face", piece.Face)
 	part:SetAttribute("Fist", piece.Fist)
 	part:SetAttribute("Eye", piece.Eye)
+	part:SetAttribute("Sit", piece.Sit)
+	part:SetAttribute("Stand", piece.Stand)
 	part:SetAttribute("Spins", piece.Spins)
+	part:SetAttribute("Shell", piece.Shell)
+	part:SetAttribute("Swings", piece.Swings)
+	if piece.Beam then
+		headlight(part)
+	end
 end
 
 -- Turns one upload into finished models, by name.
@@ -215,6 +230,8 @@ local function cruiser(models: Instance)
 		if part:IsA("BasePart") then
 			if part.Name == "Red" or part.Name == "Blue" then
 				part.CFrame = CFrame.new(part.Position.X, roof + 0.12, 0.6)
+			elseif part.Name == "Headlight" then
+				part.Transparency = 1 -- the real car has its own lamps; this one only throws the light
 			elseif part.Name == "Badge" then
 				part.Transparency = 1
 				part.CFrame = CFrame.new(math.sign(part.Position.X) * (wide * 0.86), 1.9, 0.4)
@@ -226,6 +243,47 @@ local function cruiser(models: Instance)
 	for _, part in real:GetChildren() do
 		part:Clone().Parent = plain
 	end
+end
+
+-- The ride becomes a real car with a cabin inside. Its dome light stays.
+local function ride(models: Instance)
+	local plain = ReplicatedStorage:WaitForChild("Rides"):WaitForChild("Ride") :: Model
+	local shell, cabin = models:FindFirstChild("SuvRide"), models:FindFirstChild("Cabin")
+	if not shell or not cabin then
+		return
+	end
+	for _, part in plain:GetChildren() do
+		if part.Name == "Dome" and part:IsA("BasePart") then
+			part.Transparency = 1
+			part.CFrame = CFrame.new(0, 5.5, 3)
+		else
+			part:Destroy()
+		end
+	end
+	for _, model in { shell, cabin } do
+		for _, part in model:GetChildren() do
+			part:Clone().Parent = plain
+		end
+	end
+	-- A soft light by the open side, so faces read against the dark windows.
+	local fill = Instance.new("Part")
+	fill.Name = "Fill"
+	fill.Size, fill.Transparency = Vector3.new(0.2, 0.2, 0.2), 1
+	fill.Anchored, fill.CanCollide, fill.CanQuery, fill.CanTouch, fill.CastShadow = true, false, false, false, false
+	fill.CFrame = CFrame.new(3.4, 4.7, 3)
+	local glow = Instance.new("PointLight")
+	glow.Color, glow.Range, glow.Brightness, glow.Shadows = Color3.fromRGB(255, 226, 200), 11, 0.9, false
+	glow.Parent = fill
+	fill.Parent = plain
+	-- Where people sit and step in (see course/rides.luau).
+	plain:SetAttribute("Floor", 1.3)
+	plain:SetAttribute("Low", true)
+	plain:SetAttribute("Driver", Vector3.new(-1.5, 1.3, -1.55))
+	plain:SetAttribute("Rows", Vector2.new(0.66, 5.3))
+	plain:SetAttribute("Side", 1.5)
+	plain:SetAttribute("Curb", Vector3.new(5.6, 0, 2.7))
+	plain:SetAttribute("Step", Vector3.new(2.6, 1.3, 2.2))
+	plain:SetAttribute("Hinge", Vector3.new(3.05, 0, 0.12))
 end
 
 -- Loads everything. Yields until it is done; says so on ReplicatedStorage.
@@ -258,6 +316,7 @@ function Models.load(map: Instance)
 	if #packs > 0 then
 		local ok, problem = pcall(function()
 			cruiser(folder)
+			ride(folder)
 			redress(map, folder)
 		end)
 		if not ok then

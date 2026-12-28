@@ -67,6 +67,62 @@ def heads(rest, joint):
     return rest.at[joint], np.array([0, -1.0, 0])
 
 
+def rotation(x, y, z):
+    """The same as CFrame.Angles in the game."""
+    cx, sx, cy, sy, cz, sz = np.cos(x), np.sin(x), np.cos(y), np.sin(y), np.cos(z), np.sin(z)
+    return np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]]) @ np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]) @ np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]])
+
+
+def quaternion(m):
+    w = np.sqrt(max(0, 1 + m[0, 0] + m[1, 1] + m[2, 2])) / 2
+    return np.array([w, (m[2, 1] - m[1, 2]) / (4 * w), (m[0, 2] - m[2, 0]) / (4 * w), (m[1, 0] - m[0, 1]) / (4 * w)])
+
+
+def times(a, b):
+    aw, ax, ay, az = np.moveaxis(a, -1, 0)
+    bw, bx, by, bz = np.moveaxis(b, -1, 0)
+    return np.stack([aw * bw - ax * bx - ay * by - az * bz, aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx, aw * bz + ax * by - ay * bx + az * bw], -1)
+
+
+SEAT = 1.5  # studs from the floor to what people sit on, as in the game
+
+
+def sitting(v, n, share, rest):
+    """Bends corners at the hips and knees into the game's way of sitting (`seated`
+    in Figure.luau), as one skin, so knees and laps have no seams. The hips stay
+    where they are and the legs swing up."""
+    at = rest.at
+    hip = at["Body"][1]
+    upper = np.linalg.norm(at["LegL"] - at["ShinL"])
+    leg = np.pi / 2 - np.arcsin(np.clip((SEAT + hip * 0.09 - at["ShinL"][1]) / upper, -0.5, 0.75))
+    turns = {"LegL": (leg, 0, -0.16), "LegR": (leg - 0.05, 0, 0.12), "ShinL": (-leg + 0.04, 0, 0.1), "ShinR": (-leg - 0.1, 0, -0.06), "FootL": (-0.04, 0, 0.06), "FootR": (0.15, 0, -0.06)}
+    turn, place = {}, {}
+    for joint in ("LegL", "LegR", "ShinL", "ShinR", "FootL", "FootR"):
+        above = {"Shin": "Leg", "Foot": "Shin"}.get(joint[:-1])
+        r = rotation(*turns[joint])
+        if above:
+            above += joint[-1]
+            turn[joint] = turn[above] @ r
+            place[joint] = place[above] + turn[above] @ (at[joint] - at[above])
+        else:
+            turn[joint], place[joint] = r, at[joint]
+    # Blended as whole turns (dual quaternions), so bent knees keep their thickness.
+    real, dual = np.zeros((len(v), 4)), np.zeros((len(v), 4))
+    for joint, i in J.items():
+        q = quaternion(turn[joint]) if joint in turn else np.array([1.0, 0, 0, 0])
+        t = place[joint] - turn[joint] @ at[joint] if joint in turn else np.zeros(3)
+        real += share[:, i, None] * q
+        dual += share[:, i, None] * times(np.array([0, *t]) / 2, q)
+    size = np.linalg.norm(real, axis=1, keepdims=True)
+    real, dual = real / size, dual / size
+    back = real * [1, -1, -1, -1]
+
+    def spin(x):
+        return times(times(real, np.concatenate([np.zeros((len(x), 1)), x], 1)), back)[:, 1:]
+
+    return spin(v) + 2 * times(dual, back)[:, 1:], spin(n)
+
+
 def split(v, f, share, rest, n):
     """Yields (joint, corners, triangles, which old corners) for each stiff piece."""
     count = len(v)
@@ -99,9 +155,25 @@ def split(v, f, share, rest, n):
                 under(out, reachable & (s < 0), n, -s / 0.04)
                 cap(out, reachable & (s < 0), p, axis, s, r)
             else:
-                # Shoulders and hips draw in a little under the body's own piece.
-                low = keep & (mine < 0.5)
-                under(out, low, n, (0.5 - mine) / 0.1)
+                # Shoulders and hips end in a ball round the joint, tucked just inside
+                # the body's own piece, so nothing sticks out when they swing.
+                axis = d
+                s = (v - p) @ axis
+                far = np.linalg.norm((v - p) - s[:, None] * axis, axis=1)
+                ring = (mine > 0.6) & (np.abs(s - 0.12) < 0.10)
+                r = (np.percentile(far[ring], 60) if ring.sum() > 5 else 0.2)
+                keep = (mine > 0.35) & (s > -r * 0.92)
+                reachable = (mine > 0.02) & (s > -0.6)
+                rise = np.clip((0.10 - s) / 0.16, 0, 1)
+                rise = rise * rise * (3 - 2 * rise)
+                ball = np.sqrt(np.clip(r * r - np.clip(s, -r, 0) ** 2, 0, None)) * 0.96
+                want = far * (1 - rise) + np.minimum(far, ball) * rise
+                # What belongs mostly to the trunk is drawn in to the arm's own width.
+                loose = np.clip((0.62 - mine) / 0.24, 0, 1)
+                want = want * (1 - loose) + np.minimum(want, r * 0.94) * loose
+                move = reachable & ((rise > 0) | (loose > 0))
+                off = (v - p) - s[:, None] * axis
+                out[move] = (p + np.clip(s, -r, None)[:, None] * axis + off * (want / np.maximum(far, 1e-6))[:, None])[move]
             # The far end.
             after = {"Arm": "Fore", "Fore": "Hand", "Leg": "Shin", "Shin": "Foot"}.get(stem)
             if after:
@@ -114,7 +186,7 @@ def split(v, f, share, rest, n):
                 r = r * (0.9 if stem in ("Arm", "Leg") else 0.6)
                 keep &= s < r * 0.9
                 reachable &= s < 0.5
-                under(out, reachable & (s > 0), n, s / 0.04, 0.5)
+                under(out, reachable & (s > 0), n, s / 0.05, 2.0)
                 cap(out, reachable & (s > 0), p, axis, s, r)
         elif stem == "Body":
             legs = share[:, J["LegL"]] + share[:, J["LegR"]] + share[:, J["ShinL"]] + share[:, J["ShinR"]]
@@ -127,9 +199,22 @@ def split(v, f, share, rest, n):
         elif stem == "Chest":
             arms = sum(share[:, J[k]] for k in ("ArmL", "ArmR", "ForeL", "ForeR", "HandL", "HandR"))
             low = rest.at["Chest"][1]
-            keep = (arms < 0.86) & (share[:, J["Head"]] < 0.8) & (v[:, 1] > low)
+            keep = (arms < 0.93) & (share[:, J["Head"]] < 0.8) & (v[:, 1] > low)
             reachable = arms < 0.995
             under(out, arms > 0.5, n, (arms - 0.5) / 0.1)
+            # The stump left at each shoulder is a ball too, a little inside the sleeve.
+            for side in "LR":
+                mine = sum(share[:, J[k + side]] for k in ("Arm", "Fore", "Hand"))
+                p, d = heads(rest, "Arm" + side)
+                s = (v - p) @ d
+                off = (v - p) - s[:, None] * d
+                far = np.linalg.norm(off, axis=1)
+                ring = (mine > 0.6) & (np.abs(s - 0.12) < 0.10)
+                r = (np.percentile(far[ring], 60) if ring.sum() > 5 else 0.2)
+                keep &= ~((mine > 0.5) & (s > r * 0.8))
+                stump = (mine > 0.5) & (s > 0) & reachable
+                ball = np.sqrt(np.clip(r * r - np.clip(s, 0, r) ** 2, 0, None)) * 0.9
+                out[stump] = (p + np.clip(s, 0, r)[:, None] * d + off * (np.minimum(far, ball) / np.maximum(far, 1e-6))[:, None])[stump]
         else:
             keep = share[:, J["Head"]] > 0.02
         # Whole triangles only, a little past the joint, so no gaps can open.

@@ -175,16 +175,70 @@ broadleaf("FarA", 41, 34, 25, 480, 2.0, 16)
 broadleaf("FarB", 59, 38, 22, 480, 2.0, 16, 0.32)
 evergreen("Pine", 5, 40, 17, 24, 13)
 evergreen("FarPine", 6, 40, 17, 14, 8)
-for name, seed, count in (("BushA", 3, 620), ("BushB", 4, 620)):
+for name, seed, count in (("BushA", 3, 1050), ("BushB", 4, 1050)):
     rng = np.random.default_rng(seed)
     a = np.arange(9) * 2.4
     d = np.sqrt(np.arange(9) / 9) * 1.35
     spots = np.stack([np.cos(a) * d, 1.15 + 0.35 * (1.3 - d) + rng.normal(0, 0.12, 9), np.sin(a) * d], 1)
     spread = np.full(9, 1.05)
     lv, lf, ln = leaves(rng, spots, spread, 0.25, np.array([0, 0.4, 0]), count)
-    hv, hf = L.merge([lump(rng, p, np.array([0.86, 0.72, 0.86]), 5, 8) for p in spots])
+    hv, hf = L.merge([lump(rng, p, np.array([0.76, 0.62, 0.76]), 5, 8) for p in spots])
     lit(name, lv, lf, ln, rng, ((72, 94, 50), (98, 122, 64)))
     add(name, "Heart", hv, hf, (42, 56, 32), "Grass", Shade=0.62)
+
+# Clipped evergreens for along the walls: rounder, small leaves, two pieces.
+rng = np.random.default_rng(12)
+a = np.arange(14) * 2.4
+d = np.sqrt(np.arange(14) / 14) * 1.12
+spots = np.stack([np.cos(a) * d, 1.05 + 0.75 * np.sqrt(np.maximum(1.45 - d * d, 0)), np.sin(a) * d], 1)
+low = np.arange(9) * 2 * np.pi / 9
+spots = np.concatenate([spots, np.stack([1.02 * np.cos(low), np.full(9, 0.62), 1.02 * np.sin(low)], 1)])
+lv, lf, ln = leaves(rng, spots, np.full(23, 0.62), 0.17, np.array([0, 0.9, 0]), 1500)
+hv, hf = L.merge([lump(rng, p, np.array([0.47, 0.42, 0.47]), 5, 7) for p in spots] + [lump(rng, np.array([0, 0.8, 0]), np.array([1.2, 0.8, 1.2]), 6, 10)])
+add("Shrub", "Leaves", lv, lf, (62, 82, 46), "Grass", n=ln, Shade=1)
+add("Shrub", "Heart", hv, hf, (40, 54, 31), "Grass", Shade=0.62)
+
+# Cattails: arching blades with a few brown heads standing over them.
+rng = np.random.default_rng(8)
+blade_v, blade_f, stalk, heads = [], [], [], []
+for i in range(34):
+    turn, out = rng.uniform(0, 6.28), rng.uniform(0.25, 1.5)
+    foot = np.array([rng.normal(0, 0.42), 0, rng.normal(0, 0.42)])
+    tall, wide = rng.uniform(2.2, 4.1), rng.uniform(0.05, 0.085)
+    way, side = np.array([np.cos(turn), 0, np.sin(turn)]), np.array([-np.sin(turn), 0, np.cos(turn)])
+    at = sum(len(v) for v in blade_v)
+    rows = []
+    for t in np.linspace(0, 1, 6):
+        middle = foot + way * out * t ** 2.2 + np.array([0, tall * (t - 0.12 * out * t ** 3), 0])
+        rows += [middle - side * wide * (1 - t ** 3), middle + side * wide * (1 - t ** 3) + way * 0.01]
+    blade_v.append(np.array(rows))
+    for k in range(5):
+        a, b, c, d = at + 2 * k, at + 2 * k + 1, at + 2 * k + 2, at + 2 * k + 3
+        blade_f += [(a, b, c), (b, d, c), (a, c, b), (b, c, d)]
+
+
+def rod(foot, top, r0, r1, sides=6):
+    ring = np.array([(np.cos(t), 0, np.sin(t)) for t in np.linspace(0, 2 * np.pi, sides + 1)[:-1]])
+    v = np.concatenate([foot + ring * r0, top + ring * r1, [top + [0, r1 * 0.8, 0]]])
+    f = []
+    for k in range(sides):
+        m = (k + 1) % sides
+        f += [(k, k + sides, m), (m, k + sides, m + sides), (k + sides, 2 * sides, m + sides)]
+    return v, np.array(f)
+
+
+for i in range(6):
+    foot = np.array([rng.normal(0, 0.4), 0, rng.normal(0, 0.4)])
+    top = foot + [rng.normal(0, 0.22), rng.uniform(3.3, 4.5), rng.normal(0, 0.22)]
+    along = (top - foot) / np.linalg.norm(top - foot)
+    stalk += [rod(foot, top, 0.025, 0.018, 4)]
+    heads += [rod(top - along * 0.95, top - along * 0.3, 0.085, 0.085, 7)]
+v, f = np.concatenate(blade_v), np.array(blade_f)
+add("Reeds", "Blades", v, f, (118, 126, 66), "Grass", n=np.tile([0.0, 1.0, 0.0], (len(v), 1)))
+sv, sf = L.merge(stalk)
+add("Reeds", "Stalks", sv, sf, (140, 130, 82), "Grass")
+hv, hf = L.merge(heads)
+add("Reeds", "Heads", hv, hf, (92, 60, 38), "Fabric")
 
 
 # ---------------------------------------------------------------- street things from the library

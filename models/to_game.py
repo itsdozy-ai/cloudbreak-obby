@@ -11,7 +11,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ORDER = ["kyree", "damari", "mike", "raman", "officera", "officerb", "officerc", "neighbor", "driver", "cars", "town"]
-KEEP = ("Id", "Group", "Name", "Middle", "Size", "Shift", "Block", "Color", "Material", "Joint", "Face", "Fist", "Eye", "Spins", "Reflectance", "Transparency")
+KEEP = ("Id", "Group", "Name", "Middle", "Size", "Shift", "Block", "Color", "Material", "Joint", "Face", "Fist", "Eye", "Sit", "Stand", "Spins", "Shell", "Swings", "Beam", "Reflectance", "Transparency")
 
 book = os.path.join(HERE, "ids.json")
 ids = json.load(open(book)) if os.path.exists(book) else {}

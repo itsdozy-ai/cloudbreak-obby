@@ -29,10 +29,11 @@ After you get away once, you can skip straight to the run or just play spades.
 ## What is in here
 
 - `course/`: builds the neighborhood, the people and the cars from code. `world.json` holds the survey: ground heights, buildings, trees, paths, lakes and the route.
+- `models/`: makes the detailed people, cars, trees and street things. See `models/README.md`.
 - `src/client/`: the story, the card table, the chase, animation, voices, music and menus.
-- `src/server/`: the land, characters and saving.
-- `src/shared/`: `Config.luau` (names, voices, sounds, chase speed), `Lines.luau` (everything anybody says), `Spades.luau` (the rules and the computer players), `Songs.luau`.
-- `tests/`: a rules check for spades, and a small stand-in for the Roblox engine.
+- `src/server/`: the land, characters, saving, and loading the detailed models.
+- `src/shared/`: `Config.luau` (names, voices, sounds, chase speed), `Lines.luau` (everything anybody says), `Spades.luau` (the rules and the computer players), `Songs.luau`, `Motions.luau` (motion-captured running and walking).
+- `tests/`: a rules check for spades, a check that loads every scene once, and a small stand-in for the Roblox engine.
 
 `./build.sh` rebuilds `Lakeside.rbxl`. To try it on a computer, open that file in [Roblox Studio](https://create.roblox.com).
 
@@ -40,6 +41,9 @@ After you get away once, you can skip straight to the run or just play spades.
 
 - Map data: [Overture Maps Foundation](https://overturemaps.org), © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
 - Ground, roof and tree heights: USGS 3D Elevation Program lidar.
+- Bodies, clothes and hair start from [MakeHuman](https://github.com/makehumancommunity/makehuman) (CC0).
+- Running and walking: the Carnegie Mellon University motion capture database, [mocap.cs.cmu.edu](http://mocap.cs.cmu.edu), created with funding from NSF EIA-0196217.
+- Cars, playground, hydrant, mailbox, dumpster and stop sign: Nate Koenig, Ian Chen and Cole Biesemeyer, from the [Gazebo model library](https://github.com/osrf/gazebo_models), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Resized, repainted, badges removed, and one car cut open for its door.
 - Music from APM Music, and sounds from Pro Sound Effects, APM and Roblox, all licensed by Roblox for use in Roblox games.
 
 The game is an original story. The officers, the neighbor and the driver are made up.

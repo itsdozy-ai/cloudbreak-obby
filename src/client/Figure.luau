@@ -14,7 +14,7 @@ local Figure = {}
 Figure.__index = Figure
 
 export type Pose = { [string]: CFrame }
-type Item = { part: BasePart, joint: string, rest: CFrame, face: string?, fist: boolean?, open: boolean?, eye: boolean? }
+type Item = { part: BasePart, joint: string, rest: CFrame, face: string?, fist: boolean?, open: boolean?, eye: boolean?, sit: boolean?, stand: boolean? }
 
 local crew = ReplicatedStorage:WaitForChild("Crew")
 
@@ -151,6 +151,16 @@ function Moves.sit(t, _, body)
 	return pose
 end
 
+-- At the wheel, hands at ten and two.
+function Moves.drive(t, _, body)
+	local pose = seated(t, body, -0.04)
+	pose.Head = A(-0.04, sin(t * 0.4) * 0.12, 0)
+	local steer = sin(t * 0.9) * 0.05
+	pose.ArmL, pose.ArmR = A(0.62 + steer, 0, -0.06), A(0.62 - steer, 0, 0.06)
+	pose.ForeL, pose.ForeR = A(0.78, 0, 0.1), A(0.78, 0, -0.1)
+	return pose
+end
+
 -- Holding a hand of cards up in the left hand.
 function Moves.cards(t, _, body)
 	local pose = seated(t, body, -0.16)
@@ -223,6 +233,12 @@ function Moves.cheer(t, _, body)
 	pose.Root = (pose.Root :: CFrame) * CFrame.new(0, bounce * 0.12, 0)
 	pose.Chest = (pose.Chest :: CFrame) * A(0, 0, sin(t * 6) * 0.07)
 	pose.Head = A(0.2, 0, sin(t * 6) * 0.1)
+	if body.low then
+		-- Under a car's roof: fists pumping in front of the shoulders.
+		pose.ArmL, pose.ArmR = A(0.95 + bounce * 0.35, 0, -0.22), A(1.05 + bounce * 0.35, 0, 0.22)
+		pose.ForeL, pose.ForeR = A(1.75 - bounce * 0.3, 0, 0), A(1.7 - bounce * 0.3, 0, 0)
+		return pose
+	end
 	pose.ArmL, pose.ArmR = A(2.5 + bounce * 0.3, 0, -0.35), A(2.6 + bounce * 0.3, 0, 0.35)
 	pose.ForeL, pose.ForeR = A(0.5 - bounce * 0.3, 0, 0), A(0.5 - bounce * 0.3, 0, 0)
 	return pose
@@ -230,9 +246,10 @@ end
 
 -- Moves in which hands are closed, faces that go with them, and moves calm
 -- enough that people look at whoever is talking.
-local GRIPS = { run = "LR", jog = "LR", chase = "LR", cards = "L", play = "L", phone = "R", beam = "R", trip = "", slide = "", cheer = "LR" } :: { [string]: string }
+local GRIPS = { run = "LR", jog = "LR", chase = "LR", cards = "L", play = "L", phone = "R", beam = "R", trip = "", slide = "", cheer = "LR", drive = "LR" } :: { [string]: string }
 local MOODS = { shock = "Shock", trip = "Shock", caught = "Shock", cheer = "Ee", chase = "Mad" } :: { [string]: string }
-local CALM = { idle = 1, sit = 1, cards = 0.75, beam = 0.8, phone = 0.3 } :: { [string]: number }
+local CALM = { idle = 1, sit = 1, cards = 0.75, beam = 0.8, phone = 0.3, drive = 0.2 } :: { [string]: number }
+local SEATED = { sit = true, cards = true, play = true, drive = true, cheer = true, reach = true } :: { [string]: boolean }
 local WORDS = { "Ah", "Ee", "Oh", "Rest", "Ah", "Oh", "Ee", "Ah", "Rest", "Ee" }
 
 ---------------------------------------------------------------- the figure
@@ -271,10 +288,11 @@ function Figure.new(name: string, parent: Instance): any
 	self.reachShare = 1
 	self.watching = nil :: any -- another figure to look at
 	self.gaze = Vector2.zero
-	self.seat = 1.5 -- how high the thing they sit on is
+	self.seat = 1.5 -- how high the thing they sit on is (the seamless laps in models/figure.py are made for this)
+	self.low = false -- under a low roof, so arms stay down
 	self.items = {} :: { Item }
 	self.parts, self.joints, self.rests, self.places = {}, {}, {}, {}
-	self.face, self.grip = "", ""
+	self.face, self.grip, self.down = "", "", false
 	self.blinkAt = os.clock() + math.random() * 4
 
 	local look, real = Figure.look(name)
@@ -308,8 +326,9 @@ function Figure.new(name: string, parent: Instance): any
 			end
 			self.fists = self.fists or fist
 			copy.Parent = self.model
-			table.insert(self.items, { part = copy, joint = joint, rest = CFrame.new(-pivot[joint]) * part.CFrame, face = face, fist = fist,
-				open = not fist and (part.Name == "SkinHandL" or part.Name == "SkinHandR"), eye = part:GetAttribute("Eye") == true })
+			table.insert(self.items, { part = copy, joint = joint, rest = CFrame.new(-pivot[if joint == "Seat" then "Body" else joint]) * part.CFrame, face = face, fist = fist,
+				open = not fist and (part.Name == "SkinHandL" or part.Name == "SkinHandR"), eye = part:GetAttribute("Eye") == true,
+				sit = part:GetAttribute("Sit") == true, stand = part:GetAttribute("Stand") == true })
 			if part.Name == "Mouth" then
 				self.mouth, self.mouthSize = copy, copy.Size
 			end
@@ -333,8 +352,10 @@ function Figure:refresh()
 		elseif self.fists and (item.fist or item.open) then
 			local closed = string.find(self.grip, string.sub(item.joint, -1), 1, true) ~= nil
 			show = closed == (item.fist == true)
+		elseif item.sit or item.stand then
+			show = self.down == (item.sit == true)
 		end
-		if item.face or item.fist or item.open then
+		if item.face or item.fist or item.open or item.sit or item.stand then
 			item.part.Transparency = if show then 0 else 1
 		end
 		if show then
@@ -434,6 +455,7 @@ function Figure:step(delta: number, quick: boolean?)
 	local pivot = self.pivot
 	local world: { [string]: CFrame } = {}
 	local base = self.at * turned("Root") * CFrame.new(pivot.Body)
+	world.Seat = base -- laps that are one piece from the waist down
 	-- Eyes and head go to whoever is talking.
 	local gaze = Vector2.zero
 	local other = self.watching
@@ -476,8 +498,9 @@ function Figure:step(delta: number, quick: boolean?)
 			face = "Rest"
 		end
 		local grip = if self.reaching then "" else GRIPS[self.move] or ""
-		if face ~= self.face or grip ~= self.grip then
-			self.face, self.grip = face, grip
+		local down = SEATED[self.move] == true
+		if face ~= self.face or grip ~= self.grip or down ~= self.down then
+			self.face, self.grip, self.down = face, grip, down
 			self:refresh()
 		end
 	elseif self.mouth then
