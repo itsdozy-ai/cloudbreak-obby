@@ -1,0 +1,102 @@
+-- Loads every scene once and writes what the camera sees, for stills. Nobody plays.
+--
+--     lune run tests/scenes.luau <place file> <output folder> <folder with the model packs>
+local fs, serde, roblox, process = require("@lune/fs"), require("@lune/serde"), require("@lune/roblox"), require("@lune/process")
+local PLACE, OUT, PACKS = process.args[1], process.args[2], process.args[3]
+local E = require("./fake-engine")(PLACE, {})
+local CFrame, Vector3 = roblox.CFrame, roblox.Vector3
+E.assets = function(id)
+	local names = { "kyree", "damari", "mike", "raman", "officera", "officerb", "officerc", "neighbor", "driver", "cars", "town" }
+	local info = serde.decode("json", fs.readFile(PACKS .. "/" .. names[id] .. ".json"))
+	local tree = roblox.Instance.new("Model")
+	local turn = CFrame.Angles(0, math.pi / 2 * id, 0) * CFrame.Angles(math.pi / 2 * (id % 3), 0, 0)
+	for _, p in info do
+		if not p.Block then
+			local part = roblox.Instance.new("MeshPart")
+			part.Name = p.Id
+			part.Size = Vector3.new(table.unpack(p.Size)) * 0.37
+			part.CFrame = CFrame.new(5, 9, 2) * turn * CFrame.new((Vector3.new(table.unpack(p.Middle)) + Vector3.new(table.unpack(p.Shift))) * 0.37)
+			part:SetAttribute("Mesh", p.Id)
+			part.Parent = tree
+		end
+	end
+	return tree
+end
+local client = E.game:GetService("StarterPlayer").StarterPlayerScripts.Client
+client.Chase.Source = client.Chase.Source:gsub("local function trip%(reason: string%)\n", "local function trip(reason: string)\n	if (_G :: any).glide then return end\n")
+local function unseen(p)
+	local ok, v = pcall(function() return p.LocalTransparencyModifier end)
+	return ok and v or 0
+end
+local function dump(name)
+	local parts = {}
+	local cam = E.camera
+	local at, look = cam.CFrame.Position, cam.CFrame.LookVector
+	for _, p in E.workspace:GetDescendants() do
+		if p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 then
+			local away = p.CFrame.Position - at
+			local reach = p.Size.Magnitude / 2
+			if away.Magnitude - reach < 230 and away:Dot(look) + reach > 0 and unseen(p) ~= 1 then
+				local light = p:FindFirstChildOfClass("PointLight")
+				table.insert(parts, { n = p.Name, g = p.Parent.Name, mesh = p:GetAttribute("Mesh"), shape = p.ClassName == "WedgePart" and "Wedge" or p.ClassName == "MeshPart" and "Mesh" or p.Shape.Name, size = { p.Size.X, p.Size.Y, p.Size.Z },
+					cf = { p.CFrame:GetComponents() }, color = { p.Color.R, p.Color.G, p.Color.B }, material = p.Material.Name, clear = p.Transparency, light = light and light.Range or nil, bulb = p.Name == "Bulb" and p.Parent.Name:sub(1, 7) == "Officer" })
+			end
+		end
+	end
+	fs.writeFile(OUT .. "/" .. name .. ".json", serde.encode("json", { cam = { cam.CFrame:GetComponents() }, fov = cam.FieldOfView, parts = parts }))
+	print(string.format("%-9s parts %d camera %s  warnings %d", name, #parts, cam.CameraType.Name, #E.warnings))
+end
+local function find(name) return E.gui:FindFirstChild(name, true) end
+local function click(object) E.event(object, "Activated"):Fire() end
+local function button(panel, text)
+	for _, d in find(panel):GetDescendants() do if d:IsA("TextButton") and d.Text == text then return d end end
+	error("no button " .. text)
+end
+for _, kid in E.game:GetService("ServerScriptService").Server:GetChildren() do io = kid.Name .. " " .. #((kid:IsA("ModuleScript") and kid.Source) or "") print(io) end
+E.startServer(); E.step(1); E.join(1, "A"); E.step(0.5); E.startClient(); E.step(6)
+for i = 1, math.min(6, #E.warnings) do print(E.warnings[i]) end
+for _ = 1, 40 do if E.game:GetService("ReplicatedStorage"):GetAttribute("ModelsReady") then break end E.step(0.5) end
+E.step(2)
+print("models ready", E.game:GetService("ReplicatedStorage"):GetAttribute("ModelsReady"), "warnings", #E.warnings)
+click(find("Kyree")); E.step(3)
+do -- the player walking about, as they would see it
+	local root = E.root()
+	print("walkers", #E.workspace.Walkers:GetChildren(), root and root.CFrame.Position)
+	E.camera.CFrame = CFrame.lookAt(root.CFrame.Position + Vector3.new(9, 4, 9), root.CFrame.Position)
+	E.camera.Focus = root.CFrame
+	E.step(0.1); dump("walk")
+end
+local prompt
+for _, d in E.workspace.Stage:GetDescendants() do if d:IsA("ProximityPrompt") then prompt = d end end
+E.event(prompt, "Triggered"):Fire(); E.step(5); dump("deal")
+for _ = 1, 40 do if find("Bids").Visible then break end E.step(0.5) end
+E.step(1); click(find("Bid3"));
+for _ = 1, 40 do E.step(0.25) if find("Ask").Visible then break end end
+E.step(0.4); dump("turn")
+_G.glide = true
+E.press(roblox.Enum.KeyCode.ButtonY); E.step(1.5)
+for i = 1, 12 do dump("run" .. i); E.step(i == 1 and 1 or 5.6) end
+for _ = 1, 80 do if E.workspace.Stage:FindFirstChild("Ride") then break end E.step(0.25) end
+for i = 1, 3 do E.step(0.8); dump("ride" .. i) end
+for _ = 1, 60 do if find("Big").Visible then break end E.step(0.1) end
+E.step(1.2); dump("mission"); E.step(4)
+for _ = 1, 100 do E.step(0.1) if #E.played > 0 and E.played[#E.played] == "Dap" then break end end
+dump("dap")
+for _ = 1, 100 do E.step(0.1) if E.played[#E.played] == "Cheer" then break end end
+E.step(0.35); dump("cheer")
+for _ = 1, 80 do E.step(0.25) if find("Mission successful").Visible then break end end
+click(button("Mission successful", "Run it again")); _G.glide = false
+for _ = 1, 200 do E.step(0.25) if find("Big").Visible then break end end
+E.step(1); dump("caught")
+for _ = 1, 80 do E.step(0.25) if find("Mission failed").Visible then break end end
+click(button("Mission failed", "Back to the gazebo")); E.step(2)
+E.client("Table").play = function() return "interrupted" end
+E.event(prompt, "Triggered"):Fire(); E.step(0.5)
+click(button("Pull up a seat", "Play the whole story"))
+E.step(1.2); E.step(2); dump("window")
+for _ = 1, 80 do E.step(0.25) if not E.workspace.Stage:FindFirstChild("Window") then break end end
+E.step(1.5); dump("notice")
+for _ = 1, 80 do E.step(0.1) if E.workspace.Stage:FindFirstChild("Cruiser") then break end end
+E.step(1.2); dump("cars"); E.step(2.4); dump("cops"); E.step(4); dump("cops2")
+E.step(6)
+print("warnings", #E.warnings) for i = 1, math.min(8, #E.warnings) do print(E.warnings[i]) end
