@@ -1,7 +1,9 @@
 -- Sends a simulated player through every stage with everything moving, and
 -- fails if no route survives. It plays with perfect timing, so it proves a
--- stage can be beaten, not that it is easy.
+-- stage can be beaten, not that it is easy. Boss fights are left out here:
+-- it only runs across the arena. tests/fight.luau plays the fights.
 -- Give a first and last stage to check only those: bot.luau 6 10
+-- It arrives at four different moments. Two more numbers pick which: bot.luau 17 17 1 2
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -56,6 +58,14 @@ local function prepare(index)
 			table.insert(floors, item)
 		elseif p.name == "Hub" then
 			item.hx, item.hy, item.hz, item.wall = p.size[2] / 2, p.size[1] / 2, p.size[2] / 2, true
+			table.insert(floors, item)
+		elseif p.name == "Arena" then
+			item.hx, item.hy, item.hz, item.round = a.Radius, p.size[1] / 2, a.Radius, a.Radius
+			table.insert(floors, item)
+		elseif p.name == "Cover" then
+			item.wall = true
+			table.insert(floors, item)
+		elseif p.name == "Bridge" then -- as it is once the boss is beaten
 			table.insert(floors, item)
 		elseif p.collide and (p.name == "Platform" or p.has.Mover or p.has.Blink or p.has.Crumble or p.has.Conveyor) then
 			if p.has.Conveyor then item.vx, item.vz = flat(a.Velocity[1], a.Velocity[3]) end
@@ -213,19 +223,22 @@ end
 local total, failed = 0, false
 local first = tonumber(process.args[1]) or 1
 local last = tonumber(process.args[2]) or #map.stages
+local firstTry, lastTry = tonumber(process.args[3]) or 1, tonumber(process.args[4]) or 4
+local tries = lastTry - firstTry + 1
 for index = first, last do
 	local times = {}
-	for try = 1, 4 do -- arrive at four different moments
+	for try = firstTry, lastTry do
 		local time, looked = solve(index, 100 + try * 1.37)
 		if time then table.insert(times, time) else print("  no route, looked at " .. looked .. " moments") end
 	end
-	if #times < 4 then
+	if #times < tries then
 		failed = true
-		print(string.format("Stage %d %s: FAILED (%d of 4)", index, map.stages[index].name, #times))
+		print(string.format("Stage %d %s: FAILED (%d of %d)", index, map.stages[index].name, #times, tries))
 	else
 		table.sort(times)
-		total += times[2]
-		print(string.format("Stage %2d %-18s %5.1f s", index, map.stages[index].name, times[2]))
+		local typical = times[math.ceil(tries / 2)]
+		total += typical
+		print(string.format("Stage %2d %-18s %5.1f s", index, map.stages[index].name, typical))
 	end
 end
 print(failed and "Some stages could not be beaten." or string.format("Stages %d to %d can be beaten, in about %d seconds with perfect play.", first, last, total))

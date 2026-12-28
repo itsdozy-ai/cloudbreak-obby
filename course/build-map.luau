@@ -242,6 +242,32 @@ local function newStage(index, spec, origin)
 		node("truss", x, y, z, 2, 2, { height = height })
 	end
 
+	-- A round floor for a boss fight, with four blocks to hide behind.
+	function s:arena(x, y, z, radius)
+		disc({ name = "Arena", height = 2, radius = radius, cframe = at(x, y - 1, z), color = theme.top, material = theme.topMaterial,
+			parent = parent, tags = { "Arena" }, attributes = { Stage = index, Radius = radius } })
+		disc({ name = "ArenaRim", height = 0.8, radius = radius + 0.5, cframe = at(x, y - 1.1, z), color = theme.accent, material = Enum.Material.Neon, collide = false, parent = parent })
+		for i, shrink in { 0.84, 0.58, 0.3 } do
+			disc({ name = "ArenaBase", height = 4, radius = radius * shrink, cframe = at(x, y - i * 4, z), color = theme.under, material = theme.underMaterial, parent = parent })
+		end
+		disc({ name = "ArenaRing", height = 0.1, radius = 6, cframe = at(x, y + 0.01, z), color = theme.accent, collide = false, shadow = false, parent = parent })
+		disc({ name = "ArenaRing", height = 0.12, radius = 5.3, cframe = at(x, y + 0.02, z), color = theme.top, material = theme.topMaterial, collide = false, shadow = false, parent = parent })
+		for _, side in { -1, 1 } do
+			for _, ahead in { -1, 1 } do
+				part({ name = "Cover", size = Vector3.new(4.5, 6, 2), cframe = at(x + side * 11, y + 3, z + ahead * 9), color = theme.under, material = theme.underMaterial, parent = parent })
+				part({ name = "CoverTop", size = Vector3.new(4.9, 0.6, 2.4), cframe = at(x + side * 11, y + 6.3, z + ahead * 9), color = theme.accent, parent = parent })
+			end
+		end
+		node("arena", x, y, z, radius * 1.4, radius * 2)
+	end
+
+	-- Solid only once the boss of this stage is beaten (see Course.luau).
+	function s:bridge(x, y, z, length)
+		part({ name = "Bridge", size = Vector3.new(7, 0.8, length), cframe = at(x, y - 0.4, z), color = theme.accent, material = Enum.Material.Neon,
+			transparency = 0.85, collide = false, shadow = false, parent = parent, tags = { "Bridge" }, attributes = { Stage = index } })
+		node("bridge", x, y, z, 7, length)
+	end
+
 	function s:finish(y, z)
 		s.height, s.length = y, z
 	end
@@ -392,7 +418,7 @@ local levels = {}
 do
 	local previous = 20
 	for zone = 1, 4 do
-		local ceiling = zone == 4 and top + 26 or points[zone * 5 + 1].Y + 6
+		local ceiling = zone == 4 and top + 26 or points[zone * 6 + 1].Y + 6
 		table.insert(levels, { from = previous, to = ceiling })
 		previous = ceiling
 	end
@@ -436,6 +462,60 @@ for i = 1, 34 do
 		end
 	end
 end
+
+----------------------------------------------------- concert and squirrel
+
+-- Pick a spot for the concert beside every stage: out in the open sky, ahead
+-- of the player and to the side, touching nothing.
+local obstacles = {}
+for _, p in map:GetDescendants() do
+	if p:IsA("BasePart") then
+		local offset = p:HasTag("Mover") and p:GetAttribute("Offset").Magnitude or 0
+		table.insert(obstacles, { at = p.CFrame.Position, wide = p.Size.Magnitude / 2 + offset, tall = p.Size.Magnitude / 2 + offset, cloud = p.Name == "Cloud" })
+	end
+end
+local function clearance(at)
+	local least = 1e9
+	for _, o in obstacles do
+		if o.at.Y + o.tall > at.Y - 16 and o.at.Y - o.tall < at.Y + 34 then
+			least = math.min(least, (Vector3.new(o.at.X, at.Y, o.at.Z) - at).Magnitude - o.wide - 31)
+		end
+	end
+	return least
+end
+for index = 1, #stages + 1 do
+	local pad = checkpoints:FindFirstChild(string.format("Checkpoint%02d", index)).Spawn
+	local frame = pad.CFrame
+	local length = math.max(pad:GetAttribute("Length"), 70)
+	local side = frame.RightVector:Dot(Vector3.new(points[index].X, 0, points[index].Z)) > 0 and 1 or -1
+	-- The squirrel circles a boss arena, so the concert keeps well back from it.
+	local arena
+	for _, p in map:GetDescendants() do
+		if p.Name == "Arena" and p:GetAttribute("Stage") == index then arena = p.CFrame.Position end
+	end
+	local best, bestCost
+	for forward = 40, 190, 10 do
+		for out = 50, 146, 8 do
+			for lift = -6, 30, 6 do
+				local at = (frame * CFrame.new(side * out, lift, -forward)).Position
+				local crowded = arena and (Vector3.new(at.X, arena.Y, at.Z) - arena).Magnitude < 80
+				if not crowded and clearance(at) > 6 then
+					local angle, distance = math.deg(math.atan2(out, forward)), math.sqrt(out ^ 2 + forward ^ 2)
+					local cost = math.abs(angle - 33) * 2 + math.abs(distance - 112) + math.abs(lift - 6) * 1.5
+					if not bestCost or cost < bestCost then best, bestCost = at, cost end
+				end
+			end
+		end
+	end
+	assert(best, "no room for the concert at stage " .. index)
+	local watch = (frame * CFrame.new(0, 0, -length * 0.4)).Position
+	pad:SetAttribute("ShowAt", best)
+	pad:SetAttribute("ShowTurn", math.atan2(best.X - watch.X, best.Z - watch.Z))
+end
+
+local extras = require("./extras")(part, disc, label, rng, THEMES)
+local concert = extras.concert(map)
+local squirrel = extras.squirrel(map)
 
 ----------------------------------------------------------------------- output
 

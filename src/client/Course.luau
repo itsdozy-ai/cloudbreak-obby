@@ -71,6 +71,16 @@ function Course.start()
 	end)
 end
 
+-- A boss level's bridge turns solid when its boss is beaten.
+function Course.setBridges(stage: number, beaten: number)
+	for _, bridge in CollectionService:GetTagged("Bridge") do
+		local of = bridge:GetAttribute("Stage") :: number
+		local open = of < stage or of == beaten
+		bridge.CanCollide = open
+		bridge.Transparency = if open then 0 else 0.85
+	end
+end
+
 function Course.touchCrumble(part: BasePart)
 	local crumbler = crumblers[part]
 	if crumbler and not crumbler.touchedAt then

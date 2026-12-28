@@ -30,6 +30,22 @@ local player = E.player
 local pads = {}
 for _, pad in E.tagged("Checkpoint") do pads[pad:GetAttribute("Stage")] = pad end
 local function stand(stage) E.root().CFrame = pads[stage].CFrame + Vector3.new(0, 3, 0) end
+local BOSSES = { [6] = true, [12] = true, [18] = true, [24] = true }
+local function passBoss(stage)
+	-- The fights themselves are played in fight.luau.
+	if BOSSES[stage] then
+		stand(stage + 1)
+		E.step(0.3)
+		expect(player:GetAttribute("Stage") == stage, "the way past boss " .. stage .. " is shut until he is beaten")
+		stand(stage)
+		E.game:GetService("ReplicatedStorage").Remotes.BossBeaten:FireServer()
+		E.step(0.1)
+		expect(player:GetAttribute("Beaten") == stage, "beating boss " .. stage .. " counts")
+		for _, bridge in E.tagged("Bridge") do
+			if bridge:GetAttribute("Stage") == stage then expect(bridge.CanCollide and bridge.Transparency == 0, "and his bridge opens") end
+		end
+	end
+end
 local function find(name, class)
 	for _, d in E.gui:GetDescendants() do
 		if d.ClassName == class and (d.Name == name or (d:IsA("TextButton") or d:IsA("TextLabel")) and d.Text == name) then return d end
@@ -49,7 +65,7 @@ local function dump(path)
 		return v
 	end
 	local wanted = {
-		GuiObject = { "Position", "Size", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "Visible", "LayoutOrder", "AutomaticSize" },
+		GuiObject = { "Position", "Size", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "Visible", "LayoutOrder", "AutomaticSize", "Rotation" },
 		TextLabel = { "Text", "TextSize", "TextColor3", "TextTransparency", "TextStrokeTransparency", "TextStrokeColor3", "TextXAlignment", "TextWrapped", "FontFace" },
 		TextButton = { "Text", "TextSize", "TextColor3", "TextTransparency", "TextXAlignment", "FontFace" },
 		ImageLabel = { "Image" }, UICorner = { "CornerRadius" }, UIScale = { "Scale" }, UIStroke = { "Color", "Thickness", "Enabled" },
@@ -92,6 +108,11 @@ E.step(0.1)
 expect(near(E.root().__Position, pads[1].__Position, 5), "a fall returns the player to the checkpoint")
 expect(player:GetAttribute("Falls") == 1, "the fall is counted once")
 expect(table.find(E.rumbled, "FallRumble") ~= nil, "the controller rumbles on a fall")
+
+-- A made-up win on an ordinary stage does nothing
+E.game:GetService("ReplicatedStorage").Remotes.BossBeaten:FireServer()
+E.step(0.1)
+expect(player:GetAttribute("Beaten") == 0, "a boss win only counts on a boss level")
 
 -- Skipping ahead does nothing
 stand(5)
@@ -145,6 +166,10 @@ local vibration = find("Controller vibration: on", "TextButton")
 E.event(vibration, "Activated"):Fire()
 E.step(0.1)
 expect(vibration.Text == "Controller vibration: off", "vibration can be turned off")
+local music = find("Music: on", "TextButton")
+E.event(music, "Activated"):Fire()
+E.step(0.1)
+expect(music.Text == "Music: off" and E.game:GetService("SoundService").Music.Volume == 0, "the music can be turned off")
 local rumbles = #E.rumbled
 E.press(Enum.KeyCode.ButtonY)
 E.press(Enum.KeyCode.ButtonY)
@@ -168,11 +193,20 @@ expect(early <= 2, "stages advance one at a time")
 -- Run the course
 for stage = early + 1, 12 do
 	E.step(6)
+	passBoss(stage - 1)
 	stand(stage)
 	E.step(0.3)
 	expect(player:GetAttribute("Stage") == stage, "reached stage " .. stage)
 end
-if dumps then dump(dumps .. "/stage12.json") end
+if dumps then
+	E.step(5)
+	dump(dumps .. "/unlock.json")
+	E.root().CFrame = pads[12].CFrame * roblox.CFrame.new(0, 3, -30)
+	E.step(6)
+	dump(dumps .. "/boss.json")
+	stand(12)
+	E.step(0.5)
+end
 
 -- Reset through Roblox's own menu
 local spawns = E.spawns
@@ -191,7 +225,7 @@ local saved
 E.leave()
 E.step(0.5)
 saved = saves.PlayerProgress_v1.player_42
-expect(saved.stage == 12 and saved.elapsed > 60 and saved.vibration == false, "leaving saves the run")
+expect(saved.stage == 12 and saved.elapsed > 60 and saved.vibration == false and saved.music == false, "leaving saves the run and the settings")
 
 E = newEngine(PLACE, saves)
 E.startServer()
@@ -206,8 +240,9 @@ expect(player:GetAttribute("Stage") == 12 and near(E.root().__Position, pads[12]
 local resumed = 1.79e9 + E.now - player:GetAttribute("RunStart")
 expect(resumed >= saved.elapsed and resumed < saved.elapsed + 3, "with the timer where it was")
 
-for stage = 13, 21 do
+for stage = 13, 25 do
 	E.step(8)
+	passBoss(stage - 1)
 	stand(stage)
 	E.step(0.3)
 	expect(player:GetAttribute("Stage") == stage, "reached stage " .. stage)
@@ -216,7 +251,7 @@ E.step(2)
 gui = E.game:GetService("GuiService")
 expect(gui.__SelectedObject and gui.__SelectedObject.Text == "Run it again", "the finish screen opens, ready for a controller")
 expect(player:GetAttribute("Wins") == 1 and player:GetAttribute("BestTime") > 100, "the win and best time are recorded")
-expect(saves.FastestRuns_v1["42"] == math.floor(player:GetAttribute("BestTime") * 1000 + 0.5), "the time is on the leaderboard")
+expect(saves.FastestRuns_v2["42"] == math.floor(player:GetAttribute("BestTime") * 1000 + 0.5), "the time is on the leaderboard")
 expect(E.confetti > 0, "confetti falls")
 local shown = false
 for _, board in E.tagged("Leaderboard") do
@@ -250,6 +285,16 @@ E.leave()
 E.step(0.5)
 expect(serde.encode("json", saves.PlayerProgress_v1) == copy, "a failed load never overwrites a save")
 
+-- A save from the 20-stage course moves to the same place on this one
+for old, new in { [1] = 1, [5] = 5, [6] = 7, [12] = 14, [20] = 23, [21] = 25 } do
+	E = newEngine(PLACE, { PlayerProgress_v1 = { player_9 = { stage = old, elapsed = 50, best = 90, wins = 1 } } })
+	E.startServer()
+	E.join(9, "Early")
+	E.step(0.5)
+	expect(E.player:GetAttribute("Stage") == new, "old stage " .. old .. " becomes " .. new)
+	expect(E.player:GetAttribute("BestTime") == nil and E.player:GetAttribute("Wins") == 1, "old times are dropped, wins are kept")
+end
+
 -- Studio before publishing: no data stores at all. Also a phone screen.
 E = newEngine(PLACE, {})
 E.unpublished = true
@@ -262,9 +307,40 @@ E.step(0.5)
 E.startClient()
 E.step(1)
 expect(E.root() ~= nil, "the game runs in Studio before it is published")
+expect(not E.gui.Hud.Root.Prompts.Fire.Visible, "no acorn button before the blaster is unlocked")
+
+-- Touch buttons for the powers
+E = newEngine(PLACE, { PlayerProgress_v1 = { player_7 = { stage = 8, elapsed = 50, course = 2 } } })
+E.screen = roblox.Vector2.new(844, 332)
+E.game:GetService("GuiService").__ViewportDisplaySize = Enum.DisplaySize.Small
+E.game:GetService("UserInputService").__PreferredInput = Enum.PreferredInput.Touch
+E.startServer()
+E.join(7, "Phone")
+E.step(0.5)
+E.startClient()
+E.step(1)
+local prompts = E.gui.Hud.Root.Prompts
+expect(prompts.Fire.Visible and prompts.Shield.Visible, "a returning player still has their powers")
+local function count(name)
+	local n = 0
+	for _, played in E.played do if played == name then n += 1 end end
+	return n
+end
+E.event(prompts.Fire, "MouseButton1Down"):Fire()
+E.step(2)
+E.event(prompts.Fire, "MouseButton1Up"):Fire()
+local thrown = count("Shoot")
+expect(thrown >= 4, "holding the acorn button keeps throwing")
+E.step(1)
+expect(count("Shoot") == thrown, "and letting go stops")
+E.event(prompts.Shield, "Activated"):Fire()
+E.step(0.1)
+expect(E.workspace.Fight.Bubble.Transparency == 0, "the shield button raises the shield")
+E.event(prompts.Shield, "Activated"):Fire()
+E.step(3)
+expect(E.workspace.Fight.Bubble.Transparency == 1 and count("Shield") == 1, "which drops again and has to recharge")
 if dumps then
-	local function save(path) E.gui = E.gui; dump(path) end
-	save(dumps .. "/phone.json")
+	dump(dumps .. "/phone.json")
 end
 
 print(string.format("All %d checks passed.", passed))

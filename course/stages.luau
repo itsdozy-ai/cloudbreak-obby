@@ -1,4 +1,4 @@
--- The 20 stages. Coordinates are local to each stage:
+-- The 24 stages. Every sixth one is a boss arena. Coordinates are local to each stage:
 --   x = right, y = height of the TOP surface, z = distance from the checkpoint.
 -- The checkpoint you start on is a disc of radius 9 centred on (0, 0, 0).
 -- After editing, run the course check: it fails if any jump became impossible.
@@ -55,6 +55,12 @@ stage("Mushroom Bounce", 1, function(s)
 	s:finish(24, 75)
 end)
 
+stage("Squirrel Attack", 1, function(s)
+	s:arena(0, 0, 37, 23)
+	s:bridge(0, 0, 68, 17)
+	s:finish(0, 85)
+end)
+
 ---------------------------------------------------------------- 2. Toy Works
 
 stage("Conveyor Line", 2, function(s)
@@ -102,6 +108,12 @@ stage("Crane Climb", 2, function(s)
 	s:truss(0, 20, 67, 14)
 	s:slab(0, 34, 73, 10, 10)
 	s:finish(35, 91)
+end)
+
+stage("Toybox Dogfight", 2, function(s)
+	s:arena(0, 0, 37, 23)
+	s:bridge(0, 0, 68, 17)
+	s:finish(0, 85)
 end)
 
 ---------------------------------------------------------------- 3. Furnace
@@ -154,6 +166,12 @@ stage("Magma Ferry", 3, function(s)
 	s:piston(0, 1, 57, 9, 4, { period = 3, phase = 0 })
 	s:mover(0, 1, 72.5, 7, 7, { dz = 24, period = 7, phase = 0.5 })
 	s:finish(2, 114)
+end)
+
+stage("Furnace Showdown", 3, function(s)
+	s:arena(0, 0, 37, 23)
+	s:bridge(0, 0, 68, 17)
+	s:finish(0, 85)
 end)
 
 ---------------------------------------------------------------- 4. Stratosphere
@@ -209,6 +227,12 @@ stage("Cloudbreak", 4, function(s)
 	s:mover(0, 3, 78.5, 7, 7, { dz = 18, period = 6, phase = 0 })
 	s:bouncer(0, 4, 108, 7, 20)
 	s:finish(17, 125)
+end)
+
+stage("The Last Flight", 4, function(s)
+	s:arena(0, 0, 37, 23)
+	s:bridge(0, 0, 68, 17)
+	s:finish(0, 85)
 end)
 
 return stages

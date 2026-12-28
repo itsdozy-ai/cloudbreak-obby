@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Powers = require(ReplicatedStorage.Shared.Powers)
 local Leaderboard = require(script.Parent.Leaderboard)
 local Profiles = require(script.Parent.Profiles)
 
@@ -25,6 +26,7 @@ type Session = {
 	missingSince: number?,
 	lastRestart: number,
 	lastFall: number,
+	beaten: number, -- the boss stage whose bridge is open, or 0
 	stat: IntValue,
 	wins: IntValue,
 }
@@ -52,7 +54,8 @@ local function remote(name: string): RemoteEvent
 end
 local restartRun = remote("RestartRun")
 local fell = remote("Fell")
-local setVibration = remote("SetVibration")
+local bossBeaten = remote("BossBeaten")
+local setSetting = remote("SetSetting")
 remotes.Parent = ReplicatedStorage
 
 local function elapsed(session: Session): number
@@ -73,6 +76,7 @@ local function publish(player: Player, session: Session)
 	player:SetAttribute("BestTime", profile.best)
 	player:SetAttribute("RunTime", profile.elapsed)
 	player:SetAttribute("RunStart", if session.clock then workspace:GetServerTimeNow() - elapsed(session) else nil)
+	player:SetAttribute("Beaten", session.beaten)
 	player:SetAttribute("Stage", profile.stage) -- last: clients react to this one
 	session.stat.Value = math.min(profile.stage, Config.StageCount)
 	session.wins.Value = profile.wins
@@ -121,6 +125,7 @@ local function advance(player: Player, session: Session)
 	local profile = session.profile
 	profile.stage += 1
 	session.reachedAt = os.clock()
+	session.beaten = 0
 	if profile.stage == FINISH then
 		stopClock(session)
 		profile.wins += 1
@@ -175,7 +180,8 @@ local function check(player: Player, session: Session)
 	local flat = (offset * Vector3.new(1, 0, 1)).Magnitude
 	if flat <= Config.CheckpointRadius and offset.Y > -1 and offset.Y < Config.CheckpointHeight then
 		local quickest = (pad:GetAttribute("Length") :: number) / Config.MaxAverageSpeed
-		if os.clock() - session.reachedAt >= quickest then
+		local bridgeOpen = not Config.Bosses[profile.stage] or session.beaten == profile.stage
+		if bridgeOpen and os.clock() - session.reachedAt >= quickest then
 			advance(player, session)
 		end
 	end
@@ -206,6 +212,7 @@ local function onPlayer(player: Player)
 		missingSince = nil,
 		lastRestart = 0,
 		lastFall = 0,
+		beaten = 0,
 		stat = stat("Stage", leaderstats),
 		wins = stat("Wins", leaderstats),
 	}
@@ -219,6 +226,7 @@ local function onPlayer(player: Player)
 	end
 	sessions[player] = session
 	player:SetAttribute("Vibration", profile.vibration)
+	player:SetAttribute("Music", profile.music)
 	player:SetAttribute("Saving", profile.canSave)
 	publish(player, session)
 	spawnPlayer(player)
@@ -242,6 +250,7 @@ restartRun.OnServerEvent:Connect(function(player)
 	session.profile.stage = 1
 	session.profile.elapsed = 0
 	session.profile.runFalls = 0
+	session.beaten = 0
 	publish(player, session)
 end)
 
@@ -258,12 +267,33 @@ fell.OnServerEvent:Connect(function(player)
 	end
 end)
 
-setVibration.OnServerEvent:Connect(function(player, enabled)
+-- Fights run on the player's device. The server checks one was possible in the
+-- time, then lets that player use the bridge.
+bossBeaten.OnServerEvent:Connect(function(player)
 	local session = sessions[player]
-	if session and type(enabled) == "boolean" then
-		session.profile.vibration = enabled
-		player:SetAttribute("Vibration", enabled)
+	if not session then
+		return
 	end
+	local stage = session.profile.stage
+	if Config.Bosses[stage] and session.beaten ~= stage and os.clock() - session.reachedAt >= Powers.quickest(stage) then
+		session.beaten = stage
+		player:SetAttribute("Beaten", stage)
+	end
+end)
+
+setSetting.OnServerEvent:Connect(function(player, name, enabled)
+	local session = sessions[player]
+	if not session or type(enabled) ~= "boolean" then
+		return
+	end
+	if name == "Vibration" then
+		session.profile.vibration = enabled
+	elseif name == "Music" then
+		session.profile.music = enabled
+	else
+		return
+	end
+	player:SetAttribute(name, enabled)
 end)
 
 Leaderboard.start()

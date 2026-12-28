@@ -10,7 +10,7 @@ local LIVE = {
 	"Position", "AssemblyLinearVelocity", "AssemblyAngularVelocity", "ViewportDisplaySize",
 	"PreferredInput", "SelectedObject", "Character", "RespawnLocation",
 	"UserId", "LocalPlayer", "AbsoluteSize", "ReducedMotionEnabled",
-	"Health", "HipHeight",
+	"Health", "HipHeight", "PlaybackLoudness", "CurrentCamera",
 }
 
 -- Lune registers a property or method once per process, so register a forwarder
@@ -122,7 +122,7 @@ return function(placePath: string, saves)
 		DataModel = { "Loaded" }, Players = { "PlayerAdded", "PlayerRemoving" }, Player = { "CharacterAdded" },
 		Humanoid = { "Died" }, RemoteEvent = { "OnServerEvent" }, RunService = { "Heartbeat", "PreSimulation" },
 		Instance = { "DescendantAdded" },
-		GuiButton = { "Activated" }, GuiObject = { "SelectionGained", "SelectionLost", "MouseEnter", "MouseLeave" },
+		GuiButton = { "Activated", "MouseButton1Down", "MouseButton1Up" }, Sound = { "Ended" }, GuiObject = { "SelectionGained", "SelectionLost", "MouseEnter", "MouseLeave" },
 	} do
 		for _, name in names do event(class, name) end
 	end
@@ -163,6 +163,16 @@ return function(placePath: string, saves)
 	property("Humanoid", "__HipHeight", 2)
 	method("Humanoid", "ChangeState", function() end)
 
+	E.camera = Instance.new("Camera")
+	property("Workspace", "__CurrentCamera", function() return E.camera end, true)
+	property("Sound", "__PlaybackLoudness", 180, true)
+	method("UserInputService", "GetMouseLocation", function() return roblox.Vector2.new(960, 540) end)
+	method("Camera", "ViewportPointToRay", function(camera) return { Origin = camera.CFrame.Position, Direction = camera.CFrame.LookVector } end)
+	method("WorldRoot", "BulkMoveTo", function(_, parts, places)
+		assert(#parts == #places, "BulkMoveTo needs one place per part")
+		for i, part in parts do part.CFrame = places[i] end
+	end)
+
 	implementProperty("GuiObject", "__Position", function(o) return o.Position end, function(o, v) o.Position = v end)
 
 	-- Exact box against box (separating axes), like Roblox's query.
@@ -191,6 +201,40 @@ return function(placePath: string, saves)
 			end
 		end
 		return hits
+	end)
+
+	-- A ray against solid parts, treating every shape as its box.
+	local solids
+	method("WorldRoot", "Raycast", function(_, origin, direction, params)
+		if not solids then
+			solids = {}
+			for _, root in params.FilterDescendantsInstances do
+				for _, d in root:GetDescendants() do
+					if d:IsA("BasePart") then
+						table.insert(solids, { part = d, reach = d.Size.Magnitude / 2, still = not d:HasTag("Mover"), at = d.CFrame.Position })
+					end
+				end
+			end
+		end
+		local best
+		for _, s in solids do
+			local centre = s.still and s.at or s.part.CFrame.Position
+			if (centre - origin).Magnitude < s.reach + direction.Magnitude and s.part.CanCollide then
+				local o, d = s.part.CFrame:PointToObjectSpace(origin), s.part.CFrame:VectorToObjectSpace(direction)
+				local near, far = 0, 1
+				for _, axis in { "X", "Y", "Z" } do
+					local half = s.part.Size[axis] / 2
+					if math.abs(d[axis]) < 1e-9 then
+						if math.abs(o[axis]) > half then near = 2 end
+					else
+						local a, b = (-half - o[axis]) / d[axis], (half - o[axis]) / d[axis]
+						near, far = math.max(near, math.min(a, b)), math.min(far, math.max(a, b))
+					end
+				end
+				if near <= far and (not best or near < best.near) then best = { near = near, Instance = s.part } end
+			end
+		end
+		return best
 	end)
 
 	local Players = game:GetService("Players")
@@ -279,14 +323,14 @@ return function(placePath: string, saves)
 	method("ContextActionService", "BindAction", function(s, name, f, touch, ...) bind(s, name, f, touch, 2000, ...) end)
 	method("ContextActionService", "BindActionAtPriority", bind)
 	method("ContextActionService", "UnbindAction", function(_, name) actions[name] = nil end)
-	function E.press(key)
+	function E.press(key, state)
 		local list = {}
 		for name, action in actions do
 			if table.find(action.keys, key) then table.insert(list, { name, action }) end
 		end
 		table.sort(list, function(a, b) return a[2].priority > b[2].priority end)
 		for _, item in list do
-			if item[2].f(item[1], Enum.UserInputState.Begin, {}) == Enum.ContextActionResult.Sink then break end
+			if item[2].f(item[1], state or Enum.UserInputState.Begin, {}) == Enum.ContextActionResult.Sink then break end
 		end
 	end
 	method("Sound", "Play", function(s) table.insert(E.played, s.Name) end)
@@ -309,7 +353,7 @@ return function(placePath: string, saves)
 		local text = source.Source
 		for _, name in LIVE do
 			text = text:gsub("([%w_%)%]]+)%.(" .. name .. ")%f[^%w_]", function(owner, found)
-				return owner == "Enum" and owner .. "." .. found or owner .. ".__" .. found
+				return (owner == "Enum" or owner == "CFrame") and owner .. "." .. found or owner .. ".__" .. found
 			end)
 		end
 		return luau.load(text, { debugName = source.Name, environment = env, injectGlobals = true })
@@ -328,7 +372,7 @@ return function(placePath: string, saves)
 		Vector3 = Vector3, Vector2 = roblox.Vector2, CFrame = roblox.CFrame, Color3 = roblox.Color3, UDim = roblox.UDim, UDim2 = roblox.UDim2,
 		Font = roblox.Font, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence, ColorSequence = roblox.ColorSequence,
 		TweenInfo = { new = function(t, style) return { time = t, style = style } end },
-		OverlapParams = { new = function() return {} end },
+		OverlapParams = { new = function() return {} end }, RaycastParams = { new = function() return {} end },
 		os = setmetatable({ clock = function() return E.now end }, { __index = os }),
 		warn = function(...) table.insert(E.warnings, table.concat({ tostring((...)), tostring((select(2, ...))) }, " ")) end,
 		require = function(module)

@@ -10,12 +10,15 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local player = Players.LocalPlayer
 local Feedback = {}
 
-local volumes = { Checkpoint = 0.5, Fall = 0.35, Bounce = 0.5, Select = 0.35, Finish = 0.6 }
+local volumes = { Checkpoint = 0.5, Fall = 0.35, Bounce = 0.5, Select = 0.35, Finish = 0.6,
+	Shoot = 0.35, Laser = 0.3, Hurt = 0.6, Hit = 0.5, Down = 0.6, Shield = 0.5, Reflect = 0.5, Power = 0.5 }
 local rumbles = {
 	Checkpoint = Enum.HapticEffectType.UINotification,
 	Fall = Enum.HapticEffectType.GameplayCollision,
 	Finish = Enum.HapticEffectType.GameplayExplosion,
 	Select = Enum.HapticEffectType.UIClick,
+	Hurt = Enum.HapticEffectType.GameplayCollision,
+	Down = Enum.HapticEffectType.GameplayExplosion,
 }
 
 local sounds: { [string]: Sound } = {}

@@ -13,13 +13,16 @@ if not game:IsLoaded() then
 end
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Powers = require(ReplicatedStorage.Shared.Powers)
 local timeText = require(ReplicatedStorage.Shared.TimeText)
 local Ambience = require(script.Parent.Ambience)
 local Course = require(script.Parent.Course)
 local Feedback = require(script.Parent.Feedback)
+local Fight = require(script.Parent.Fight)
 local Hud = require(script.Parent.Hud)
 local Panel = require(script.Parent.Panel)
 local Runner = require(script.Parent.Runner)
+local Show = require(script.Parent.Show)
 local Ui = require(script.Parent.Ui)
 
 local player = Players.LocalPlayer
@@ -27,7 +30,8 @@ local playerGui = player:WaitForChild("PlayerGui")
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local restartRun = remotes:WaitForChild("RestartRun") :: RemoteEvent
 local fell = remotes:WaitForChild("Fell") :: RemoteEvent
-local setVibration = remotes:WaitForChild("SetVibration") :: RemoteEvent
+local bossBeaten = remotes:WaitForChild("BossBeaten") :: RemoteEvent
+local setSetting = remotes:WaitForChild("SetSetting") :: RemoteEvent
 local FINISH = Config.StageCount + 1
 
 -- The server sets this once the player's save has loaded.
@@ -46,7 +50,10 @@ if Ui.isTv() then
 end
 
 Course.start()
-Runner.start(Hud.blink)
+Runner.start(function()
+	Hud.blink()
+	Fight.onRespawn()
+end)
 
 ----------------------------------------------------------------------- panels
 
@@ -86,14 +93,24 @@ end, function(button)
 	button.Text = RESTART
 end)
 
-local vibration = menu:button("", function()
-	setVibration:FireServer(player:GetAttribute("Vibration") == false)
-end)
-local function showVibration()
-	vibration.Text = if player:GetAttribute("Vibration") == false then "Controller vibration: off" else "Controller vibration: on"
+-- A menu button that turns a saved setting on and off.
+local function switch(setting: string, label: string, changed: ((on: boolean) -> ())?)
+	local button = menu:button("", function()
+		setSetting:FireServer(setting, player:GetAttribute(setting) == false)
+	end)
+	local function refresh()
+		local on = player:GetAttribute(setting) ~= false
+		button.Text = label .. if on then ": on" else ": off"
+		if changed then
+			changed(on)
+		end
+	end
+	player:GetAttributeChangedSignal(setting):Connect(refresh)
+	refresh()
 end
-player:GetAttributeChangedSignal("Vibration"):Connect(showVibration)
-showVibration()
+Show.start(player:GetAttribute("Music") ~= false)
+switch("Music", "Music", Show.setMusic)
+switch("Vibration", "Controller vibration")
 
 local summary = finish:text("", 32)
 finish:button("Run it again", function()
@@ -142,6 +159,12 @@ local function onPress(action: () -> ())
 	end
 end
 ContextActionService:BindAction("ToggleMenu", onPress(toggleMenu), false, Enum.KeyCode.ButtonY, Enum.KeyCode.M)
+ContextActionService:BindAction("Shield", onPress(Fight.shield), false, Enum.KeyCode.ButtonL2, Enum.KeyCode.Q)
+ContextActionService:BindAction("Fire", function(_, state)
+	-- Hold to keep throwing.
+	Fight.setFiring(state == Enum.UserInputState.Begin)
+	return Enum.ContextActionResult.Pass
+end, false, Enum.KeyCode.ButtonR2, Enum.KeyCode.F, Enum.UserInputType.MouseButton1)
 ContextActionService:BindAction("BackToCheckpoint", onPress(backToCheckpoint), false, Enum.KeyCode.ButtonX, Enum.KeyCode.R)
 
 local zones: { [number]: number } = {}
@@ -149,8 +172,10 @@ for _, pad in CollectionService:GetTagged("Checkpoint") do
 	zones[pad:GetAttribute("Stage") :: number] = pad:GetAttribute("Zone") :: number
 end
 Hud.start(playerGui, {
-	{ text = "Menu", gamepad = Enum.KeyCode.ButtonY, keyboard = Enum.KeyCode.M, activated = toggleMenu },
-	{ text = "Back to checkpoint", gamepad = Enum.KeyCode.ButtonX, keyboard = Enum.KeyCode.R, activated = backToCheckpoint },
+	{ name = "Menu", text = "Menu", gamepad = Enum.KeyCode.ButtonY, key = "M", activated = toggleMenu },
+	{ name = "Back", text = "Back to checkpoint", gamepad = Enum.KeyCode.ButtonX, key = "R", activated = backToCheckpoint },
+	{ name = "Fire", text = "Throw acorns", gamepad = Enum.KeyCode.ButtonR2, key = "Click", held = Fight.setFiring },
+	{ name = "Shield", text = "Shield", gamepad = Enum.KeyCode.ButtonL2, key = "Q", activated = Fight.shield },
 }, zones)
 
 ---------------------------------------------------------------------- progress
@@ -167,30 +192,57 @@ local function announceStage(stage: number)
 	Hud.announce(name, zone.Accent)
 end
 
+local function announcePower(power: Config.Power)
+	Feedback.play("Power")
+	Hud.announce(power.Name .. " unlocked\n" .. power.Hint, Ui.Gold, 4.5)
+end
+
+local function showBridges()
+	Course.setBridges(Runner.stage(), (player:GetAttribute("Beaten") :: number?) or 0)
+end
+
+-- Everything that depends on which checkpoint the player has reached.
+local function enter(stage: number, instant: boolean)
+	Hud.setStage(stage)
+	Fight.setStage(stage)
+	Ambience.markCheckpoints(stage)
+	Ambience.setZone(zones[stage], instant)
+	Show.setStage(Runner.pad(stage), zones[stage], instant)
+	showBridges()
+end
+
 local function onStage()
 	local stage = Runner.stage()
 	local previous = lastStage
 	lastStage = stage
-	Hud.setStage(stage)
-	Ambience.markCheckpoints(stage)
-	Ambience.setZone(zones[stage], false)
+	enter(stage, false)
 	if stage < previous then
 		Runner.toCheckpoint()
 		announceStage(stage)
 	elseif stage == FINISH and previous < FINISH then
 		Feedback.play("Finish")
 		Ambience.celebrate()
+		Show.cheer()
 		task.delay(1.2, showFinish)
 	elseif stage > previous then
 		Feedback.play("Checkpoint")
-		announceStage(stage)
+		local power = Powers.at(stage)
+		if power then
+			announcePower(power)
+		else
+			announceStage(stage)
+		end
 	end
 end
 player:GetAttributeChangedSignal("Stage"):Connect(onStage)
 
-Hud.setStage(lastStage)
-Ambience.markCheckpoints(lastStage)
-Ambience.setZone(zones[lastStage], true)
+player:GetAttributeChangedSignal("Beaten"):Connect(showBridges)
+
+Fight.start(function()
+	Show.cheer()
+	Hud.announce("Squirrel down!\nThe bridge is open", Ui.Gold, 3.5)
+end)
+enter(lastStage, true)
 if lastStage < FINISH then
 	announceStage(lastStage)
 end
@@ -199,6 +251,7 @@ player.CharacterAdded:Connect(function(character)
 	character:WaitForChild("HumanoidRootPart")
 	task.wait() -- let the default camera attach first
 	Runner.faceCourse()
+	Fight.onRespawn()
 end)
 if player.Character then
 	Runner.faceCourse()
@@ -207,7 +260,10 @@ end
 RunService.PreSimulation:Connect(function()
 	Course.step(workspace:GetServerTimeNow())
 end)
-RunService.Heartbeat:Connect(function()
+RunService.Heartbeat:Connect(function(delta)
+	Fight.paused = menu:isOpen() or finish:isOpen()
 	Runner.step(fell)
+	Fight.step(delta, fell, bossBeaten)
+	Show.step(delta)
 	Hud.step()
 end)

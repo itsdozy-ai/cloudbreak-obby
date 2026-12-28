@@ -59,6 +59,15 @@ local function legLength(humanoid: Humanoid, root: BasePart): number
 	return humanoid.HipHeight + root.Size.Y / 2 + legs
 end
 
+-- The player's middle, and how far below it their feet are.
+function Runner.root(): (BasePart?, number)
+	local humanoid, root = body()
+	if humanoid and root then
+		return root, legLength(humanoid, root)
+	end
+	return nil, 0
+end
+
 -- Point the camera down the course, so controller players need not swing it round.
 function Runner.faceCourse()
 	local pad = pads[Runner.stage()]
@@ -85,7 +94,7 @@ function Runner.toCheckpoint()
 	onRespawn()
 end
 
-local function fail(remote: RemoteEvent)
+function Runner.fail(remote: RemoteEvent)
 	Feedback.play("Fall")
 	remote:FireServer()
 	Runner.toCheckpoint()
@@ -99,7 +108,7 @@ function Runner.step(fellRemote: RemoteEvent)
 	end
 	local position = root.Position
 	if position.Y < (pad:GetAttribute("FallY") :: number) then
-		fail(fellRemote)
+		Runner.fail(fellRemote)
 		return
 	end
 
@@ -109,7 +118,7 @@ function Runner.step(fellRemote: RemoteEvent)
 	local centre = Vector3.new(position.X, (low + high) / 2, position.Z)
 	for _, part in workspace:GetPartBoundsInBox(CFrame.new(centre), Vector3.new(1.4, high - low, 1.4), overlap) do
 		if part:HasTag("Hazard") then
-			fail(fellRemote)
+			Runner.fail(fellRemote)
 			return
 		elseif part.CanCollide and position.Y - legs > part.Position.Y then
 			Course.touchCrumble(part)

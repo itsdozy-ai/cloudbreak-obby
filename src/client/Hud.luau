@@ -15,7 +15,14 @@ local Ui = require(script.Parent.Ui)
 local player = Players.LocalPlayer
 local Hud = {}
 
-export type Prompt = { text: string, gamepad: Enum.KeyCode, keyboard: Enum.KeyCode, activated: () -> () }
+export type Prompt = {
+	name: string,
+	text: string,
+	gamepad: Enum.KeyCode,
+	key: string, -- what to print on the keycap
+	activated: (() -> ())?,
+	held: ((down: boolean) -> ())?, -- for buttons you can hold down
+}
 
 local stageLabel: TextLabel
 local timerLabel: TextLabel
@@ -24,6 +31,14 @@ local flash: Frame
 local segments: { Frame } = {}
 local zoneOf: { [number]: number } = {}
 local bannerCount = 0
+local heartRow: Frame
+local heartParts: { { Frame } } = {}
+local bossCard: Frame
+local bossName: TextLabel
+local bossFill: Frame
+local pointers: { [number]: TextLabel } = {}
+local promptButtons: { [string]: TextButton } = {}
+local promptLabels: { [string]: TextLabel } = {}
 
 local function buildPrompts(root: Frame, prompts: { Prompt })
 	local layout = Ui.create("UIListLayout", { Padding = UDim.new(0, 14), SortOrder = Enum.SortOrder.LayoutOrder })
@@ -43,11 +58,14 @@ local function buildPrompts(root: Frame, prompts: { Prompt })
 			BackgroundTransparency = 0,
 			BackgroundColor3 = Ui.Pale,
 			Size = UDim2.fromOffset(40, 40),
+			AutomaticSize = Enum.AutomaticSize.X,
 			LayoutOrder = 1,
 		})
 		Ui.corner(10).Parent = keycap
+		Ui.create("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), Parent = keycap })
+		local label = Ui.text({ Text = prompt.text, Size = UDim2.fromOffset(0, 60), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2 })
 		local button = Ui.create("TextButton", {
-			Name = prompt.text,
+			Name = prompt.name,
 			Text = "",
 			Selectable = false,
 			BackgroundColor3 = Ui.Ink,
@@ -67,9 +85,24 @@ local function buildPrompts(root: Frame, prompts: { Prompt })
 			}),
 			icon,
 			keycap,
-			Ui.text({ Text = prompt.text, Size = UDim2.fromOffset(0, 60), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 2 }),
+			label,
 		})
-		button.Activated:Connect(prompt.activated)
+		promptButtons[prompt.name], promptLabels[prompt.name] = button, label
+		local activated, held = prompt.activated, prompt.held
+		if activated then
+			button.Activated:Connect(activated)
+		end
+		if held then
+			button.MouseButton1Down:Connect(function()
+				held(true)
+			end)
+			button.MouseButton1Up:Connect(function()
+				held(false)
+			end)
+			button.MouseLeave:Connect(function()
+				held(false)
+			end)
+		end
 		table.insert(refreshers, function(input: Enum.PreferredInput)
 			-- Taller on touch screens, so it is easy to hit with a thumb.
 			button.Size = UDim2.fromOffset(0, if input == Enum.PreferredInput.Touch then 84 else 60)
@@ -79,7 +112,7 @@ local function buildPrompts(root: Frame, prompts: { Prompt })
 				-- Returns Xbox or PlayStation art to match the controller.
 				icon.Image = UserInputService:GetImageForKeyCode(prompt.gamepad)
 			end
-			keycap.Text = prompt.keyboard.Name
+			keycap.Text = prompt.key
 		end)
 	end
 
@@ -96,6 +129,81 @@ local function buildPrompts(root: Frame, prompts: { Prompt })
 	end
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
 	refresh()
+end
+
+-- Three small hearts, each made of two circles and a turned square.
+local function buildHearts(root: Frame)
+	heartRow = Ui.create("Frame", {
+		Name = "Hearts",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(0.5, -314, 0, 0),
+		Size = UDim2.fromOffset(40 + 46 * Config.Squirrel.Hearts, 64),
+		BackgroundColor3 = Ui.Ink,
+		BackgroundTransparency = 0.2,
+		Visible = false,
+		Parent = root,
+	}, { Ui.corner(22) })
+	for i = 1, Config.Squirrel.Hearts do
+		local shapes = {}
+		for _, shape in { { 13, 25, 20, 0 }, { 27, 25, 20, 0 }, { 20, 32, 20, 45 } } do
+			table.insert(shapes, Ui.create("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromOffset(23 + (i - 1) * 46 + shape[1], shape[2]),
+				Size = UDim2.fromOffset(shape[3], shape[3]),
+				Rotation = shape[4],
+				BorderSizePixel = 0,
+				Parent = heartRow,
+			}, { Ui.corner(if shape[4] == 0 then 10 else 2) }))
+		end
+		heartParts[i] = shapes
+	end
+end
+
+local function buildBossBar(root: Frame)
+	bossCard = Ui.create("Frame", {
+		Name = "Boss",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 104),
+		Size = UDim2.fromOffset(600, 78),
+		BackgroundColor3 = Ui.Ink,
+		BackgroundTransparency = 0.2,
+		Visible = false,
+		Parent = root,
+	}, {
+		Ui.corner(22),
+		Ui.create("UIPadding", { PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 24), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 14) }),
+	})
+	bossName = Ui.text({ TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 34), Parent = bossCard })
+	local track = Ui.create("Frame", {
+		Name = "Health",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, 16),
+		BackgroundColor3 = Ui.Raised,
+		Parent = bossCard,
+	}, { Ui.corner(8) })
+	bossFill = Ui.create("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 82, 66), Parent = track }, { Ui.corner(8) })
+end
+
+-- Arrows at the screen edges that say which way the squirrel is.
+local function buildPointers(root: Frame)
+	for _, side in { -1, 1 } do
+		pointers[side] = Ui.text({
+			Name = "Pointer",
+			Text = if side < 0 then "<" else ">",
+			FontFace = Ui.Heading,
+			TextSize = 56,
+			TextColor3 = Color3.fromRGB(255, 110, 90),
+			BackgroundColor3 = Ui.Ink,
+			BackgroundTransparency = 0.2,
+			AnchorPoint = Vector2.new(if side < 0 then 0 else 1, 0.5),
+			Position = UDim2.fromScale(if side < 0 then 0 else 1, 0.42),
+			Size = UDim2.fromOffset(72, 88),
+			Visible = false,
+			Parent = root,
+		})
+		Ui.corner(22).Parent = pointers[side]
+	end
 end
 
 function Hud.start(playerGui: Instance, prompts: { Prompt }, zones: { [number]: number })
@@ -162,6 +270,9 @@ function Hud.start(playerGui: Instance, prompts: { Prompt }, zones: { [number]: 
 	Ui.corner(22).Parent = banner
 	Ui.create("UIPadding", { PaddingLeft = UDim.new(0, 30), PaddingRight = UDim.new(0, 30), PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 14), Parent = banner })
 	buildPrompts(root, prompts)
+	buildHearts(root)
+	buildBossBar(root)
+	buildPointers(root)
 
 	if player:GetAttribute("Saving") == false then
 		Ui.text({
@@ -201,14 +312,14 @@ function Hud.setStage(stage: number)
 	end
 end
 
-function Hud.announce(message: string, color: Color3)
+function Hud.announce(message: string, color: Color3, seconds: number?)
 	bannerCount += 1
 	local mine = bannerCount
 	banner.Text = message
 	banner.TextColor3 = color
 	banner.TextTransparency = 0
 	banner.BackgroundTransparency = 0.2
-	task.delay(2.4, function()
+	task.delay(seconds or 2.4, function()
 		if mine == bannerCount then
 			TweenService:Create(banner, TweenInfo.new(0.5), { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
 		end
@@ -220,8 +331,47 @@ function Hud.blink()
 	if GuiService.ReducedMotionEnabled then
 		return
 	end
+	flash.BackgroundColor3 = Ui.Ink
 	flash.BackgroundTransparency = 0.15
 	TweenService:Create(flash, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
+end
+
+-- A red wink when a laser lands.
+function Hud.hurt()
+	flash.BackgroundColor3 = Color3.fromRGB(255, 70, 50)
+	flash.BackgroundTransparency = if GuiService.ReducedMotionEnabled then 0.85 else 0.55
+	TweenService:Create(flash, TweenInfo.new(0.35), { BackgroundTransparency = 1 }):Play()
+end
+
+-- nil hides them.
+function Hud.setHearts(count: number?)
+	heartRow.Visible = count ~= nil
+	for i, shapes in heartParts do
+		for _, shape in shapes do
+			shape.BackgroundColor3 = if count and i <= count then Color3.fromRGB(255, 82, 96) else Ui.Raised
+		end
+	end
+end
+
+function Hud.setBoss(name: string?, share: number)
+	bossCard.Visible = name ~= nil
+	banner.Position = UDim2.new(0.5, 0, 0, if name then 198 else 108)
+	bossName.Text = name or ""
+	bossFill.Size = UDim2.fromScale(math.clamp(share, 0, 1), 1)
+end
+
+-- -1 for left, 1 for right, 0 when the squirrel is in view.
+function Hud.point(side: number)
+	pointers[-1].Visible = side < 0
+	pointers[1].Visible = side > 0
+end
+
+function Hud.setPrompt(name: string, visible: boolean)
+	promptButtons[name].Visible = visible
+end
+
+function Hud.setPromptText(name: string, text: string)
+	promptLabels[name].Text = text
 end
 
 function Hud.step()

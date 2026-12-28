@@ -15,10 +15,14 @@ export type Profile = {
 	falls: number,
 	runFalls: number,
 	vibration: boolean,
+	music: boolean,
 	canSave: boolean,
 }
 
 local Profiles = {}
+
+-- Version 1 had 20 stages. Version 2 added a boss level after every fifth one.
+local COURSE = 2
 
 local store: DataStore?
 do
@@ -72,14 +76,21 @@ function Profiles.load(userId: number): Profile
 		end
 	end
 	local data = if type(saved) == "table" then saved else {}
+	local stage = math.floor(number(data.stage, 1, 1, Config.StageCount + 1))
+	local best = if type(data.best) == "number" then data.best else nil
+	if data.course ~= COURSE then
+		stage = math.min(stage + (stage - 1) // 5, Config.StageCount + 1)
+		best = nil -- set on a shorter course
+	end
 	return {
-		stage = math.floor(number(data.stage, 1, 1, Config.StageCount + 1)),
+		stage = stage,
 		elapsed = number(data.elapsed, 0, 0, 1e7),
-		best = if type(data.best) == "number" then data.best else nil,
+		best = best,
 		wins = number(data.wins, 0, 0, 1e9),
 		falls = number(data.falls, 0, 0, 1e9),
 		runFalls = number(data.runFalls, 0, 0, 1e9),
 		vibration = data.vibration ~= false,
+		music = data.music ~= false,
 		canSave = canSave,
 	}
 end
@@ -92,7 +103,7 @@ function Profiles.save(userId: number, profile: Profile): boolean
 	local ok, result = retry(function()
 		return currentStore:UpdateAsync(key(userId), function(old: any)
 			local best = profile.best
-			local oldBest = if type(old) == "table" then old.best else nil
+			local oldBest = if type(old) == "table" and old.course == COURSE then old.best else nil
 			if type(oldBest) == "number" and (not best or oldBest < best) then
 				best = oldBest
 			end
@@ -104,6 +115,8 @@ function Profiles.save(userId: number, profile: Profile): boolean
 				falls = profile.falls,
 				runFalls = profile.runFalls,
 				vibration = profile.vibration,
+				music = profile.music,
+				course = COURSE,
 			}
 		end)
 	end)
