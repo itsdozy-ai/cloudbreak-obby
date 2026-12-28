@@ -15,7 +15,10 @@ local muzzles: { Piece } = {}
 local frame = CFrame.new()
 local bank, aimBlend, flashUntil = 0, 0, 0
 local flashing = false
+local lastFlash = -10
 local smoke: ParticleEmitter
+local fire: ParticleEmitter
+local glow: PointLight
 
 Squirrel.position = Vector3.zero
 Squirrel.velocity = Vector3.zero
@@ -47,6 +50,41 @@ function Squirrel.start()
 				smoke.Speed = NumberRange.new(1, 3)
 				smoke.Rate = 30
 				smoke.Parent = part
+			elseif part.Name == "Fuselage" then
+				-- The aura he gets when he powers up.
+				fire = Instance.new("ParticleEmitter")
+				fire.Name = "Aura"
+				fire.Enabled = false
+				fire.Texture = "rbxasset://textures/particles/fire_main.dds"
+				fire.Color = ColorSequence.new(Color3.fromRGB(255, 120, 60), Color3.fromRGB(214, 60, 255))
+				fire.Size = NumberSequence.new(7, 1.5)
+				fire.Transparency = NumberSequence.new(0.45, 1)
+				fire.LightEmission = 0.9
+				fire.Lifetime = NumberRange.new(0.35, 0.6)
+				fire.Speed = NumberRange.new(4, 9)
+				fire.Rate = 45
+				fire.Parent = part
+				glow = Instance.new("PointLight")
+				glow.Color = Color3.fromRGB(255, 90, 80)
+				glow.Range = 26
+				glow.Brightness = 4
+				glow.Enabled = false
+				glow.Parent = part
+			elseif part.Name == "WingTop" then
+				-- Streaks off the wing tips.
+				for _, side in { -1, 1 } do
+					local near, far = Instance.new("Attachment"), Instance.new("Attachment")
+					near.CFrame = CFrame.new(side * 6.9, 0, 0.6)
+					far.CFrame = CFrame.new(side * 6.5, 0, 0.6)
+					near.Parent, far.Parent = part, part
+					local trail = Instance.new("Trail")
+					trail.Attachment0, trail.Attachment1 = near, far
+					trail.Color = ColorSequence.new(Color3.fromRGB(255, 120, 110), Color3.fromRGB(190, 90, 255))
+					trail.Transparency = NumberSequence.new(0.2, 1)
+					trail.LightEmission = 1
+					trail.Lifetime = 0.5
+					trail.Parent = part
+				end
 			end
 		end
 	end
@@ -71,8 +109,18 @@ function Squirrel.smoking(on: boolean)
 	smoke.Enabled = on
 end
 
-function Squirrel.flash(clock: number)
-	flashUntil = clock + 0.12
+function Squirrel.aura(on: boolean)
+	fire.Enabled = on
+	glow.Enabled = on
+end
+
+-- A blink when he is hit. However fast the shots land, he blinks at most twice
+-- a second, because quick flashing can set off seizures.
+function Squirrel.flash(now: number)
+	if now - lastFlash > 0.5 then
+		lastFlash = now
+		flashUntil = now + 0.1
+	end
 end
 
 function Squirrel.muzzle(side: number): Vector3
@@ -82,7 +130,7 @@ end
 
 -- Steer towards a point. `charge` (0 to 1) swells the guns before a shot, and
 -- turns the nose to face the player.
-function Squirrel.fly(target: Vector3, watching: Vector3, charge: number, clock: number, delta: number, haste: number, tumble: number)
+function Squirrel.fly(target: Vector3, watching: Vector3, charge: number, clock: number, real: number, delta: number, haste: number, tumble: number)
 	local want = (target - Squirrel.position) * haste
 	if want.Magnitude > 90 then
 		want = want.Unit * 90
@@ -105,11 +153,11 @@ function Squirrel.fly(target: Vector3, watching: Vector3, charge: number, clock:
 	bank += (math.clamp(turning / 90, -0.7, 0.7) - bank) * math.min(1, delta * 4)
 	frame = level * CFrame.Angles(tumble * 0.4, 0, -bank + tumble * 5)
 
-	local lit = clock < flashUntil
+	local lit = real < flashUntil
 	if lit ~= flashing then
 		flashing = lit
 		for _, piece in pieces do
-			piece.part.Color = if lit then Color3.new(1, 1, 1) else piece.color
+			piece.part.Color = if lit then piece.color:Lerp(Color3.new(1, 1, 1), 0.7) else piece.color
 		end
 	end
 

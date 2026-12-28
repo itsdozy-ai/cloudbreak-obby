@@ -12,6 +12,7 @@ Ui.Pale = Color3.fromRGB(236, 240, 252)
 Ui.Muted = Color3.fromRGB(176, 184, 214)
 Ui.Gold = Color3.fromRGB(255, 209, 82)
 Ui.Heading = Font.fromEnum(Enum.Font.FredokaOne)
+Ui.Loud = Font.fromEnum(Enum.Font.Bangers)
 Ui.Body = Font.fromEnum(Enum.Font.BuilderSansBold)
 
 function Ui.create(class: string, props: { [string]: any }, children: { Instance }?): any

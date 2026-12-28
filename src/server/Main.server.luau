@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Powers = require(ReplicatedStorage.Shared.Powers)
+local Armory = require(script.Parent.Armory)
 local Leaderboard = require(script.Parent.Leaderboard)
 local Profiles = require(script.Parent.Profiles)
 
@@ -81,6 +82,7 @@ local function publish(player: Player, session: Session)
 	session.stat.Value = math.min(profile.stage, Config.StageCount)
 	session.wins.Value = profile.wins
 	player.RespawnLocation = pads[profile.stage]
+	Armory.equip(player.Character, profile.stage)
 end
 
 local function onCharacter(character: Model)
@@ -110,6 +112,7 @@ local function spawnPlayer(player: Player)
 	end
 	session.spawning = false
 	local character = player.Character
+	Armory.equip(character, session.profile.stage)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.Died:Once(function()

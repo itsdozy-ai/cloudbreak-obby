@@ -1,6 +1,6 @@
 --!strict
--- Everything between the player and the squirrel: hearts, lasers, acorns, the
--- shield and the boss fights. It runs on the player's own device, like the rest
+-- Everything between the player and the squirrel: hearts, lasers, the Draco, the
+-- shield, the Nova Burst and the boss fights. It runs on the player's own device, like the rest
 -- of the course, so each player has their own squirrel and never waits a turn.
 
 local CollectionService = game:GetService("CollectionService")
@@ -11,6 +11,8 @@ local UserInputService = game:GetService("UserInputService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local Feedback = require(script.Parent.Feedback)
+local Flair = require(script.Parent.Flair)
+local Gun = require(script.Parent.Gun)
 local Hud = require(script.Parent.Hud)
 local Runner = require(script.Parent.Runner)
 local Squirrel = require(script.Parent.Squirrel)
@@ -24,7 +26,8 @@ local LASER = Color3.fromRGB(255, 62, 36)
 local BOUNCED = Color3.fromRGB(96, 240, 230)
 
 type Laser = { part: BasePart, position: Vector3, velocity: Vector3, wide: boolean, friendly: boolean, dies: number }
-type Acorn = { nut: BasePart, cap: BasePart, position: Vector3, velocity: Vector3, dies: number }
+type Bullet = { part: BasePart, position: Vector3, velocity: Vector3, dies: number }
+type Meteor = { mark: BasePart, rock: BasePart, at: Vector3, lands: number }
 
 local stage = 1
 local boss: Config.Boss? = nil
@@ -32,6 +35,7 @@ local arena: BasePart? = nil
 local hearts = Config.Squirrel.Hearts
 local safeUntil = 0 -- nothing hurts before this
 local clock = 0 -- counts only while not paused, so menus freeze the fight
+local real = 0 -- the same, but never slowed down by the slow motion
 
 local health, fullHealth = 0, 0
 local engaged = false -- standing in the arena with the boss alive
@@ -43,12 +47,23 @@ local nextMove = 0
 local shots: { { at: number, move: string, yaw: number } } = {}
 local goneUntil = 0 -- chased off until then
 local fallingUntil = 0 -- spiralling down after losing
+local nextBlast = 0 -- explosions on the way down
+local angry = false -- below half health
 
 local lasers: { Laser } = {}
 local spareLasers: { BasePart } = {}
-local acorns: { Acorn } = {}
-local spareAcorns: { Acorn } = {}
+local bullets: { Bullet } = {}
+local spareBullets: { BasePart } = {}
+local meteors: { Meteor } = {}
+local spareMarks: { BasePart } = {}
+local spareRocks: { BasePart } = {}
 local firing = false
+local rounds, reloadUntil = Config.Draco.Magazine, 0
+local lastHitSound = 0
+local charge = 0 -- the Nova Burst, from 0 to 1
+local novaAt: number? = nil -- when the one just set off goes bang
+local beam: BasePart
+local beamUntil = 0
 local lastShot, shieldUntil, shieldReady = -10, 0, 0
 local bubble: BasePart
 local folder: Folder
@@ -79,6 +94,7 @@ function Fight.start(won: () -> ())
 	folder = Instance.new("Folder")
 	folder.Name = "Fight"
 	folder.Parent = workspace
+	beam = makePart("NovaBeam", Enum.PartType.Cylinder, Vector3.one, Color3.fromRGB(214, 150, 255), Enum.Material.Neon)
 	bubble = makePart("Bubble", Enum.PartType.Ball, Vector3.one * Config.Squirrel.ShieldRadius * 2, BOUNCED, Enum.Material.ForceField)
 	local map = workspace:WaitForChild("Map")
 	walls.FilterType = Enum.RaycastFilterType.Include
@@ -98,6 +114,12 @@ local function clearLasers()
 	end
 	table.clear(lasers)
 	table.clear(shots)
+	for _, meteor in meteors do
+		meteor.mark.Transparency, meteor.rock.Transparency = 1, 1
+		table.insert(spareMarks, meteor.mark)
+		table.insert(spareRocks, meteor.rock)
+	end
+	table.clear(meteors)
 end
 
 local function showBoss()
@@ -123,12 +145,17 @@ function Fight.setStage(new: number)
 	fullHealth = if boss then boss.Hits else Config.Squirrel.ChaseHits
 	health = fullHealth
 	engaged, beaten, firing = false, false, false
+	angry, novaAt = false, nil
+	Squirrel.aura(false)
+	rounds, reloadUntil = Powers.magazine(new), 0
+	charge = if has("Nova") then charge else 0
 	moveIndex, shieldUntil = 0, 0
 	shieldReady = clock
 	nextMove = clock + Config.Squirrel.FirstShotDelay
 	clearLasers()
 	Hud.setHearts(if new >= Config.Squirrel.FirstStage and new < FINISH then hearts else nil)
-	Hud.setPrompt("Fire", has("Blaster") and new < FINISH)
+	Hud.setPrompt("Fire", has("Draco") and new < FINISH)
+	Hud.setPrompt("Nova", has("Nova") and new < FINISH)
 	Hud.setPrompt("Shield", has("Shield") and new < FINISH)
 	showBoss()
 end
@@ -138,6 +165,8 @@ function Fight.onRespawn()
 	hearts = Config.Squirrel.Hearts
 	safeUntil = clock + 1
 	shieldUntil = 0
+	novaAt = nil
+	Flair.dropCombo()
 	nextMove = math.max(nextMove, clock + Config.Squirrel.FirstShotDelay)
 	clearLasers()
 	if boss and not beaten then
@@ -160,6 +189,8 @@ local function hurtPlayer(fell: RemoteEvent)
 	hearts -= 1
 	safeUntil = clock + Config.Squirrel.MercySeconds
 	Hud.setHearts(math.max(hearts, 0))
+	Flair.dropCombo()
+	Flair.shake(1)
 	if hearts <= 0 then
 		Runner.fail(fell)
 	else
@@ -168,33 +199,66 @@ local function hurtPlayer(fell: RemoteEvent)
 	end
 end
 
-local function hurtSquirrel(amount: number, bossBeaten: RemoteEvent)
-	if health <= 0 or clock < goneUntil or (boss and not engaged) then
+-- Is there a squirrel up there who can be hit right now?
+local function open(): boolean
+	return Squirrel.shown and health > 0 and clock >= goneUntil and (boss == nil or engaged)
+end
+
+local function hurtSquirrel(amount: number, from: Vector3, bossBeaten: RemoteEvent)
+	if not open() then
 		return
 	end
 	health = math.max(0, health - amount)
-	Squirrel.flash(clock)
-	Feedback.play("Hit")
+	Squirrel.flash(real)
+	if real - lastHitSound > 0.13 then
+		lastHitSound = real
+		Feedback.play("Hit")
+	end
+	Flair.hit(Squirrel.position, from, amount > 1)
 	showBoss()
 	if health > 0 then
+		if boss and not angry and health <= fullHealth / 2 then
+			-- Half way: he powers up.
+			angry = true
+			Squirrel.aura(true)
+			nextMove = math.max(nextMove, clock + 1.6)
+			clearLasers()
+			Feedback.play("Charge")
+			Flair.nameCard("POWER UP!", boss.Name .. " is getting serious", LASER, 0.9)
+			Flair.ring(Squirrel.position, LASER, 46)
+			Flair.ring(Squirrel.position, Color3.fromRGB(255, 190, 70), 30, from - Squirrel.position)
+			Flair.shake(0.7)
+		end
 		return
 	end
 	clearLasers()
 	Squirrel.smoking(true)
-	Feedback.play("Down")
+	Squirrel.aura(false)
 	if boss then
 		beaten, engaged = true, false
 		fallingUntil = clock + 2.5
+		nextBlast = clock + 0.3
 		toldServer = os.clock()
 		bossBeaten:FireServer()
 		showBoss()
+		Feedback.play("Kablam")
+		Flair.impactFrame()
+		Flair.slow(0.9, 0.3)
+		Flair.speedLines(0.9)
+		Flair.punch(16)
+		Flair.shake(1.3)
+		Flair.boom(Squirrel.position, 22, "KABLAM!!")
 		onBeaten()
 	else
 		goneUntil = clock + Config.Squirrel.GoneSeconds
+		Feedback.play("Boom")
+		Flair.shake(0.7)
+		Flair.punch(7)
+		Flair.boom(Squirrel.position, 11, "BOOM!")
 	end
 end
 
------------------------------------------------------------------------- acorns
+---------------------------------------------------------------------- the Draco
 
 function Fight.setFiring(on: boolean)
 	firing = on
@@ -210,59 +274,124 @@ local function aim(from: Vector3): Vector3
 	end
 	if Squirrel.shown and health > 0 then
 		local offset = Squirrel.position - origin
-		if offset.Magnitude > 1 and offset.Unit:Dot(look) > math.cos(math.rad(Config.Squirrel.AimHelp)) then
+		if offset.Magnitude > 1 and offset.Unit:Dot(look) > math.cos(math.rad(Config.Draco.AimHelp)) then
 			-- Close enough: aim where he is about to be.
-			local time = (Squirrel.position - from).Magnitude / Config.Squirrel.AcornSpeed
+			local time = (Squirrel.position - from).Magnitude / Config.Draco.Speed
 			return (Squirrel.position + Squirrel.velocity * time - from).Unit
 		end
 	end
 	return (origin + look * 140 - from).Unit
 end
 
-local function throw(root: BasePart)
+local function pull(root: BasePart)
 	lastShot = clock
+	rounds -= 1
 	Feedback.play("Shoot")
-	local from = root.Position + Vector3.new(0, 1.6, 0)
-	local direction = aim(from)
-	for i = 1, Powers.acorns(stage) do
-		local yaw = math.rad(({ 0, -3.5, 3.5 })[i])
-		local acorn = table.remove(spareAcorns)
-		if not acorn then
-			acorn = {
-				nut = makePart("Acorn", Enum.PartType.Ball, Vector3.one * 1.3, Color3.fromRGB(196, 130, 62), Enum.Material.SmoothPlastic),
-				cap = makePart("AcornCap", Enum.PartType.Cylinder, Vector3.new(0.7, 1.4, 1.4), Color3.fromRGB(98, 62, 36), Enum.Material.Wood),
-				position = from,
-				velocity = direction,
-				dies = 0,
-			}
-		end
-		local new = acorn :: Acorn
-		new.position = from
-		new.velocity = CFrame.Angles(0, yaw, 0):VectorToWorldSpace(direction) * Config.Squirrel.AcornSpeed
-		new.dies = clock + 1.6
-		new.nut.Transparency, new.cap.Transparency = 0, 0
-		table.insert(acorns, new)
+	Flair.shake(0.42)
+	Flair.punch(1.2)
+	local gold = has("Gold")
+	for i = 1, Powers.guns(stage) do
+		local side = if i == 1 then "Right" else "Left"
+		local from = Gun.muzzle(side, root)
+		local direction = aim(from)
+		local spread = math.rad(Config.Draco.Spread)
+		local wobble = CFrame.Angles((math.random() - 0.5) * 2 * spread, (math.random() - 0.5) * 2 * spread, 0)
+		direction = (CFrame.lookAt(from, from + direction) * wobble).LookVector
+		Gun.fired(side, from, direction, root)
+		local part = table.remove(spareBullets) or makePart("Bullet", Enum.PartType.Block, Vector3.new(0.24, 0.24, 7), LASER, Enum.Material.Neon)
+		part.Color = if gold then Color3.fromRGB(255, 176, 40) else Color3.fromRGB(255, 240, 160)
+		part.Transparency = 0.1
+		part.CFrame = CFrame.lookAt(from + direction * 3, from + direction * 4)
+		table.insert(bullets, { part = part, position = from, velocity = direction * Config.Draco.Speed, dies = clock + 0.7 })
+	end
+	if rounds <= 0 then
+		reloadUntil = clock + Config.Draco.ReloadSeconds
+		Feedback.play("Reload")
 	end
 end
 
-local function stepAcorns(delta: number, bossBeaten: RemoteEvent)
-	for i = #acorns, 1, -1 do
-		local acorn = acorns[i]
-		acorn.position += acorn.velocity * delta
-		local hit = Squirrel.shown and health > 0 and (acorn.position - Squirrel.position).Magnitude < Config.Squirrel.HitRadius
-		if hit or clock > acorn.dies then
-			acorn.nut.Transparency, acorn.cap.Transparency = 1, 1
-			table.remove(acorns, i)
-			table.insert(spareAcorns, acorn)
-			if hit then
-				hurtSquirrel(1, bossBeaten)
+local function stepGun(root: BasePart)
+	local full = Powers.magazine(stage)
+	if reloadUntil > 0 then
+		if clock < reloadUntil then
+			return
+		end
+		reloadUntil = 0
+		rounds = full
+	elseif rounds < full and not firing and clock - lastShot > Config.Draco.IdleReload then
+		reloadUntil = clock + Config.Draco.ReloadSeconds
+		Feedback.play("Reload")
+		return
+	end
+	if firing and has("Draco") and stage < FINISH and not novaAt and clock - lastShot >= Config.Draco.Interval then
+		pull(root)
+	end
+end
+
+local function stepBullets(delta: number, root: BasePart, bossBeaten: RemoteEvent)
+	for i = #bullets, 1, -1 do
+		local bullet = bullets[i]
+		-- How close it comes to him on this frame's stretch of the way.
+		local stretch = bullet.velocity * delta
+		local hit = false
+		if Squirrel.shown and health > 0 then
+			local along = math.clamp((Squirrel.position - bullet.position):Dot(stretch) / math.max(stretch:Dot(stretch), 1e-6), 0, 1)
+			hit = (bullet.position + stretch * along - Squirrel.position).Magnitude < Config.Squirrel.HitRadius
+		end
+		bullet.position += stretch
+		if hit or clock > bullet.dies then
+			bullet.part.Transparency = 1
+			table.remove(bullets, i)
+			table.insert(spareBullets, bullet.part)
+			if hit and open() then
+				if has("Nova") then
+					charge = math.min(1, charge + 1 / Config.Draco.NovaShots)
+				end
+				hurtSquirrel(Powers.damage(stage), root.Position, bossBeaten)
 			end
 		else
-			local spin = CFrame.lookAt(acorn.position, acorn.position + acorn.velocity) * CFrame.Angles(clock * 14, 0, 0)
-			acorn.nut.CFrame = spin
-			acorn.cap.CFrame = spin * CFrame.new(0, 0.45, 0) * CFrame.Angles(0, 0, math.pi / 2)
+			bullet.part.CFrame = CFrame.lookAt(bullet.position, bullet.position + bullet.velocity)
 		end
 	end
+end
+
+--------------------------------------------------------------------- Nova Burst
+
+function Fight.nova()
+	if Fight.paused or not has("Nova") or stage >= FINISH or charge < 1 or novaAt or not open() or not Runner.root() then
+		return
+	end
+	charge = 0
+	novaAt = real + 0.55
+	safeUntil = clock + 2
+	Feedback.play("Charge")
+	Flair.slow(0.55, 0.08)
+	Flair.speedLines(1.1)
+	Flair.nameCard("NOVA BURST", "Unleashed", Color3.fromRGB(214, 150, 255), 0.5)
+end
+
+local function stepNova(root: BasePart, bossBeaten: RemoteEvent)
+	if novaAt and real >= novaAt then
+		novaAt = nil
+		if open() then
+			local from, to = root.Position + Vector3.new(0, 1, 0), Squirrel.position
+			local length = (to - from).Magnitude
+			beam.Size = Vector3.new(length, 5, 5)
+			beam.CFrame = CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.rad(90), 0)
+			beamUntil = real + 0.4
+			clearLasers()
+			Feedback.play("Kablam")
+			Flair.impactFrame()
+			Flair.shake(1.4)
+			Flair.punch(20)
+			Flair.ring(from, BOUNCED, 26)
+			Flair.ring(from:Lerp(to, 0.5), Color3.fromRGB(214, 150, 255), 18, to - from)
+			Flair.boom(to, 18, "KABLAM!!")
+			hurtSquirrel(math.ceil(fullHealth * (if boss then Config.Draco.NovaShare else 1)), from, bossBeaten)
+		end
+	end
+	local left = (beamUntil - real) / 0.4
+	beam.Transparency = if left > 0 then 1 - 0.95 * left else 1
 end
 
 ------------------------------------------------------------------------ shield
@@ -289,6 +418,9 @@ local function addLaser(from: Vector3, direction: Vector3, speed: number, wide: 
 end
 
 local function shoot(move: string, yaw: number, root: BasePart)
+	if move == "Meteor" then
+		return -- those are already on their way down
+	end
 	Feedback.play("Laser")
 	local speed = if boss then boss.LaserSpeed else Config.Squirrel.LaserSpeed
 	if move == "Sweep" and arena then
@@ -335,7 +467,7 @@ local function stepLasers(delta: number, root: BasePart, feet: number, safe: boo
 			laser.velocity = if offset.Magnitude > 0.1 then offset.Unit * 70 else laser.velocity
 			if offset.Magnitude < Config.Squirrel.HitRadius then
 				done = true
-				hurtSquirrel(Config.Squirrel.MirrorDamage, bossBeaten)
+				hurtSquirrel(Config.Squirrel.MirrorDamage, root.Position, bossBeaten)
 			end
 		elseif not laser.wide then
 			local wall = workspace:Raycast(laser.position, laser.velocity * delta + laser.velocity.Unit * 2.5, walls)
@@ -346,6 +478,7 @@ local function stepLasers(delta: number, root: BasePart, feet: number, safe: boo
 					laser.part.Color = BOUNCED
 					laser.dies = clock + 3
 					Feedback.play("Reflect")
+					Flair.word(laser.position, "PING!", BOUNCED, 7)
 				else
 					done = true
 				end
@@ -372,12 +505,63 @@ local function stepLasers(delta: number, root: BasePart, feet: number, safe: boo
 	end
 end
 
+----------------------------------------------------------------------- meteors
+
+-- Rings light up on the arena floor, then a burning rock lands in each.
+local function callMeteors(root: BasePart)
+	local ground = arena :: BasePart
+	local floor = ground.Position.Y + ground.Size.X / 2
+	local reach = (ground:GetAttribute("Radius") :: number) - Config.Squirrel.MeteorRadius
+	local radius = Config.Squirrel.MeteorRadius
+	for i = 1, if angry then 5 else 4 do
+		local at = Vector3.new(root.Position.X, floor, root.Position.Z)
+		if i > 1 then
+			local turn, out = math.random() * 2 * math.pi, math.sqrt(math.random()) * reach
+			at = Vector3.new(ground.Position.X + math.cos(turn) * out, floor, ground.Position.Z + math.sin(turn) * out)
+		end
+		local mark = table.remove(spareMarks) or makePart("MeteorMark", Enum.PartType.Cylinder, Vector3.new(0.2, radius * 2, radius * 2), LASER, Enum.Material.Neon)
+		local rock = table.remove(spareRocks) or makePart("Meteor", Enum.PartType.Ball, Vector3.one * 5, Color3.fromRGB(255, 130, 40), Enum.Material.Neon)
+		mark.CFrame = CFrame.new(at + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		mark.Transparency = 0.5
+		table.insert(meteors, { mark = mark, rock = rock, at = at, lands = clock + Config.Squirrel.MeteorSeconds + (i - 1) * 0.16 })
+	end
+end
+
+local function stepMeteors(root: BasePart, feet: number, fell: RemoteEvent)
+	for i = #meteors, 1, -1 do
+		local meteor = meteors[i]
+		if not meteor then
+			continue -- a hit just cleared them all
+		end
+		local left = meteor.lands - clock
+		if left > 0 then
+			local share = 1 - left / Config.Squirrel.MeteorSeconds
+			meteor.mark.Transparency = math.clamp(0.7 - share * 0.5, 0, 1)
+			if left < 0.5 then
+				meteor.rock.Transparency = 0
+				meteor.rock.CFrame = CFrame.new(meteor.at + Vector3.new(left * 60, left * 150, 0))
+			end
+			continue
+		end
+		meteor.mark.Transparency, meteor.rock.Transparency = 1, 1
+		table.remove(meteors, i)
+		table.insert(spareMarks, meteor.mark)
+		table.insert(spareRocks, meteor.rock)
+		Feedback.play("Boom")
+		Flair.boom(meteor.at + Vector3.new(0, 1.5, 0), 9)
+		Flair.shake(0.6)
+		local offset = root.Position - Vector3.new(0, feet, 0) - meteor.at
+		if (offset * Vector3.new(1, 0, 1)).Magnitude < Config.Squirrel.MeteorRadius and offset.Y < 6 then
+			hurtPlayer(fell)
+		end
+	end
+end
+
 ----------------------------------------------------------------- the squirrel
 
-local function plan()
+local function plan(root: BasePart)
 	local settings = Config.Squirrel
 	if boss then
-		local angry = health <= fullHealth / 2
 		moveIndex = moveIndex % #boss.Moves + 1
 		local move = boss.Moves[moveIndex]
 		local at = clock + settings.ChargeSeconds
@@ -391,6 +575,9 @@ local function plan()
 			end
 		else
 			table.insert(shots, { at = at, move = move, yaw = 0 })
+			if move == "Meteor" and arena then
+				callMeteors(root)
+			end
 		end
 		nextMove = clock + boss.Gap * (if angry then 0.75 else 1)
 	else
@@ -419,6 +606,8 @@ function Fight.step(delta: number, fell: RemoteEvent, bossBeaten: RemoteEvent)
 	if Fight.paused then
 		return
 	end
+	real += delta
+	delta *= Flair.rate()
 	clock += delta
 	local root, feet = Runner.root()
 	if not root then
@@ -448,7 +637,9 @@ function Fight.step(delta: number, fell: RemoteEvent, bossBeaten: RemoteEvent)
 			nextMove = clock + Config.Squirrel.FirstShotDelay
 			showBoss()
 			if health == fullHealth then
-				Hud.announce(boss.Name .. "\nBeat him to open the bridge", LASER)
+				Feedback.play("Whoosh")
+				Flair.nameCard(string.upper(boss.Name), boss.Title, LASER, 1.6)
+				Hud.announce("Beat him to open the bridge", Color3.fromRGB(255, 209, 82), 3.5)
 			end
 		end
 	end
@@ -473,6 +664,13 @@ function Fight.step(delta: number, fell: RemoteEvent, bossBeaten: RemoteEvent)
 		if falling then
 			target, haste = Squirrel.position + Vector3.new(0, -45, 0) + Squirrel.velocity * 0.4, 1.4
 			tumble = 2.5 - (fallingUntil - clock)
+			if clock >= nextBlast then
+				-- One more bang, and then another.
+				nextBlast = clock + 0.32
+				Feedback.play("Boom")
+				Flair.boom(Squirrel.position, 8 + tumble * 4, if tumble > 1.9 then "BOOM!" else nil)
+				Flair.shake(0.8)
+			end
 		elseif gone then
 			target, haste = Squirrel.position + pad.CFrame.LookVector * 80 + Vector3.new(0, 50, 0), 1.2
 		end
@@ -482,24 +680,24 @@ function Fight.step(delta: number, fell: RemoteEvent, bossBeaten: RemoteEvent)
 			nextMove = math.max(nextMove, clock + 1)
 			table.clear(shots)
 		elseif clock >= nextMove then
-			plan()
+			plan(root)
 		end
-		local charge = 0
+		local glow = 0
 		for i = #shots, 1, -1 do
 			local shot = shots[i]
-			charge = math.max(charge, 1 - math.max(0, shot.at - clock) / Config.Squirrel.ChargeSeconds)
+			glow = math.max(glow, 1 - math.max(0, shot.at - clock) / Config.Squirrel.ChargeSeconds)
 			if clock >= shot.at then
 				table.remove(shots, i)
 				shoot(shot.move, shot.yaw, root)
 			end
 		end
-		Squirrel.fly(target, root.Position, math.clamp(charge, 0, 1), clock, delta, haste, tumble)
+		Squirrel.fly(target, root.Position, math.clamp(glow, 0, 1), clock, real, delta, haste, tumble)
 	end
 
-	if firing and has("Blaster") and stage < FINISH and clock - lastShot >= Config.Squirrel.AcornCooldown then
-		throw(root)
-	end
-	stepAcorns(delta, bossBeaten)
+	stepGun(root)
+	stepBullets(delta, root, bossBeaten)
+	stepNova(root, bossBeaten)
+	stepMeteors(root, feet, fell)
 	stepLasers(delta, root, feet, safe, fell, bossBeaten)
 
 	local shielded = clock < shieldUntil
@@ -507,13 +705,19 @@ function Fight.step(delta: number, fell: RemoteEvent, bossBeaten: RemoteEvent)
 	if shielded then
 		bubble.CFrame = CFrame.new(root.Position)
 	end
+	if has("Draco") then
+		Hud.setPromptText("Fire", if reloadUntil > 0 then "Reloading" else string.format("Fire  %d", rounds))
+	end
+	if has("Nova") then
+		Hud.setPromptText("Nova", if charge >= 1 then "NOVA READY" else string.format("Nova  %d%%", math.floor(charge * 100)))
+	end
 	if has("Shield") then
 		Hud.setPromptText("Shield", if shielded then "Shield up" elseif clock < shieldReady then string.format("Shield in %d", math.ceil(shieldReady - clock)) else "Shield")
 	end
 
 	-- A nudge at the edge of the screen when he is out of sight.
 	local pointer = 0
-	if present and not falling and not gone and has("Blaster") and (engaged or not boss) then
+	if present and not falling and not gone and has("Draco") and (engaged or not boss) then
 		local seen = workspace.CurrentCamera.CFrame:PointToObjectSpace(Squirrel.position)
 		if math.abs(math.atan2(seen.X, -seen.Z)) > math.rad(48) then
 			pointer = if seen.X > 0 then 1 else -1

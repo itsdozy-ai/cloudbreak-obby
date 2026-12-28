@@ -14,6 +14,7 @@ local Ui = require(script.Parent.Ui)
 
 local player = Players.LocalPlayer
 local Hud = {}
+Hud.ready = false
 
 export type Prompt = {
 	name: string,
@@ -33,6 +34,8 @@ local zoneOf: { [number]: number } = {}
 local bannerCount = 0
 local heartRow: Frame
 local heartParts: { { Frame } } = {}
+local nowPlaying: TextLabel
+local songCount = 0
 local bossCard: Frame
 local bossName: TextLabel
 local bossFill: Frame
@@ -173,7 +176,7 @@ local function buildBossBar(root: Frame)
 		Ui.corner(22),
 		Ui.create("UIPadding", { PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 24), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 14) }),
 	})
-	bossName = Ui.text({ TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 34), Parent = bossCard })
+	bossName = Ui.text({ FontFace = Ui.Loud, TextSize = 34, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, 0, 0, 34), Parent = bossCard })
 	local track = Ui.create("Frame", {
 		Name = "Health",
 		AnchorPoint = Vector2.new(0, 1),
@@ -256,8 +259,8 @@ function Hud.start(playerGui: Instance, prompts: { Prompt }, zones: { [number]: 
 	end
 
 	banner = Ui.text({
-		FontFace = Ui.Heading,
-		TextSize = 46,
+		FontFace = Ui.Loud,
+		TextSize = 54,
 		TextTransparency = 1,
 		BackgroundColor3 = Ui.Ink,
 		BackgroundTransparency = 1,
@@ -273,6 +276,21 @@ function Hud.start(playerGui: Instance, prompts: { Prompt }, zones: { [number]: 
 	buildHearts(root)
 	buildBossBar(root)
 	buildPointers(root)
+
+	nowPlaying = Ui.text({
+		Name = "NowPlaying",
+		TextSize = 26,
+		TextTransparency = 1,
+		BackgroundColor3 = Ui.Ink,
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -44),
+		Size = UDim2.fromOffset(0, 48),
+		AutomaticSize = Enum.AutomaticSize.X,
+		Parent = root,
+	})
+	Ui.corner(16).Parent = nowPlaying
+	Ui.create("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20), Parent = nowPlaying })
 
 	if player:GetAttribute("Saving") == false then
 		Ui.text({
@@ -301,6 +319,7 @@ function Hud.start(playerGui: Instance, prompts: { Prompt }, zones: { [number]: 
 		BorderSizePixel = 0,
 		Parent = cover,
 	})
+	Hud.ready = true
 end
 
 function Hud.setStage(stage: number)
@@ -322,6 +341,20 @@ function Hud.announce(message: string, color: Color3, seconds: number?)
 	task.delay(seconds or 2.4, function()
 		if mine == bannerCount then
 			TweenService:Create(banner, TweenInfo.new(0.5), { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
+		end
+	end)
+end
+
+-- The song that just came on.
+function Hud.song(text: string)
+	songCount += 1
+	local mine = songCount
+	nowPlaying.Text = text
+	nowPlaying.TextTransparency = 0
+	nowPlaying.BackgroundTransparency = 0.2
+	task.delay(5, function()
+		if mine == songCount then
+			TweenService:Create(nowPlaying, TweenInfo.new(0.6), { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
 		end
 	end)
 end

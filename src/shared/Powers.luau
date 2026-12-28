@@ -25,15 +25,24 @@ function Powers.at(stage: number): Config.Power?
 	return nil
 end
 
--- Acorns thrown per shot.
-function Powers.acorns(stage: number): number
-	return if Powers.unlocked("Triple", stage) then 3 else 1
+-- Dracos in hand.
+function Powers.guns(stage: number): number
+	return if Powers.unlocked("Double", stage) then 2 else if Powers.unlocked("Draco", stage) then 1 else 0
+end
+
+-- What one bullet takes off him.
+function Powers.damage(stage: number): number
+	return if Powers.unlocked("Gold", stage) then 2 else 1
+end
+
+function Powers.magazine(stage: number): number
+	return if Powers.unlocked("Drum", stage) then Config.Draco.Drum else Config.Draco.Magazine
 end
 
 -- The quickest a boss could honestly be beaten, in seconds.
 function Powers.quickest(stage: number): number
 	local boss = Config.Bosses[stage]
-	return if boss then boss.Hits / Powers.acorns(stage) * Config.Squirrel.AcornCooldown * 0.6 else 0
+	return if boss then boss.Hits / (Powers.guns(stage) * Powers.damage(stage)) * Config.Draco.Interval * 0.5 else 0
 end
 
 return Powers

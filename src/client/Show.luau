@@ -1,13 +1,13 @@
 --!strict
--- The floating concert: a rapper, a crowd that grows as you climb, and the
--- music. The whole stage glides along so it is always in view of the next climb.
+-- The floating concert: a rapper, a DJ, breakdancers and a crowd that grows as
+-- you climb, all moving to whatever Music.luau is playing. The whole stage glides along so it is always in view of the next climb.
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Music = require(script.Parent.Music)
 
 local Show = {}
 
@@ -27,16 +27,8 @@ local from, to = CFrame.new(), CFrame.new()
 local glide = 1
 local clock, sinceDraw, cheerUntil, level = 0, 0, 0, 0
 local beats = 0 -- how many beats have gone by, at the speed of the current track
-local sound: Sound
-local track = 0
 
-local function nextTrack()
-	track = track % #Config.Music.Tracks + 1
-	sound.SoundId = Config.Music.Tracks[track].Id
-	sound:Play()
-end
-
-function Show.start(musicOn: boolean)
+function Show.start()
 	local model = CollectionService:GetTagged("Concert")[1]
 	for _, figure in model:GetChildren() do
 		if figure:IsA("Model") then
@@ -70,17 +62,6 @@ function Show.start(musicOn: boolean)
 			end
 		end
 	end
-
-	sound = Instance.new("Sound")
-	sound.Name = "Music"
-	sound.Volume = if musicOn then Config.Music.Volume else 0
-	sound.Parent = SoundService
-	sound.Ended:Connect(nextTrack)
-	nextTrack()
-end
-
-function Show.setMusic(on: boolean)
-	sound.Volume = if on then Config.Music.Volume else 0
 end
 
 function Show.cheer()
@@ -120,6 +101,14 @@ local function armTurn(style: string, side: number, beat: number, cheering: bool
 			return CFrame.Angles(math.rad(98 + pulse * 5), 0, 0) * CFrame.Angles(0, 0, math.rad(-38)) -- holding the mic
 		end
 		return CFrame.Angles(math.rad(50 + 55 * math.sin(math.pi * beat / 2)), 0, math.rad(-20 - 25 * pulse))
+	elseif style == "DJ" then
+		-- One hand on the record, one on his headphones or in the air.
+		if side > 0 then
+			return CFrame.Angles(math.rad(62 + 9 * math.sin(math.pi * beat * 2)), 0, math.rad(-12 + 10 * math.sin(math.pi * beat * 2)))
+		end
+		return CFrame.Angles(math.rad(if beat % 16 < 8 then 62 else 150 + 14 * pulse), 0, math.rad(12))
+	elseif style == "Break" then
+		return CFrame.Angles(0, 0, math.rad(side * (70 + 25 * pulse)))
 	elseif cheering or style == "Wave" then
 		return CFrame.Angles(math.rad(168), 0, math.rad(side * 10 + 22 * math.sin(math.pi * beat / 2)))
 	elseif style == "Fist" then
@@ -143,12 +132,12 @@ function Show.step(delta: number)
 	local base = from:Lerp(to, eased)
 
 	-- Dance to how loud the track is right now, or just to the beat.
-	local loud = math.clamp(sound.PlaybackLoudness / 350, 0, 1)
+	local loud = math.clamp(Music.loudness() / 350, 0, 1)
 	level += (loud - level) * math.min(1, passed * 10)
 	local energy = 0.4 + 0.6 * level
 	local cheering = clock < cheerUntil
 
-	beats += passed * Config.Music.Tracks[track].BeatsPerMinute / 60
+	beats += passed * Music.beatsPerMinute() / 60
 
 	local parts, places = {}, {}
 	local function put(part: BasePart, place: CFrame)
@@ -171,6 +160,13 @@ function Show.step(delta: number)
 		local body = base * dancer.home
 		if dancer.style == "Rapper" then
 			body *= CFrame.new(math.sin(clock * 0.45) * 7, lift * 0.6, 0) * CFrame.Angles(0, math.sin(clock * 0.6) * 0.35, math.sin(math.pi * beat / 2) * 0.05)
+		elseif dancer.style == "Break" then
+			-- Eight beats of windmills, then eight of footwork.
+			if beat % 16 < 8 then
+				body *= CFrame.new(0, 1.3 * size, 0) * CFrame.Angles(0, beat * math.pi, 0) * CFrame.Angles(math.rad(78), 0, beat * math.pi / 2) * CFrame.new(0, -2.4 * size, 0)
+			else
+				body *= CFrame.new(math.sin(math.pi * beat / 2) * 1.2, lift * 1.6, 0) * CFrame.Angles(0, math.sin(math.pi * beat / 2) * 0.8, math.sin(math.pi * beat) * 0.22)
+			end
 		else
 			body *= CFrame.new(0, lift, 0) * CFrame.Angles(0, 0, math.sin(math.pi * beat / 2) * 0.07)
 		end

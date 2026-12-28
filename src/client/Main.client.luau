@@ -6,6 +6,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 local TextChatService = game:GetService("TextChatService")
 
 if not game:IsLoaded() then
@@ -19,7 +20,10 @@ local Ambience = require(script.Parent.Ambience)
 local Course = require(script.Parent.Course)
 local Feedback = require(script.Parent.Feedback)
 local Fight = require(script.Parent.Fight)
+local Flair = require(script.Parent.Flair)
+local Gun = require(script.Parent.Gun)
 local Hud = require(script.Parent.Hud)
+local Music = require(script.Parent.Music)
 local Panel = require(script.Parent.Panel)
 local Runner = require(script.Parent.Runner)
 local Show = require(script.Parent.Show)
@@ -49,7 +53,13 @@ if Ui.isTv() then
 	end
 end
 
+-- The Draco is always in hand, so Roblox's own item bar has nothing to show, and
+-- this leaves the controller's bumpers free.
+StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+
 Course.start()
+Gun.start()
+Flair.start(playerGui)
 Runner.start(function()
 	Hud.blink()
 	Fight.onRespawn()
@@ -108,8 +118,18 @@ local function switch(setting: string, label: string, changed: ((on: boolean) ->
 	player:GetAttributeChangedSignal(setting):Connect(refresh)
 	refresh()
 end
-Show.start(player:GetAttribute("Music") ~= false)
-switch("Music", "Music", Show.setMusic)
+local songName = ""
+Music.start(player:GetAttribute("Music") ~= false, function(song, genre)
+	songName = song.Name .. "  -  " .. genre
+	if Hud.ready and player:GetAttribute("Music") ~= false then
+		Hud.song("Now playing: " .. songName)
+	end
+end)
+Show.start()
+switch("Music", "Music", Music.set)
+menu:button("Next song", function()
+	Music.skip()
+end)
 switch("Vibration", "Controller vibration")
 
 local summary = finish:text("", 32)
@@ -160,8 +180,9 @@ local function onPress(action: () -> ())
 end
 ContextActionService:BindAction("ToggleMenu", onPress(toggleMenu), false, Enum.KeyCode.ButtonY, Enum.KeyCode.M)
 ContextActionService:BindAction("Shield", onPress(Fight.shield), false, Enum.KeyCode.ButtonL2, Enum.KeyCode.Q)
+ContextActionService:BindAction("Nova", onPress(Fight.nova), false, Enum.KeyCode.ButtonR1, Enum.KeyCode.E)
 ContextActionService:BindAction("Fire", function(_, state)
-	-- Hold to keep throwing.
+	-- Hold to keep shooting.
 	Fight.setFiring(state == Enum.UserInputState.Begin)
 	return Enum.ContextActionResult.Pass
 end, false, Enum.KeyCode.ButtonR2, Enum.KeyCode.F, Enum.UserInputType.MouseButton1)
@@ -174,9 +195,13 @@ end
 Hud.start(playerGui, {
 	{ name = "Menu", text = "Menu", gamepad = Enum.KeyCode.ButtonY, key = "M", activated = toggleMenu },
 	{ name = "Back", text = "Back to checkpoint", gamepad = Enum.KeyCode.ButtonX, key = "R", activated = backToCheckpoint },
-	{ name = "Fire", text = "Throw acorns", gamepad = Enum.KeyCode.ButtonR2, key = "Click", held = Fight.setFiring },
+	{ name = "Fire", text = "Fire", gamepad = Enum.KeyCode.ButtonR2, key = "Click", held = Fight.setFiring },
+	{ name = "Nova", text = "Nova", gamepad = Enum.KeyCode.ButtonR1, key = "E", activated = Fight.nova },
 	{ name = "Shield", text = "Shield", gamepad = Enum.KeyCode.ButtonL2, key = "Q", activated = Fight.shield },
 }, zones)
+if player:GetAttribute("Music") ~= false then
+	Hud.song("Now playing: " .. songName)
+end
 
 ---------------------------------------------------------------------- progress
 
@@ -194,6 +219,8 @@ end
 
 local function announcePower(power: Config.Power)
 	Feedback.play("Power")
+	Flair.nameCard(string.upper(power.Name), "Unlocked", Ui.Gold, 1.3)
+	Flair.speedLines(0.8)
 	Hud.announce(power.Name .. " unlocked\n" .. power.Hint, Ui.Gold, 4.5)
 end
 
@@ -259,11 +286,16 @@ end
 
 RunService.PreSimulation:Connect(function()
 	Course.step(workspace:GetServerTimeNow())
+	Gun.pose()
 end)
 RunService.Heartbeat:Connect(function(delta)
 	Fight.paused = menu:isOpen() or finish:isOpen()
 	Runner.step(fell)
 	Fight.step(delta, fell, bossBeaten)
+	Gun.step(delta)
+	Flair.step(delta)
+	Music.step(delta)
 	Show.step(delta)
+	Ambience.step(delta)
 	Hud.step()
 end)

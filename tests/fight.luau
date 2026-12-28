@@ -12,7 +12,7 @@ local FLAT = Vector3.new(1, 0, 1)
 local JUMP = math.sqrt(2 * 196.2 * 7.2)
 
 local function begin(stage)
-	local E = newEngine(PLACE, { PlayerProgress_v1 = { player_1 = { stage = stage, elapsed = 100, course = 2 } } })
+	local E = newEngine(PLACE, { PlayerProgress_v1 = { player_1 = { stage = stage, elapsed = 100, course = 3 } } })
 	E.startServer()
 	E.join(1, "Fighter")
 	E.step(0.5)
@@ -42,7 +42,7 @@ local function lasersIn(E)
 	return list
 end
 
--- style.moves: keep running. style.jumps: jump the sweeps. style.aim: how far
+-- Nova goes off whenever it is ready, as a player would. style.moves: keep running. style.jumps: jump the sweeps. style.aim: how far
 -- off the aim wobbles, in degrees. style.shield: use the shield.
 local function fight(stage, style, limit)
 	local E, pads, arena, plane = begin(stage)
@@ -85,6 +85,7 @@ local function fight(stage, style, limit)
 				E.camera.CFrame = CFrame.lookAt(eye, plane.Fuselage.CFrame.Position) * wobble
 			end
 			if style.shield and #lasers > 0 then E.press(Enum.KeyCode.ButtonL2) end
+			if style.nova then E.press(Enum.KeyCode.ButtonR1) end
 		end)
 		local now = E.hearts()
 		if now and now < hearts then
@@ -139,7 +140,7 @@ local function roam()
 		if plane3.Parent then E3.camera.CFrame = CFrame.lookAt(E3.root().CFrame.Position, plane3.Fuselage.CFrame.Position) else hidden += 1 end
 	end)
 	E3.press(Enum.KeyCode.ButtonR2, Enum.UserInputState.End)
-	expect(table.find(E3.played, "Hit") and hidden > 120, "three acorns chase him off")
+	expect(table.find(E3.played, "Hit") and hidden > 120, "enough hits chase him off")
 	E3.step(22)
 	expect(plane3.Parent ~= nil, "and he comes back later")
 	-- A menu freezes the fight.
@@ -153,12 +154,12 @@ end
 
 local function bossFight(stage)
 	print("Boss on stage " .. stage)
-	local good = fight(stage, { moves = true, jumps = true, aim = 26, shield = stage > 6 }, 150)
+	local good = fight(stage, { moves = true, jumps = true, aim = 26, shield = stage > 6, nova = true }, 150)
 	expect(good.won, string.format("a player who dodges wins: %.0f s, %d hearts lost, sent back %d times", good.time, good.lost, good.sent))
 	expect(good.time > 9, "and it is not over in a flash")
 	-- Through the bridge to the next checkpoint.
 	local E = good.E
-	local power = ({ [6] = "Bubble Shield", [12] = "Triple Acorns", [18] = "Mirror Shield" })[stage]
+	local power = ({ [6] = "Bubble Shield", [12] = "Double Draco", [18] = "Mirror Shield", [24] = "Gold Dracos", [30] = "Drum Mags" })[stage]
 	if good.won then
 		E.step(1)
 		E.root().CFrame = good.pads[stage + 1].CFrame + Vector3.new(0, 3, 0)
@@ -173,6 +174,7 @@ local function bossFight(stage)
 		end
 		E.step(6)
 	end
+	if stage >= 12 then expect(table.find(E.played, "Kablam") ~= nil and (E.sparks or 0) > 100, "with plenty of sparks and a big finish") end
 	expect(#good.E.warnings == 0, "no warnings")
 	-- Last, because starting another engine retires the one before.
 	local still = fight(stage, { moves = false, jumps = false, aim = 60 }, 45)
@@ -195,11 +197,12 @@ local function noShortcuts()
 	local inside = arena.CFrame.Position + Vector3.new(0, 4, 0)
 	shootFrom(inside, 2)
 	local shown, left = bar()
-	expect(shown and left < 1 and left > 0, "acorns from the arena wear the boss down")
+	expect(shown and left < 1 and left > 0, "shots from the arena wear the boss down")
 	shootFrom(onPad, 8)
+	E.step(1, function() E.root().CFrame = CFrame.new(onPad) end)
 	shootFrom(inside, 1 / 60)
 	local _, after = bar()
-	expect(after == left and E.player:GetAttribute("Beaten") == 0, "acorns from the safe checkpoint do nothing to him")
+	expect(after == left and E.player:GetAttribute("Beaten") == 0, "shots from the safe checkpoint do nothing to him")
 	E.player.__Character.Humanoid.__Health = 0
 	E.event(E.player.__Character.Humanoid, "Died"):Fire()
 	E.step(2)
@@ -223,7 +226,7 @@ if #process.args == 0 or process.args[1] == "roam" then
 	roam()
 	noShortcuts()
 end
-for _, stage in #process.args == 0 and { 6, 12, 18, 24 } or process.args do
+for _, stage in #process.args == 0 and { 6, 12, 18, 24, 30, 36 } or process.args do
 	if tonumber(stage) then bossFight(tonumber(stage)) end
 end
 if failed then process.exit(1) end

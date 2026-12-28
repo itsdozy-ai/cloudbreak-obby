@@ -36,6 +36,51 @@ function Ambience.markCheckpoints(stage: number)
 	end
 end
 
+-- A shooting star every few seconds, far out past the course.
+local star: BasePart? = nil
+local starFrom, starWay = Vector3.zero, Vector3.zero
+local starAge, starWait = 0, 3
+
+function Ambience.step(delta: number)
+	if not star then
+		local part = Instance.new("Part")
+		part.Name = "ShootingStar"
+		part.Size = Vector3.new(1.6, 1.6, 70)
+		part.Material = Enum.Material.Neon
+		part.Color = Color3.fromRGB(226, 236, 255)
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.CastShadow = false
+		part.Transparency = 1
+		part.Parent = workspace
+		star = part
+	end
+	local part = star :: BasePart
+	if starWait > 0 then
+		starWait -= delta
+		if starWait <= 0 then
+			local eye = workspace.CurrentCamera.CFrame.Position
+			local turn = math.random() * 2 * math.pi
+			starFrom = eye + Vector3.new(math.cos(turn) * 620, 240 + math.random() * 200, math.sin(turn) * 620)
+			starWay = Vector3.new(-math.sin(turn), -0.35, math.cos(turn)) * (if math.random() < 0.5 then 300 else -300)
+			starWay = Vector3.new(starWay.X, -math.abs(starWay.Y), starWay.Z)
+			starAge = 0
+		end
+		return
+	end
+	starAge += delta
+	if starAge > 1.3 then
+		part.Transparency = 1
+		starWait = 3 + math.random() * 5
+		return
+	end
+	local place = starFrom + starWay * starAge
+	part.CFrame = CFrame.lookAt(place, place + starWay)
+	part.Transparency = math.abs(starAge / 1.3 - 0.35) * 1.4
+end
+
 local emitters: { ParticleEmitter } = {}
 
 function Ambience.celebrate()

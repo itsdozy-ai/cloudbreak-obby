@@ -30,7 +30,7 @@ local player = E.player
 local pads = {}
 for _, pad in E.tagged("Checkpoint") do pads[pad:GetAttribute("Stage")] = pad end
 local function stand(stage) E.root().CFrame = pads[stage].CFrame + Vector3.new(0, 3, 0) end
-local BOSSES = { [6] = true, [12] = true, [18] = true, [24] = true }
+local BOSSES = { [6] = true, [12] = true, [18] = true, [24] = true, [30] = true, [36] = true }
 local function passBoss(stage)
 	-- The fights themselves are played in fight.luau.
 	if BOSSES[stage] then
@@ -169,7 +169,15 @@ expect(vibration.Text == "Controller vibration: off", "vibration can be turned o
 local music = find("Music: on", "TextButton")
 E.event(music, "Activated"):Fire()
 E.step(0.1)
-expect(music.Text == "Music: off" and E.game:GetService("SoundService").Music.Volume == 0, "the music can be turned off")
+E.press(Enum.KeyCode.ButtonB)
+E.step(0.1)
+E.press(Enum.KeyCode.ButtonY)
+expect(music.Text == "Music: off" and E.game:GetService("SoundService").Deck1.Volume == 0 and E.game:GetService("SoundService").Deck2.Volume == 0, "the music can be turned off")
+local songsBefore = #E.songs
+E.event(find("Next song", "TextButton"), "Activated"):Fire()
+E.step(0.1)
+expect(#E.songs == songsBefore + 1, "Next song puts another one on")
+expect(E.game:GetService("StarterGui").__Backpack == false, "Roblox's item bar is out of the way of the bumpers")
 local rumbles = #E.rumbled
 E.press(Enum.KeyCode.ButtonY)
 E.press(Enum.KeyCode.ButtonY)
@@ -197,6 +205,7 @@ for stage = early + 1, 12 do
 	stand(stage)
 	E.step(0.3)
 	expect(player:GetAttribute("Stage") == stage, "reached stage " .. stage)
+	expect((E.player.__Character:FindFirstChild("Draco") ~= nil) == (stage >= 3), "the Draco is in hand from stage 3 (now " .. stage .. ")")
 end
 if dumps then
 	E.step(5)
@@ -213,6 +222,7 @@ local spawns = E.spawns
 E.player.__Character.Humanoid.__Health = 0
 E.event(E.player.__Character.Humanoid, "Died"):Fire()
 E.step(2)
+expect(E.player.__Character:FindFirstChild("Draco") ~= nil, "a new character is handed the Draco again")
 expect(E.spawns == spawns + 1 and near(E.root().__Position, pads[12].__Position, 5), "resetting respawns at the checkpoint")
 
 -- A character that vanishes is replaced
@@ -240,18 +250,23 @@ expect(player:GetAttribute("Stage") == 12 and near(E.root().__Position, pads[12]
 local resumed = 1.79e9 + E.now - player:GetAttribute("RunStart")
 expect(resumed >= saved.elapsed and resumed < saved.elapsed + 3, "with the timer where it was")
 
-for stage = 13, 25 do
-	E.step(8)
+for stage = 13, 37 do
+	E.step(stage > 30 and 14 or 8)
 	passBoss(stage - 1)
 	stand(stage)
 	E.step(0.3)
 	expect(player:GetAttribute("Stage") == stage, "reached stage " .. stage)
+	local character = E.player.__Character
+	expect((character:FindFirstChild("DracoLeft") ~= nil) == (stage < 37), "a second Draco from stage 13 until the finish (now " .. stage .. ")")
+	if stage == 24 or stage == 25 then
+		expect((character.Draco.Receiver.Color.B < 0.25) == (stage == 25), "they turn gold at stage 25 (now " .. stage .. ")")
+	end
 end
 E.step(2)
 gui = E.game:GetService("GuiService")
 expect(gui.__SelectedObject and gui.__SelectedObject.Text == "Run it again", "the finish screen opens, ready for a controller")
 expect(player:GetAttribute("Wins") == 1 and player:GetAttribute("BestTime") > 100, "the win and best time are recorded")
-expect(saves.FastestRuns_v2["42"] == math.floor(player:GetAttribute("BestTime") * 1000 + 0.5), "the time is on the leaderboard")
+expect(saves.FastestRuns_v3["42"] == math.floor(player:GetAttribute("BestTime") * 1000 + 0.5), "the time is on the leaderboard")
 expect(E.confetti > 0, "confetti falls")
 local shown = false
 for _, board in E.tagged("Leaderboard") do
@@ -285,13 +300,14 @@ E.leave()
 E.step(0.5)
 expect(serde.encode("json", saves.PlayerProgress_v1) == copy, "a failed load never overwrites a save")
 
--- A save from the 20-stage course moves to the same place on this one
-for old, new in { [1] = 1, [5] = 5, [6] = 7, [12] = 14, [20] = 23, [21] = 25 } do
-	E = newEngine(PLACE, { PlayerProgress_v1 = { player_9 = { stage = old, elapsed = 50, best = 90, wins = 1 } } })
+-- Saves from the 20-stage and 24-stage courses move to the same place on this one
+for _, move in { { nil, 1, 1 }, { nil, 5, 5 }, { nil, 6, 13 }, { nil, 12, 20 }, { nil, 20, 29 }, { nil, 21, 31 }, { 2, 6, 6 }, { 2, 7, 13 }, { 2, 24, 30 }, { 2, 25, 31 } } do
+	local course, old, new = move[1], move[2], move[3]
+	E = newEngine(PLACE, { PlayerProgress_v1 = { player_9 = { stage = old, elapsed = 50, best = 90, wins = 1, course = course } } })
 	E.startServer()
 	E.join(9, "Early")
 	E.step(0.5)
-	expect(E.player:GetAttribute("Stage") == new, "old stage " .. old .. " becomes " .. new)
+	expect(E.player:GetAttribute("Stage") == new, "stage " .. old .. " of course " .. (course or 1) .. " becomes " .. new)
 	expect(E.player:GetAttribute("BestTime") == nil and E.player:GetAttribute("Wins") == 1, "old times are dropped, wins are kept")
 end
 
@@ -307,10 +323,10 @@ E.step(0.5)
 E.startClient()
 E.step(1)
 expect(E.root() ~= nil, "the game runs in Studio before it is published")
-expect(not E.gui.Hud.Root.Prompts.Fire.Visible, "no acorn button before the blaster is unlocked")
+expect(not E.gui.Hud.Root.Prompts.Fire.Visible, "no fire button before the Draco is unlocked")
 
 -- Touch buttons for the powers
-E = newEngine(PLACE, { PlayerProgress_v1 = { player_7 = { stage = 8, elapsed = 50, course = 2 } } })
+E = newEngine(PLACE, { PlayerProgress_v1 = { player_7 = { stage = 14, elapsed = 50, course = 3 } } })
 E.screen = roblox.Vector2.new(844, 332)
 E.game:GetService("GuiService").__ViewportDisplaySize = Enum.DisplaySize.Small
 E.game:GetService("UserInputService").__PreferredInput = Enum.PreferredInput.Touch
@@ -320,7 +336,7 @@ E.step(0.5)
 E.startClient()
 E.step(1)
 local prompts = E.gui.Hud.Root.Prompts
-expect(prompts.Fire.Visible and prompts.Shield.Visible, "a returning player still has their powers")
+expect(prompts.Fire.Visible and prompts.Shield.Visible and prompts.Nova.Visible, "a returning player still has their powers")
 local function count(name)
 	local n = 0
 	for _, played in E.played do if played == name then n += 1 end end
@@ -330,7 +346,8 @@ E.event(prompts.Fire, "MouseButton1Down"):Fire()
 E.step(2)
 E.event(prompts.Fire, "MouseButton1Up"):Fire()
 local thrown = count("Shoot")
-expect(thrown >= 4, "holding the acorn button keeps throwing")
+expect(thrown >= 14 and thrown <= 20, "holding the fire button sprays (" .. thrown .. " shots in 2 s)")
+expect(E.player.__Character.RightUpperArm.RightShoulder.__Transform ~= roblox.CFrame.new(), "and the arm comes up to aim")
 E.step(1)
 expect(count("Shoot") == thrown, "and letting go stops")
 E.event(prompts.Shield, "Activated"):Fire()

@@ -11,6 +11,7 @@ local LIVE = {
 	"PreferredInput", "SelectedObject", "Character", "RespawnLocation",
 	"UserId", "LocalPlayer", "AbsoluteSize", "ReducedMotionEnabled",
 	"Health", "HipHeight", "PlaybackLoudness", "CurrentCamera",
+	"IsLoaded", "TimeLength", "TimePosition", "IsPlaying", "Transform",
 }
 
 -- Lune registers a property or method once per process, so register a forwarder
@@ -108,7 +109,10 @@ return function(placePath: string, saves)
 	local function property(class, name, default, readOnly)
 		implementProperty(class, name, function(i)
 			local v = slot(i)[name]
-			if v == nil then return type(default) == "function" and default(i) or default end
+			if v == nil then
+				if type(default) == "function" then return default(i) end
+				return default
+			end
 			return v
 		end, function(i, v)
 			if readOnly then error(name .. " is read only") end
@@ -164,8 +168,34 @@ return function(placePath: string, saves)
 	method("Humanoid", "ChangeState", function() end)
 
 	E.camera = Instance.new("Camera")
+	E.camera.FieldOfView = 70
 	property("Workspace", "__CurrentCamera", function() return E.camera end, true)
 	property("Sound", "__PlaybackLoudness", 180, true)
+	-- Recordings take a moment to load, then run for as long as E.songLength says.
+	-- Ids in E.badSounds never load.
+	E.badSounds, E.songLength, E.songs = {}, 100, {}
+	local function loaded(s)
+		local state = slot(s)
+		if state.id ~= s.SoundId then
+			state.id, state.asked, state.started = s.SoundId, E.now, nil
+		end
+		return not E.badSounds[s.SoundId] and E.now - state.asked >= 0.8
+	end
+	local function position(s)
+		local state = slot(s)
+		if not loaded(s) or not state.started then return 0 end
+		return math.clamp(E.now - math.max(state.started, state.asked + 0.8), 0, E.songLength)
+	end
+	property("Sound", "__IsLoaded", loaded, true)
+	property("Sound", "__TimeLength", function(s) return loaded(s) and E.songLength or 0 end, true)
+	property("Sound", "__TimePosition", position)
+	property("Sound", "__IsPlaying", function(s) return slot(s).started ~= nil and position(s) < E.songLength end, true)
+	property("Motor6D", "__Transform", roblox.CFrame.new())
+	property("StarterGui", "__Backpack", true)
+	method("StarterGui", "SetCoreGuiEnabled", function(gui, kind, on)
+		assert(kind == Enum.CoreGuiType.Backpack)
+		gui.__Backpack = on
+	end)
 	method("UserInputService", "GetMouseLocation", function() return roblox.Vector2.new(960, 540) end)
 	method("Camera", "ViewportPointToRay", function(camera) return { Origin = camera.CFrame.Position, Direction = camera.CFrame.LookVector } end)
 	method("WorldRoot", "BulkMoveTo", function(_, parts, places)
@@ -259,7 +289,20 @@ return function(placePath: string, saves)
 		root.Parent = model
 		local humanoid = Instance.new("Humanoid")
 		humanoid.RigType = Enum.HumanoidRigType.R15
+		humanoid.CameraOffset = Vector3.zero
 		humanoid.Parent = model
+		local limbs = { UpperTorso = root }
+		for name, place in { UpperTorso = Vector3.new(0, 0.4, 0), LeftUpperArm = Vector3.new(-1.5, 0.8, 0), LeftHand = Vector3.new(-1.5, -0.6, 0), RightUpperArm = Vector3.new(1.5, 0.8, 0), RightHand = Vector3.new(1.5, -0.6, 0) } do
+			local limb = Instance.new("Part")
+			limb.Name, limb.Size, limb.CFrame = name, Vector3.new(1, 1, 1), root.CFrame + place
+			limb.Parent = model
+			limbs[name] = limb
+		end
+		for _, arm in { "Left", "Right" } do
+			local joint = Instance.new("Motor6D")
+			joint.Name, joint.Part0, joint.Part1 = arm .. "Shoulder", limbs.UpperTorso, limbs[arm .. "UpperArm"]
+			joint.Parent = limbs[arm .. "UpperArm"]
+		end
 		model.Parent = workspace
 		player.__Character = model
 		lazySignal(player, "CharacterAdded"):Fire(model)
@@ -333,9 +376,17 @@ return function(placePath: string, saves)
 			if item[2].f(item[1], state or Enum.UserInputState.Begin, {}) == Enum.ContextActionResult.Sink then break end
 		end
 	end
-	method("Sound", "Play", function(s) table.insert(E.played, s.Name) end)
+	method("Sound", "Play", function(s)
+		table.insert(E.played, s.Name)
+		loaded(s)
+		slot(s).started = E.now
+		if s.Name:sub(1, 4) == "Deck" then table.insert(E.songs, { id = s.SoundId, at = E.now, ready = loaded(s) }) end
+	end)
+	method("Sound", "Stop", function(s) slot(s).started = nil end)
 	method("HapticEffect", "Play", function(s) table.insert(E.rumbled, s.Name) end)
-	method("ParticleEmitter", "Emit", function(_, n) E.confetti = (E.confetti or 0) + n end)
+	method("ParticleEmitter", "Emit", function(emitter, n)
+		if emitter.Parent.Name == "Confetti" then E.confetti = (E.confetti or 0) + n else E.sparks = (E.sparks or 0) + n end
+	end)
 	method("TweenService", "Create", function(_, object, info, goal)
 		return { Play = function()
 			task.delay(info.time, function() for k, v in goal do object[k] = v end end)
@@ -370,7 +421,7 @@ return function(placePath: string, saves)
 	environment = {
 		game = game, workspace = workspace, Instance = Instance, task = task, Enum = Enum,
 		Vector3 = Vector3, Vector2 = roblox.Vector2, CFrame = roblox.CFrame, Color3 = roblox.Color3, UDim = roblox.UDim, UDim2 = roblox.UDim2,
-		Font = roblox.Font, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence, ColorSequence = roblox.ColorSequence,
+		Font = roblox.Font, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, ColorSequence = roblox.ColorSequence,
 		TweenInfo = { new = function(t, style) return { time = t, style = style } end },
 		OverlapParams = { new = function() return {} end }, RaycastParams = { new = function() return {} end },
 		os = setmetatable({ clock = function() return E.now end }, { __index = os }),
@@ -391,6 +442,11 @@ return function(placePath: string, saves)
 			run(source)()
 			side = before
 		end)
+	end
+	-- A client script on its own, for tests that skip the frame loop.
+	function E.client(name)
+		side = "client"
+		return requireModule(game:GetService("StarterPlayer").StarterPlayerScripts.Client:FindFirstChild(name))
 	end
 	function E.startServer()
 		runScript("server", game:GetService("ServerScriptService").Server.Main)

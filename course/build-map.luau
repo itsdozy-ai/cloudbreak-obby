@@ -21,6 +21,12 @@ local THEMES = {
 		under = rgb(134, 92, 62), underMaterial = Enum.Material.Ground,
 		moving = rgb(255, 209, 82),
 	},
+	{ -- The Block
+		name = "THE BLOCK", accent = rgb(255, 84, 170), font = Enum.Font.PermanentMarker,
+		top = rgb(104, 106, 128), topMaterial = Enum.Material.Concrete,
+		under = rgb(150, 70, 58), underMaterial = Enum.Material.Brick,
+		moving = rgb(255, 196, 60),
+	},
 	{ -- Toy Works
 		name = "TOY WORKS", accent = rgb(64, 156, 255),
 		top = rgb(250, 244, 230), topMaterial = Enum.Material.SmoothPlastic,
@@ -38,6 +44,12 @@ local THEMES = {
 		top = rgb(214, 226, 255), topMaterial = Enum.Material.SmoothPlastic,
 		under = rgb(70, 76, 160), underMaterial = Enum.Material.SmoothPlastic,
 		moving = rgb(150, 128, 255),
+	},
+	{ -- Galaxy
+		name = "GALAXY", accent = rgb(196, 112, 255),
+		top = rgb(96, 82, 160), topMaterial = Enum.Material.SmoothPlastic,
+		under = rgb(38, 28, 78), underMaterial = Enum.Material.Slate,
+		moving = rgb(255, 128, 214),
 	},
 }
 
@@ -83,7 +95,7 @@ local function disc(props)
 	return part(props)
 end
 
-local function label(parent, face, text, color, textSize)
+local function label(parent, face, text, color, textSize, font)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Sign"
 	gui.Face = face
@@ -93,7 +105,7 @@ local function label(parent, face, text, color, textSize)
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
 	t.BackgroundTransparency = 1
-	t.FontFace = roblox.Font.fromEnum(Enum.Font.FredokaOne)
+	t.FontFace = roblox.Font.fromEnum(font or Enum.Font.FredokaOne)
 	t.Text = text
 	t.TextColor3 = color
 	t.TextSize = textSize
@@ -130,6 +142,9 @@ local function newStage(index, spec, origin)
 			color = theme.top, material = theme.topMaterial, parent = parent })
 		part({ name = "Base", size = Vector3.new(sx - lip, 1.6, sz - lip), cframe = at(x, y - 1.8, z),
 			color = theme.under, material = theme.underMaterial, parent = parent })
+		-- A lit edge, so every platform reads clearly against the night.
+		part({ name = "Edge", size = Vector3.new(sx + 0.24, 0.22, sz + 0.24), cframe = at(x, y - 1, z), color = theme.accent, material = Enum.Material.Neon,
+			collide = false, shadow = false, parent = parent })
 		node("slab", x, y, z, sx, sz)
 	end
 
@@ -150,7 +165,7 @@ local function newStage(index, spec, origin)
 
 	function s:crumble(x, y, z, sx, sz)
 		part({ name = "CrumblePlatform", size = Vector3.new(sx, 1, sz), cframe = at(x, y - 0.5, z),
-			color = spec.zone == 3 and rgb(214, 160, 96) or rgb(255, 232, 150), material = Enum.Material.Cobblestone,
+			color = spec.zone == 4 and rgb(214, 160, 96) or rgb(255, 232, 150), material = Enum.Material.Cobblestone,
 			parent = parent, tags = { "Crumble" }, attributes = { Delay = 0.8, Return = 2.5 } })
 		node("crumble", x, y, z, sx, sz, { delay = 0.8 })
 	end
@@ -187,10 +202,15 @@ local function newStage(index, spec, origin)
 
 	function s:bouncer(x, y, z, size, height)
 		disc({ name = "Bouncer", height = 1, radius = size / 2, cframe = at(x, y - 0.5, z),
-			color = spec.zone == 1 and rgb(232, 72, 110) or rgb(150, 128, 255), parent = parent,
+			color = spec.zone == 1 and rgb(232, 72, 110) or spec.zone == 2 and rgb(62, 62, 78) or rgb(150, 128, 255), parent = parent,
 			tags = { "Bouncer" }, attributes = { Height = height, Radius = size / 2 } })
 		disc({ name = "BouncerRing", height = 0.1, radius = size / 2 - 1, cframe = at(x, y + 0.02, z), collide = false,
-			color = rgb(255, 246, 230), parent = parent, shadow = false })
+			color = spec.zone == 2 and rgb(24, 24, 32) or rgb(255, 246, 230), parent = parent, shadow = false })
+		if spec.zone == 2 then
+			-- A subwoofer lying on its back.
+			disc({ name = "Woofer", height = 0.14, radius = size / 2 - 2, cframe = at(x, y + 0.03, z), collide = false, color = rgb(196, 200, 216), parent = parent, shadow = false })
+			part({ name = "Cabinet", size = Vector3.new(size + 0.8, 4, size + 0.8), cframe = at(x, y - 3.02, z), color = rgb(30, 30, 40), parent = parent })
+		end
 		disc({ name = "Stem", height = 3, radius = size / 5, cframe = at(x, y - 2.5, z),
 			color = rgb(255, 240, 220), parent = parent })
 		node("bouncer", x, y, z, size, size, { height = height })
@@ -338,7 +358,7 @@ for index = 1, #stages + 1 do
 		local before = points[index - 1]
 		frame = heading(here, here + (here - Vector3.new(before.X, here.Y, before.Z)))
 	end
-	local theme = THEMES[spec and spec.zone or 4]
+	local theme = THEMES[spec and spec.zone or 6]
 
 	local pad = folder(string.format("Checkpoint%02d", index), checkpoints)
 	disc({ name = "Pad", height = 1.6, radius = PAD_RADIUS, cframe = frame * CFrame.new(0, -0.8, 0), color = theme.top, material = theme.topMaterial, parent = pad })
@@ -359,7 +379,7 @@ for index = 1, #stages + 1 do
 		-- Stage sign beside the way out.
 		local sign = part({ name = "StageSign", size = Vector3.new(6, 3, 0.4), cframe = frame * CFrame.new(-8.3, 4.6, -2) * CFrame.Angles(0, math.rad(-148), 0),
 			color = rgb(28, 32, 54), parent = pad })
-		label(sign, Enum.NormalId.Front, index .. "\n" .. spec.name, theme.accent, 48)
+		label(sign, Enum.NormalId.Front, index .. "\n" .. spec.name, theme.accent, 46, theme.font)
 		part({ name = "SignPost", size = Vector3.new(0.5, 3.4, 0.5), cframe = frame * CFrame.new(-8.3, 1.5, -2), color = theme.under, parent = pad })
 
 		-- Gate at the start of each zone.
@@ -368,7 +388,7 @@ for index = 1, #stages + 1 do
 				part({ name = "GatePost", size = Vector3.new(1.6, 13, 1.6), cframe = frame * CFrame.new(side * 6.6, 5, -5.6), color = theme.under, material = theme.underMaterial, parent = pad })
 			end
 			local beam = part({ name = "GateBeam", size = Vector3.new(18, 3.2, 2), cframe = frame * CFrame.new(0, 12.5, -5.6), color = theme.accent, parent = pad })
-			label(beam, Enum.NormalId.Back, theme.name, rgb(28, 32, 54), 110)
+			label(beam, Enum.NormalId.Back, theme.name, rgb(28, 32, 54), 110, theme.font)
 		end
 	end
 
@@ -381,7 +401,7 @@ for index = 1, #stages + 1 do
 	spawn.Transparency = 1
 	spawn:SetAttribute("Stage", index)
 	spawn:SetAttribute("StageName", spec and spec.name or "Finish")
-	spawn:SetAttribute("Zone", spec and spec.zone or 4)
+	spawn:SetAttribute("Zone", spec and spec.zone or 6)
 	spawn:SetAttribute("FallY", here.Y + low - 24)
 	spawn:SetAttribute("Length", spec and dryRun(spec) or 0)
 	spawn:AddTag("Checkpoint")
@@ -408,7 +428,7 @@ local function tree(cframe, size)
 end
 
 local startFrame = heading(points[1], points[2])
-for _, spot in { { 13, 17, 1.3 }, { 7, 27, 1.6 }, { -4, 28, 1.1 }, { 16, 8, 0.9 } } do
+for _, spot in { { 14, 21, 1.3 }, { 6, 29, 1.6 }, { -5, 28, 1.1 } } do
 	tree(startFrame * CFrame.new(spot[1], -0.1, spot[2]), spot[3])
 end
 
@@ -417,8 +437,8 @@ local top = points[#points].Y
 local levels = {}
 do
 	local previous = 20
-	for zone = 1, 4 do
-		local ceiling = zone == 4 and top + 26 or points[zone * 6 + 1].Y + 6
+	for zone = 1, 6 do
+		local ceiling = zone == 6 and top + 26 or points[zone * 6 + 1].Y + 6
 		table.insert(levels, { from = previous, to = ceiling })
 		previous = ceiling
 	end
@@ -426,7 +446,7 @@ end
 for zone, level in levels do
 	local theme = THEMES[zone]
 	local height = level.to - level.from
-	local radius = 21 - zone * 3
+	local radius = 20.5 - zone * 2.2
 	disc({ name = "Spire", height = height, radius = radius, cframe = CFrame.new(0, level.from + height / 2, 0), color = theme.under, material = theme.underMaterial, parent = scenery })
 	disc({ name = "SpireRing", height = 2.4, radius = radius + 3, cframe = CFrame.new(0, level.to, 0), color = theme.top, material = theme.topMaterial, parent = scenery })
 	disc({ name = "SpireGlow", height = 0.8, radius = radius + 3.3, cframe = CFrame.new(0, level.to, 0), color = theme.accent, material = Enum.Material.Neon, collide = false, parent = scenery })
@@ -435,7 +455,14 @@ for zone, level in levels do
 		part({ name = "SpireWindow", size = Vector3.new(2, math.min(6, height * 0.4), 0.6), cframe = CFrame.new(0, level.from + height * 0.5, 0) * turn * CFrame.new(0, 0, -radius), color = theme.accent, material = Enum.Material.Neon, collide = false, parent = scenery })
 	end
 end
-part({ name = "Beacon", shape = Enum.PartType.Ball, size = Vector3.new(16, 16, 16), cframe = CFrame.new(0, top + 36, 0), color = rgb(255, 244, 214), material = Enum.Material.Neon, collide = false, parent = scenery })
+-- A black hole over the summit, with its glowing ring.
+do
+	local hole = CFrame.new(0, top + 46, 0) * CFrame.Angles(math.rad(18), 0, math.rad(12))
+	part({ name = "BlackHole", shape = Enum.PartType.Ball, size = Vector3.new(24, 24, 24), cframe = hole, color = rgb(4, 2, 10), collide = false, shadow = false, parent = scenery })
+	for i, ring in { { 21, rgb(255, 214, 150), 0 }, { 27, rgb(255, 132, 70), 0.35 }, { 34, rgb(206, 70, 190), 0.65 } } do
+		disc({ name = "Accretion", height = 0.9 - i * 0.2, radius = ring[1], cframe = hole, color = ring[2], transparency = ring[3], material = Enum.Material.Neon, collide = false, shadow = false, parent = scenery })
+	end
+end
 part({ name = "SpireBase", shape = Enum.PartType.Ball, size = Vector3.new(52, 52, 52), cframe = CFrame.new(0, 14, 0), color = THEMES[1].under, material = Enum.Material.Ground, parent = scenery })
 disc({ name = "SpireLawn", height = 3, radius = 27, cframe = CFrame.new(0, 21, 0), color = THEMES[1].top, material = Enum.Material.Grass, parent = scenery })
 for i = 1, 7 do
@@ -455,12 +482,89 @@ for i = 1, 34 do
 	local a, r = rng() * 2 * math.pi, outer + 45 + rng() * 170
 	local position = Vector3.new(math.cos(a) * r, 5 + rng() ^ 1.4 * (top - 10), math.sin(a) * r)
 	if clearOfPath(position, 40) then
+		-- Drifts of nebula instead of daytime clouds.
+		local tint = ({ rgb(92, 58, 176), rgb(158, 62, 176), rgb(52, 78, 186), rgb(44, 122, 168) })[i % 4 + 1]
 		for _ = 1, 4 do
 			local size = 14 + rng() * 20
 			part({ name = "Cloud", shape = Enum.PartType.Ball, size = Vector3.new(size, size, size), collide = false, shadow = false,
-				cframe = CFrame.new(position + Vector3.new((rng() - 0.5) * 36, (rng() - 0.5) * 7, (rng() - 0.5) * 24)), color = rgb(255, 255, 255), transparency = 0.12, parent = scenery })
+				cframe = CFrame.new(position + Vector3.new((rng() - 0.5) * 36, (rng() - 0.5) * 7, (rng() - 0.5) * 24)), color = tint, transparency = 0.42, parent = scenery })
 		end
 	end
+end
+
+------------------------------------------------------------------------ space
+
+-- Planets, a spiral galaxy and near stars. The far stars are the sky itself.
+do
+	local space = folder("Space", map)
+	local function ball(name, at, size, color, neon)
+		return part({ name = name, shape = Enum.PartType.Ball, size = Vector3.new(size, size, size), cframe = CFrame.new(at), color = color,
+			material = neon and Enum.Material.Neon or Enum.Material.SmoothPlastic, collide = false, shadow = false, parent = space })
+	end
+	local function out(degrees, distance, height)
+		return Vector3.new(math.cos(math.rad(degrees)) * distance, height, math.sin(math.rad(degrees)) * distance)
+	end
+	-- angle, distance, height, size, colour, stripe colour, ring colour
+	for _, p in {
+		{ 28, 760, 330, 210, rgb(226, 150, 92), rgb(186, 100, 70), rgb(255, 214, 160) },
+		{ 122, 690, 150, 120, rgb(84, 128, 236), rgb(120, 200, 255), nil },
+		{ 205, 820, 420, 170, rgb(170, 84, 214), rgb(228, 130, 240), rgb(208, 170, 255) },
+		{ 292, 640, 60, 90, rgb(224, 84, 96), rgb(255, 146, 120), nil },
+		{ 335, 700, 560, 70, rgb(96, 224, 190), rgb(180, 255, 226), nil },
+	} do
+		local at = out(p[1], p[2], p[3])
+		ball("Planet", at, p[4], p[5])
+		local lean = CFrame.new(at) * CFrame.Angles(math.rad(20), 0, math.rad(p[1] % 40 - 12))
+		for band = -1, 1 do -- cloud bands, just proud of the surface
+			local y = band * p[4] * 0.2
+			disc({ name = "Band", height = p[4] * 0.055, radius = math.sqrt((p[4] / 2) ^ 2 - y ^ 2) * 1.006, cframe = lean * CFrame.new(0, y, 0), color = p[6], collide = false, shadow = false, parent = space })
+		end
+		if p[7] then
+			for i, wide in { 0.78, 0.98 } do
+				disc({ name = "Ring", height = 1.4 - i * 0.4, radius = p[4] * wide, cframe = lean, color = p[7], transparency = 0.35 + i * 0.18, material = Enum.Material.Neon, collide = false, shadow = false, parent = space })
+			end
+		end
+	end
+	-- The galaxy: two arms winding out from a bright core.
+	local centre = CFrame.new(out(165, 900, 470)) * CFrame.Angles(math.rad(58), math.rad(20), math.rad(24))
+	ball("GalaxyCore", centre.Position, 58, rgb(255, 236, 200), true)
+	for arm = 0, 1 do
+		for i = 1, 84 do
+			local t = i / 84
+			local turn, reach = arm * math.pi + t * 3.6 * math.pi / 2 + (rng() - 0.5) * 0.35, 34 + t * 270 + (rng() - 0.5) * 26
+			local at = (centre * CFrame.new(math.cos(turn) * reach, (rng() - 0.5) * 16, math.sin(turn) * reach)).Position
+			local color = t < 0.3 and rgb(255, 214, 178) or t < 0.65 and rgb(236, 130, 226) or rgb(126, 150, 255)
+			ball("GalaxyStar", at, 4 + rng() * 12 * (1.2 - t), color, true)
+		end
+	end
+	for _ = 1, 130 do
+		local at = out(rng() * 360, outer + 150 + rng() * 380, -120 + rng() * (top + 420))
+		ball("Star", at, 0.9 + rng() * 2.4, ({ rgb(255, 255, 255), rgb(190, 214, 255), rgb(255, 224, 186), rgb(236, 190, 255) })[1 + math.floor(rng() * 4)], true)
+	end
+end
+
+------------------------------------------------------------------------ street
+
+local extras = require("./extras")(part, disc, label, rng, THEMES)
+do
+	local taken, frames = {}, {}
+	for _, p in map:GetDescendants() do
+		if p:IsA("BasePart") and p.Name ~= "Cloud" and p.Parent.Name ~= "Space" then
+			local offset = p:HasTag("Mover") and p:GetAttribute("Offset").Magnitude or 0
+			table.insert(taken, { at = p.CFrame.Position, reach = p.Size.Magnitude / 2 + offset })
+		end
+	end
+	for index, spec in stages do
+		if spec.zone == 2 then table.insert(frames, checkpoints:FindFirstChild(string.format("Checkpoint%02d", index)).Spawn.CFrame) end
+	end
+	local built = extras.street(map, frames, startFrame, function(at, radius)
+		for _, t in taken do
+			if (t.at - at).Magnitude < t.reach + radius then return false end
+		end
+		table.insert(taken, { at = at, reach = radius })
+		return true
+	end)
+	assert(built >= 8, "The Block is looking empty: " .. built .. " pieces of scenery")
 end
 
 ----------------------------------------------------- concert and squirrel
@@ -474,14 +578,13 @@ for _, p in map:GetDescendants() do
 		table.insert(obstacles, { at = p.CFrame.Position, wide = p.Size.Magnitude / 2 + offset, tall = p.Size.Magnitude / 2 + offset, cloud = p.Name == "Cloud" })
 	end
 end
-local function clearance(at)
-	local least = 1e9
+local function roomy(at)
 	for _, o in obstacles do
-		if o.at.Y + o.tall > at.Y - 16 and o.at.Y - o.tall < at.Y + 34 then
-			least = math.min(least, (Vector3.new(o.at.X, at.Y, o.at.Z) - at).Magnitude - o.wide - 31)
+		if o.at.Y + o.tall > at.Y - 16 and o.at.Y - o.tall < at.Y + 34 and (Vector3.new(o.at.X, at.Y, o.at.Z) - at).Magnitude - o.wide - 31 <= 6 then
+			return false
 		end
 	end
-	return least
+	return true
 end
 for index = 1, #stages + 1 do
 	local pad = checkpoints:FindFirstChild(string.format("Checkpoint%02d", index)).Spawn
@@ -494,16 +597,15 @@ for index = 1, #stages + 1 do
 		if p.Name == "Arena" and p:GetAttribute("Stage") == index then arena = p.CFrame.Position end
 	end
 	local best, bestCost
-	for forward = 40, 190, 10 do
+	for forward = 40, 200, 10 do
 		for out = 50, 146, 8 do
-			for lift = -6, 30, 6 do
+			for lift = -12, 36, 6 do
 				local at = (frame * CFrame.new(side * out, lift, -forward)).Position
 				local crowded = arena and (Vector3.new(at.X, arena.Y, at.Z) - arena).Magnitude < 80
-				if not crowded and clearance(at) > 6 then
-					local angle, distance = math.deg(math.atan2(out, forward)), math.sqrt(out ^ 2 + forward ^ 2)
-					local cost = math.abs(angle - 33) * 2 + math.abs(distance - 112) + math.abs(lift - 6) * 1.5
-					if not bestCost or cost < bestCost then best, bestCost = at, cost end
-				end
+				local angle, distance = math.deg(math.atan2(out, forward)), math.sqrt(out ^ 2 + forward ^ 2)
+				local cost = math.abs(angle - 33) * 2 + math.abs(distance - 112) + math.abs(lift - 6) * 1.5
+				-- Checking for room is slow, so only for spots that would win.
+				if not crowded and (not bestCost or cost < bestCost) and roomy(at) then best, bestCost = at, cost end
 			end
 		end
 	end
@@ -513,21 +615,21 @@ for index = 1, #stages + 1 do
 	pad:SetAttribute("ShowTurn", math.atan2(best.X - watch.X, best.Z - watch.Z))
 end
 
-local extras = require("./extras")(part, disc, label, rng, THEMES)
-local concert = extras.concert(map)
-local squirrel = extras.squirrel(map)
+extras.concert(map)
+extras.squirrel(map)
 
 ----------------------------------------------------------------------- output
 
 fs.writeDir("build")
 fs.writeFile("build/Map.rbxm", roblox.serializeModel({ map }))
+fs.writeFile("build/Draco.rbxm", roblox.serializeModel({ extras.draco() }))
 
 local out = {}
 for _, p in map:GetDescendants() do
 	if p:IsA("BasePart") then
 		local attributes = {}
 		for k, v in p:GetAttributes() do
-			attributes[k] = (type(v) == "number" or type(v) == "string") and v or { v.X, v.Y, v.Z }
+			attributes[k] = type(v) ~= "userdata" and v or { v.X, v.Y, v.Z }
 		end
 		table.insert(out, {
 			name = p.Name, parent = p.Parent.Name, class = p.ClassName, shape = p.ClassName == "Part" and p.Shape.Name or "Block",
