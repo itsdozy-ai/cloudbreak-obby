@@ -1,12 +1,12 @@
 --!strict
--- The squirrel's plane: where it is and how it flies. Fight.luau decides where
--- it should go and when it shoots.
+-- Mr. Grumbley and his flying lawnmower: where he is and how he flies.
+-- Fight.luau decides where he should go and when he shoots.
 
 local CollectionService = game:GetService("CollectionService")
 
-local Squirrel = {}
+local Villain = {}
 
-type Piece = { part: BasePart, rest: CFrame, joint: string?, index: number, color: Color3 }
+type Piece = { part: BasePart, rest: CFrame, joint: string?, index: number, color: Color3, pilot: boolean }
 
 local model: Instance
 local pieces: { Piece } = {}
@@ -16,16 +16,18 @@ local frame = CFrame.new()
 local bank, aimBlend, flashUntil = 0, 0, 0
 local flashing = false
 local lastFlash = -10
+local jumped: CFrame? = nil -- where he bailed out, once he has
+local jumpedAt = 0
 local smoke: ParticleEmitter
 local fire: ParticleEmitter
 local glow: PointLight
 
-Squirrel.position = Vector3.zero
-Squirrel.velocity = Vector3.zero
-Squirrel.shown = true
+Villain.position = Vector3.zero
+Villain.velocity = Vector3.zero
+Villain.shown = true
 
-function Squirrel.start()
-	model = CollectionService:GetTagged("SquirrelPlane")[1]
+function Villain.start()
+	model = CollectionService:GetTagged("Villain")[1]
 	for _, part in model:GetChildren() do
 		if part:IsA("BasePart") then
 			local piece: Piece = {
@@ -34,6 +36,7 @@ function Squirrel.start()
 				joint = part:GetAttribute("Joint") :: string?,
 				index = (part:GetAttribute("Index") :: number?) or 0,
 				color = part.Color,
+				pilot = part:GetAttribute("Pilot") == true,
 			}
 			table.insert(pieces, piece)
 			table.insert(parts, part)
@@ -88,68 +91,87 @@ function Squirrel.start()
 			end
 		end
 	end
-	Squirrel.show(false)
+	Villain.show(false)
 end
 
-function Squirrel.show(shown: boolean)
-	if Squirrel.shown ~= shown then
-		Squirrel.shown = shown
+local function chute(open: boolean)
+	for _, piece in pieces do
+		if piece.joint == "Chute" then
+			piece.part.Transparency = if open then 0 else 1
+		end
+	end
+end
+
+-- He lets go of the mower and floats off under a parachute, quite unharmed.
+function Villain.bailOut(clock: number)
+	jumped = CFrame.new(Villain.position)
+	jumpedAt = clock
+	chute(true)
+end
+
+function Villain.show(shown: boolean)
+	if Villain.shown ~= shown then
+		Villain.shown = shown
 		model.Parent = if shown then workspace else nil
 		smoke.Enabled = false
+		if jumped then
+			jumped = nil
+			chute(false)
+		end
 	end
 end
 
 -- Jump to a place without flying there.
-function Squirrel.place(position: Vector3)
-	Squirrel.position = position
-	Squirrel.velocity = Vector3.zero
+function Villain.place(position: Vector3)
+	Villain.position = position
+	Villain.velocity = Vector3.zero
 end
 
-function Squirrel.smoking(on: boolean)
+function Villain.smoking(on: boolean)
 	smoke.Enabled = on
 end
 
-function Squirrel.aura(on: boolean)
+function Villain.aura(on: boolean)
 	fire.Enabled = on
 	glow.Enabled = on
 end
 
 -- A blink when he is hit. However fast the shots land, he blinks at most twice
 -- a second, because quick flashing can set off seizures.
-function Squirrel.flash(now: number)
+function Villain.flash(now: number)
 	if now - lastFlash > 0.5 then
 		lastFlash = now
 		flashUntil = now + 0.1
 	end
 end
 
-function Squirrel.muzzle(side: number): Vector3
+function Villain.muzzle(side: number): Vector3
 	local place = frame * muzzles[side].rest
 	return Vector3.new(place.X, place.Y, place.Z)
 end
 
 -- Steer towards a point. `charge` (0 to 1) swells the guns before a shot, and
 -- turns the nose to face the player.
-function Squirrel.fly(target: Vector3, watching: Vector3, charge: number, clock: number, real: number, delta: number, haste: number, tumble: number)
-	local want = (target - Squirrel.position) * haste
+function Villain.fly(target: Vector3, watching: Vector3, charge: number, clock: number, real: number, delta: number, haste: number, tumble: number)
+	local want = (target - Villain.position) * haste
 	if want.Magnitude > 90 then
 		want = want.Unit * 90
 	end
-	local old = Squirrel.velocity
-	Squirrel.velocity = old:Lerp(want, math.min(1, delta * 4))
-	Squirrel.position += Squirrel.velocity * delta
+	local old = Villain.velocity
+	Villain.velocity = old:Lerp(want, math.min(1, delta * 4))
+	Villain.position += Villain.velocity * delta
 
 	-- Look along the flight path when moving, and at the player when aiming.
 	aimBlend += ((if charge > 0 then 1 else 0.25) - aimBlend) * math.min(1, delta * 5)
-	local toPlayer = watching - Squirrel.position
+	local toPlayer = watching - Villain.position
 	toPlayer = if toPlayer.Magnitude > 1 then toPlayer.Unit else Vector3.new(0, 0, -1)
-	local ahead = if Squirrel.velocity.Magnitude > 4 then Squirrel.velocity.Unit else toPlayer
+	local ahead = if Villain.velocity.Magnitude > 4 then Villain.velocity.Unit else toPlayer
 	local look = ahead * (1 - aimBlend) + toPlayer * aimBlend
 	if look.Magnitude < 0.1 or math.abs(look.Unit.Y) > 0.95 then
 		look = Vector3.new(toPlayer.X, 0, toPlayer.Z + 0.01)
 	end
-	local level = CFrame.lookAt(Squirrel.position, Squirrel.position + look)
-	local turning = level:VectorToObjectSpace(Squirrel.velocity - old).X / math.max(delta, 1 / 240)
+	local level = CFrame.lookAt(Villain.position, Villain.position + look)
+	local turning = level:VectorToObjectSpace(Villain.velocity - old).X / math.max(delta, 1 / 240)
 	bank += (math.clamp(turning / 90, -0.7, 0.7) - bank) * math.min(1, delta * 4)
 	frame = level * CFrame.Angles(tumble * 0.4, 0, -bank + tumble * 5)
 
@@ -161,6 +183,12 @@ function Squirrel.fly(target: Vector3, watching: Vector3, charge: number, clock:
 		end
 	end
 
+	local seat = frame
+	if jumped then
+		local time = clock - jumpedAt
+		local sway = math.sin(time * 2.2)
+		seat = jumped * CFrame.new(sway * 2.5, 16 * (1 - math.exp(-time * 4)) - 5 * time, 0) * CFrame.Angles(0, time * 0.7, sway * 0.22)
+	end
 	local places = table.create(#pieces)
 	for i, piece in pieces do
 		local rest = piece.rest
@@ -173,9 +201,9 @@ function Squirrel.fly(target: Vector3, watching: Vector3, charge: number, clock:
 			local size = 0.7 + charge * 1.1
 			piece.part.Size = Vector3.new(size, size, size)
 		end
-		places[i] = frame * rest
+		places[i] = (if piece.pilot then seat else frame) * rest
 	end
 	workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
-return Squirrel
+return Villain

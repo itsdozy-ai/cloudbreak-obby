@@ -1,4 +1,4 @@
--- Plays the squirrel fights through the real scripts with a simulated player
+-- Plays the fights with Mr. Grumbley through the real scripts with a simulated player
 -- who runs, jumps and aims. Give stage numbers to check only those.
 
 local fs = require("@lune/fs")
@@ -12,7 +12,7 @@ local FLAT = Vector3.new(1, 0, 1)
 local JUMP = math.sqrt(2 * 196.2 * 7.2)
 
 local function begin(stage)
-	local E = newEngine(PLACE, { PlayerProgress_v1 = { player_1 = { stage = stage, elapsed = 100, course = 3 } } })
+	local E = newEngine(PLACE, { PlayerProgress_v1 = { player_1 = { stage = stage, elapsed = 100, course = 4 } } })
 	E.startServer()
 	E.join(1, "Fighter")
 	E.step(0.5)
@@ -31,7 +31,7 @@ local function begin(stage)
 		end
 		return full / 3
 	end
-	return E, pads, arena, E.tagged("SquirrelPlane")[1]
+	return E, pads, arena, E.tagged("Villain")[1]
 end
 
 local function lasersIn(E)
@@ -108,7 +108,7 @@ end
 local function roam()
 	-- An ordinary stage without other hazards: he turns up at stage 3, shoots slowly, and can be chased off.
 	local E = begin(2)
-	expect(E.hearts() == nil and E.tagged("SquirrelPlane")[1].Parent == nil, "no squirrel on stage 2")
+	expect(E.hearts() == nil and E.tagged("Villain")[1].Parent == nil, "no Mr. Grumbley on stage 2")
 	local pads, plane
 	E, pads, _, plane = begin(3)
 	expect(plane.Parent ~= nil and E.hearts() == 3, "he is there on stage 3, and the player has three hearts")
@@ -159,7 +159,7 @@ local function bossFight(stage)
 	expect(good.time > 9, "and it is not over in a flash")
 	-- Through the bridge to the next checkpoint.
 	local E = good.E
-	local power = ({ [6] = "Bubble Shield", [12] = "Double Draco", [18] = "Mirror Shield", [24] = "Gold Dracos", [30] = "Drum Mags" })[stage]
+	local power = ({ [6] = "Bubble Shield", [12] = "Double Draco", [18] = "Mirror Shield", [24] = "The Katana", [30] = "Gold Dracos", [36] = "Drum Mags" })[stage]
 	if good.won then
 		E.step(1)
 		E.root().CFrame = good.pads[stage + 1].CFrame + Vector3.new(0, 3, 0)
@@ -226,7 +226,7 @@ if #process.args == 0 or process.args[1] == "roam" then
 	roam()
 	noShortcuts()
 end
-for _, stage in #process.args == 0 and { 6, 12, 18, 24, 30, 36 } or process.args do
+for _, stage in #process.args == 0 and { 6, 12, 18, 24, 30, 36, 42, 48 } or process.args do
 	if tonumber(stage) then bossFight(tonumber(stage)) end
 end
 if failed then process.exit(1) end

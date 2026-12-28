@@ -14,6 +14,7 @@ if not game:IsLoaded() then
 end
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Lines = require(ReplicatedStorage.Shared.Lines)
 local Powers = require(ReplicatedStorage.Shared.Powers)
 local timeText = require(ReplicatedStorage.Shared.TimeText)
 local Ambience = require(script.Parent.Ambience)
@@ -23,10 +24,12 @@ local Fight = require(script.Parent.Fight)
 local Flair = require(script.Parent.Flair)
 local Gun = require(script.Parent.Gun)
 local Hud = require(script.Parent.Hud)
+local Ink = require(script.Parent.Ink)
 local Music = require(script.Parent.Music)
 local Panel = require(script.Parent.Panel)
 local Runner = require(script.Parent.Runner)
 local Show = require(script.Parent.Show)
+local Talk = require(script.Parent.Talk)
 local Ui = require(script.Parent.Ui)
 
 local player = Players.LocalPlayer
@@ -126,6 +129,7 @@ Music.start(player:GetAttribute("Music") ~= false, function(song, genre)
 	end
 end)
 Show.start()
+Ink.start(playerGui)
 switch("Music", "Music", Music.set)
 menu:button("Next song", function()
 	Music.skip()
@@ -207,14 +211,33 @@ end
 
 local lastStage = Runner.stage()
 
+local function opensZone(stage: number): boolean
+	return stage < FINISH and (stage == 1 or zones[stage - 1] ~= zones[stage])
+end
+
 local function announceStage(stage: number)
 	local pad = Runner.pad(stage)
 	local zone = Config.Zones[zones[stage]]
 	local name = pad:GetAttribute("StageName") :: string
-	if stage == 1 or zones[stage - 1] ~= zones[stage] then
+	if opensZone(stage) then
 		name = zone.Name .. "\n" .. name
 	end
 	Hud.announce(name, zone.Accent)
+end
+
+-- Every zone is an episode, with a title card and somebody to say hello.
+local function announceEpisode(stage: number, wait: number)
+	task.delay(wait, function()
+		if Runner.stage() ~= stage then
+			return -- already moved on
+		end
+		local zone = zones[stage]
+		Flair.nameCard("EPISODE " .. zone, Lines.Episodes[zone].Title, Config.Zones[zone].Accent, 2.4)
+		task.wait(1.6)
+		if Runner.stage() == stage then
+			Talk.hello(zone)
+		end
+	end)
 end
 
 local function announcePower(power: Config.Power)
@@ -231,6 +254,7 @@ end
 -- Everything that depends on which checkpoint the player has reached.
 local function enter(stage: number, instant: boolean)
 	Hud.setStage(stage)
+	Ink.setStage(stage)
 	Fight.setStage(stage)
 	Ambience.markCheckpoints(stage)
 	Ambience.setZone(zones[stage], instant)
@@ -259,19 +283,32 @@ local function onStage()
 		else
 			announceStage(stage)
 		end
+		if opensZone(stage) then
+			announceEpisode(stage, if power then 1.9 else 0.6)
+		elseif not power and math.random() < 0.6 then
+			Talk.nice(zones[stage])
+		end
 	end
 end
 player:GetAttributeChangedSignal("Stage"):Connect(onStage)
 
 player:GetAttributeChangedSignal("Beaten"):Connect(showBridges)
 
+player:GetAttributeChangedSignal("Falls"):Connect(function()
+	if ((player:GetAttribute("Falls") :: number?) or 0) > 0 then
+		local stage = Runner.stage()
+		Talk.fell(zones[stage], stage >= Config.Villain.FirstStage and stage < FINISH)
+	end
+end)
+
 Fight.start(function()
 	Show.cheer()
-	Hud.announce("Squirrel down!\nThe bridge is open", Ui.Gold, 3.5)
+	Hud.announce("Grumbley down!\nThe bridge is open", Ui.Gold, 3.5)
 end)
 enter(lastStage, true)
 if lastStage < FINISH then
 	announceStage(lastStage)
+	announceEpisode(lastStage, 1.4)
 end
 
 player.CharacterAdded:Connect(function(character)

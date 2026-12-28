@@ -22,8 +22,9 @@ export type Profile = {
 local Profiles = {}
 
 -- Version 1 had 20 stages. Version 2 added a boss level after every fifth one.
--- Version 3 put The Block after the first six and Galaxy on top.
-local COURSE = 3
+-- Version 3 put The Block after the first six and Galaxy on top. Version 4 put
+-- The Mall after The Block, and The Dojo after Toy Works.
+local COURSE = 4
 
 local store: DataStore?
 do
@@ -80,12 +81,20 @@ function Profiles.load(userId: number): Profile
 	local stage = math.floor(number(data.stage, 1, 1, Config.StageCount + 1))
 	local best = if type(data.best) == "number" then data.best else nil
 	if data.course ~= COURSE then
-		if data.course ~= 2 then
-			stage = math.min(stage + (stage - 1) // 5, 25)
+		if data.course ~= 3 then
+			if data.course ~= 2 then
+				stage = math.min(stage + (stage - 1) // 5, 25)
+			end
+			if stage > 6 then
+				stage += 6 -- anyone who had finished carries on into Galaxy
+			end
 		end
-		if stage > 6 then
-			stage += 6 -- anyone who had finished carries on into Galaxy
+		if stage > 18 then
+			stage += 12
+		elseif stage > 12 then
+			stage += 6
 		end
+		stage = math.min(stage, Config.StageCount + 1)
 		best = nil -- set on a shorter course
 	end
 	return {

@@ -5,6 +5,7 @@ local fs = require("@lune/fs")
 local serde = require("@lune/serde")
 local roblox = require("@lune/roblox")
 local stages = require("./stages")
+local looks = require("./looks")
 
 local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
 local Color3, UDim2, Enum = roblox.Color3, roblox.UDim2, roblox.Enum
@@ -15,8 +16,8 @@ local HAZARD = rgb(255, 62, 36)
 local rng = require("./random")(20)
 
 local THEMES = {
-	{ -- Garden
-		name = "GARDEN", accent = rgb(255, 209, 82),
+	{ -- Cloud Court
+		name = "CLOUD COURT", accent = rgb(255, 209, 82),
 		top = rgb(98, 184, 82), topMaterial = Enum.Material.Grass,
 		under = rgb(134, 92, 62), underMaterial = Enum.Material.Ground,
 		moving = rgb(255, 209, 82),
@@ -27,11 +28,23 @@ local THEMES = {
 		under = rgb(150, 70, 58), underMaterial = Enum.Material.Brick,
 		moving = rgb(255, 196, 60),
 	},
+	{ -- The Mall
+		name = "THE MALL", accent = rgb(176, 255, 92),
+		top = rgb(226, 220, 236), topMaterial = Enum.Material.Marble,
+		under = rgb(88, 78, 132), underMaterial = Enum.Material.SmoothPlastic,
+		moving = rgb(255, 196, 40),
+	},
 	{ -- Toy Works
 		name = "TOY WORKS", accent = rgb(64, 156, 255),
 		top = rgb(250, 244, 230), topMaterial = Enum.Material.SmoothPlastic,
 		under = rgb(48, 110, 214), underMaterial = Enum.Material.SmoothPlastic,
 		moving = rgb(255, 196, 40),
+	},
+	{ -- The Dojo
+		name = "THE DOJO", accent = rgb(255, 176, 206),
+		top = rgb(166, 116, 78), topMaterial = Enum.Material.WoodPlanks,
+		under = rgb(52, 74, 72), underMaterial = Enum.Material.Slate,
+		moving = rgb(255, 214, 120),
 	},
 	{ -- Furnace
 		name = "FURNACE", accent = rgb(255, 150, 60),
@@ -114,13 +127,37 @@ local function label(parent, face, text, color, textSize, font)
 	gui.Parent = parent
 end
 
+-- Dresses up a working part. Moving parts carry their decoration along by
+-- welds; still ones have it standing next to them. `upright` is where the
+-- decoration thinks the middle is, for parts that are lying cylinders.
+local function dress(driver, look, moving, ...)
+	local base = driver.CFrame
+	if driver.Shape == Enum.PartType.Cylinder then base *= UPRIGHT:Inverse() end
+	look(function(name, x, y, z, sx, sy, sz, color, extra)
+		local props = table.clone(extra or {})
+		props.name, props.size, props.color, props.shadow = name, Vector3.new(sx, sy, sz), color, false
+		props.cframe = base * CFrame.new(x, y, z) * (props.turn or CFrame.new())
+		props.collide, props.parent = props.solid == true, moving and driver or driver.Parent
+		local piece = part(props)
+		if moving then
+			piece.Anchored, piece.Massless, piece.CanQuery = false, true, false
+			local weld = Instance.new("Weld")
+			weld.Part0, weld.Part1, weld.C0 = driver, piece, driver.CFrame:ToObjectSpace(piece.CFrame)
+			weld.Parent = piece
+		end
+		return piece
+	end, ...)
+end
+
 ----------------------------------------------------------------------- stages
 
 local report = {} -- what the course checker reads
 
 local function newStage(index, spec, origin)
 	local theme = THEMES[spec.zone]
-	local parent = folder(string.format("%02d %s", index, spec.name), stagesFolder)
+	local parent = Instance.new("Model") -- a model, so the ink outline can wrap it
+	parent.Name = string.format("%02d %s", index, spec.name)
+	parent.Parent = stagesFolder
 	local s = { nodes = {}, hazards = {}, low = 0 }
 
 	local function at(x, y, z)
@@ -149,24 +186,29 @@ local function newStage(index, spec, origin)
 	end
 
 	function s:mover(x, y, z, sx, sz, m)
-		part({ name = "MovingPlatform", size = Vector3.new(sx, 1.4, sz), cframe = at(x, y - 0.7, z),
+		local floor = part({ name = "MovingPlatform", size = Vector3.new(sx, 1.4, sz), cframe = at(x, y - 0.7, z),
 			color = theme.moving, parent = parent, tags = { "Mover" },
 			attributes = { Offset = dir(m.dx or 0, m.dy or 0, m.dz or 0), Period = m.period, Phase = m.phase } })
+		if looks.mover[spec.zone] then dress(floor, looks.mover[spec.zone], true, sx, sz) end
 		node("mover", x, y, z, sx, sz, { dx = m.dx or 0, dy = m.dy or 0, dz = m.dz or 0, period = m.period, phase = m.phase })
 	end
 
 	function s:blink(x, y, z, sx, sz, group)
 		local phase = group == "A" and 0 or 0.5
-		part({ name = "BlinkPlatform" .. group, size = Vector3.new(sx, 1, sz), cframe = at(x, y - 0.5, z),
-			color = group == "A" and rgb(96, 240, 230) or rgb(255, 140, 220), material = Enum.Material.Neon,
+		local color = group == "A" and rgb(96, 240, 230) or rgb(255, 140, 220)
+		local floor = part({ name = "BlinkPlatform" .. group, size = Vector3.new(sx, 1, sz), cframe = at(x, y - 0.5, z),
+			color = color, material = Enum.Material.Neon,
 			parent = parent, tags = { "Blink" }, attributes = { Period = 4, OnTime = 2.5, Phase = phase } })
+		if looks.blink[spec.zone] then dress(floor, looks.blink[spec.zone], true, sx, sz, color) end
 		node("blink", x, y, z, sx, sz, { period = 4, onTime = 2.5, phase = phase })
 	end
 
 	function s:crumble(x, y, z, sx, sz)
-		part({ name = "CrumblePlatform", size = Vector3.new(sx, 1, sz), cframe = at(x, y - 0.5, z),
-			color = spec.zone == 4 and rgb(214, 160, 96) or rgb(255, 232, 150), material = Enum.Material.Cobblestone,
+		local look = looks.crumble[spec.zone]
+		local floor = part({ name = "CrumblePlatform", size = Vector3.new(sx, 1, sz), cframe = at(x, y - 0.5, z),
+			color = look and look.color or rgb(255, 232, 150), material = look and Enum.Material.SmoothPlastic or Enum.Material.Cobblestone,
 			parent = parent, tags = { "Crumble" }, attributes = { Delay = 0.8, Return = 2.5 } })
+		if look then dress(floor, look.dress, true, sx, sz) end
 		node("crumble", x, y, z, sx, sz, { delay = 0.8 })
 	end
 
@@ -201,25 +243,96 @@ local function newStage(index, spec, origin)
 	end
 
 	function s:bouncer(x, y, z, size, height)
-		disc({ name = "Bouncer", height = 1, radius = size / 2, cframe = at(x, y - 0.5, z),
-			color = spec.zone == 1 and rgb(232, 72, 110) or spec.zone == 2 and rgb(62, 62, 78) or rgb(150, 128, 255), parent = parent,
-			tags = { "Bouncer" }, attributes = { Height = height, Radius = size / 2 } })
+		local look = looks.bouncer[spec.zone]
+		local pad = disc({ name = "Bouncer", height = 1, radius = size / 2, cframe = at(x, y - 0.5, z),
+			color = look[1], parent = parent, tags = { "Bouncer" }, attributes = { Height = height, Radius = size / 2 } })
 		disc({ name = "BouncerRing", height = 0.1, radius = size / 2 - 1, cframe = at(x, y + 0.02, z), collide = false,
-			color = spec.zone == 2 and rgb(24, 24, 32) or rgb(255, 246, 230), parent = parent, shadow = false })
-		if spec.zone == 2 then
-			-- A subwoofer lying on its back.
-			disc({ name = "Woofer", height = 0.14, radius = size / 2 - 2, cframe = at(x, y + 0.03, z), collide = false, color = rgb(196, 200, 216), parent = parent, shadow = false })
-			part({ name = "Cabinet", size = Vector3.new(size + 0.8, 4, size + 0.8), cframe = at(x, y - 3.02, z), color = rgb(30, 30, 40), parent = parent })
-		end
+			color = look[2], parent = parent, shadow = false })
+		dress(pad, look[3], false, size)
 		disc({ name = "Stem", height = 3, radius = size / 5, cframe = at(x, y - 2.5, z),
 			color = rgb(255, 240, 220), parent = parent })
 		node("bouncer", x, y, z, size, size, { height = height })
 	end
 
+	-- The part that hurts. With a look for its zone it is invisible, and the
+	-- look is what players see.
+	local function danger(props, look, moving, ...)
+		props.collide, props.color, props.material, props.parent = false, props.color or HAZARD, Enum.Material.Neon, parent
+		props.transparency, props.shadow = look and 1 or 0, false
+		local hit = part(props)
+		if look then dress(hit, look, moving, ...) end
+		return hit
+	end
+
 	function s:hazard(x, y, z, sx, sy, sz)
-		part({ name = "Hazard", size = Vector3.new(sx, sy, sz), cframe = at(x, y, z), collide = false,
-			color = HAZARD, material = Enum.Material.Neon, parent = parent, tags = { "Hazard" } })
+		danger({ name = "Hazard", size = Vector3.new(sx, sy, sz), cframe = at(x, y, z), tags = { "Hazard" } }, looks.bar[spec.zone], false, sx, sy, sz)
 		table.insert(s.hazards, { x = x, y = y, z = z, sx = sx, sy = sy, sz = sz })
+	end
+
+	-- Something heavy on a rope, swinging across the path.
+	function s:swing(x, y, z, m)
+		local length = m.length or 14
+		danger({ name = "Swing", size = Vector3.new(3.4, 3.4, 3.4), cframe = at(x, y + 2.4, z), tags = { "Hazard", "Swinger" },
+			attributes = { Length = length, Degrees = m.degrees or 50, Period = m.period, Phase = m.phase or 0 } }, looks.swing[spec.zone], true, length)
+		table.insert(s.hazards, { swing = true, z = z, period = m.period })
+	end
+
+	-- Something rolling towards you along `length` studs, again and again.
+	function s:roller(x, y, z, length, m)
+		local radius, wide = m.radius or 1.5, m.wide or 5
+		danger({ name = "Roller", size = Vector3.new(wide, radius * 1.8, radius * 1.8), cframe = at(x, y + radius, z), tags = { "Hazard", "Roller" },
+			attributes = { Travel = dir(0, 0, -length), Radius = radius, Speed = m.speed, Phase = m.phase or 0 } }, looks.roller[spec.zone], true, wide, radius)
+		table.insert(s.hazards, { roller = true, z = z })
+	end
+
+	-- A blast out of the floor that comes and goes.
+	function s:jet(x, y, z, m)
+		local look, wide = looks.jet[spec.zone], m.wide or 2.8
+		part({ name = "Blast", shape = Enum.PartType.Cylinder, size = Vector3.new(7, wide, wide), cframe = at(x, y + 3.6, z) * UPRIGHT, collide = false, shadow = false,
+			color = look[1], material = Enum.Material.Neon, transparency = 0.4, parent = parent, tags = { "Hazard", "Jet" },
+			attributes = { Period = m.period or 4, OnTime = m.on or 1.5, Phase = m.phase or 0 } })
+		local floor = part({ name = "Nozzle", size = Vector3.new(0.1, 0.1, 0.1), cframe = at(x, y, z), collide = false, transparency = 1, shadow = false, parent = parent })
+		dress(floor, look[2], false, wide)
+		table.insert(s.hazards, { jet = true, z = z })
+	end
+
+	-- A round floor that turns, with you on it.
+	function s:turntable(x, y, z, radius, speed)
+		local record = spec.zone == 2
+		local floor = disc({ name = "Turntable", height = 1, radius = radius, cframe = at(x, y - 0.5, z), color = record and rgb(26, 24, 32) or theme.top, parent = parent,
+			tags = { "Turntable" }, attributes = { Speed = speed, Radius = radius } })
+		disc({ name = "TurntableRim", height = 0.5, radius = radius + 0.3, cframe = at(x, y - 1.1, z), color = theme.accent, material = Enum.Material.Neon, collide = false, parent = parent })
+		dress(floor, function(add)
+			local flat, lying = Enum.PartType.Cylinder, UPRIGHT
+			if record then
+				for i = 1, 3 do -- grooves, then the label
+					add("Groove", 0, 0.5 + i * 0.01, 0, 0.04, radius * (2 - i * 0.36), radius * (2 - i * 0.36), i % 2 == 0 and rgb(26, 24, 32) or rgb(58, 54, 72), { shape = flat, turn = lying })
+				end
+				add("RecordLabel", 0, 0.56, 0, 0.06, radius * 0.7, radius * 0.7, theme.accent, { shape = flat, turn = lying })
+				add("RecordMark", radius * 0.2, 0.6, 0, radius * 0.2, 0.06, 0.5, rgb(255, 255, 255))
+			end
+			for i = 1, 6 do
+				local a = i * math.pi / 3
+				add("Dot", math.cos(a) * (radius - 1), 0.53, math.sin(a) * (radius - 1), 0.1, 1, 1, i % 2 == 0 and theme.accent or theme.moving, { shape = flat, turn = lying, material = Enum.Material.Neon })
+			end
+		end, true)
+		disc({ name = "TurntableBase", height = 2.6, radius = radius * 0.8, cframe = at(x, y - 2.4, z), color = theme.under, material = theme.underMaterial, parent = parent })
+		node("turntable", x, y, z, radius * 1.4, radius * 2)
+	end
+
+	-- A walkway along the top of a picket fence.
+	function s:fence(x, y, z, sx, sz)
+		s:slab(x, y, z, sx, sz)
+		for i = 0, math.floor(sz / 1.8) do
+			for _, side in { -1, 1 } do
+				part({ name = "Picket", size = Vector3.new(0.24, 4.4, 1.1), cframe = at(x + side * (sx / 2 + 0.2), y - 2.5, z - sz / 2 + 0.7 + i * 1.8), color = rgb(250, 250, 250), collide = false, parent = parent })
+			end
+		end
+	end
+
+	function s:prop(name, x, y, z, turn)
+		local spot = part({ name = "Spot", size = Vector3.new(0.1, 0.1, 0.1), cframe = at(x, y, z) * CFrame.Angles(0, math.rad(turn or 0), 0), collide = false, transparency = 1, shadow = false, parent = parent })
+		dress(spot, looks.prop[name], false)
 	end
 
 	function s:lava(x, y, z, sx, sz)
@@ -228,18 +341,15 @@ local function newStage(index, spec, origin)
 	end
 
 	function s:sweeper(x, y, z, length, speed, startAngle)
-		part({ name = "Sweeper", size = Vector3.new(length, 1.6, 1), collide = false,
-			cframe = at(x, y + 1.2, z) * CFrame.Angles(0, math.rad(startAngle or 0), 0),
-			color = HAZARD, material = Enum.Material.Neon, parent = parent,
-			tags = { "Hazard", "Spinner" }, attributes = { Speed = speed } })
+		danger({ name = "Sweeper", size = Vector3.new(length, 1.6, 1), cframe = at(x, y + 1.2, z) * CFrame.Angles(0, math.rad(startAngle or 0), 0),
+			tags = { "Hazard", "Spinner" }, attributes = { Speed = speed } }, looks.sweeper[spec.zone], true, length)
 		disc({ name = "Hub", height = 3, radius = 1.2, cframe = at(x, y + 1.5, z), color = theme.under, parent = parent })
 	end
 
 	function s:piston(x, y, z, sx, sz, m)
 		local lift, height = 11, 7
-		part({ name = "Piston", size = Vector3.new(sx, height, sz), cframe = at(x, y + 0.2 + height / 2, z), collide = false,
-			color = HAZARD, material = Enum.Material.Neon, parent = parent, tags = { "Hazard", "Mover" },
-			attributes = { Offset = Vector3.new(0, lift, 0), Period = m.period, Phase = m.phase } })
+		danger({ name = "Piston", size = Vector3.new(sx, height, sz), cframe = at(x, y + 0.2 + height / 2, z), tags = { "Hazard", "Mover" },
+			attributes = { Offset = Vector3.new(0, lift, 0), Period = m.period, Phase = m.phase } }, looks.piston[spec.zone], true, sx, height, sz)
 		for _, side in { -1, 1 } do
 			part({ name = "PistonFrame", size = Vector3.new(1.4, 21, 2), cframe = at(x + side * (sx / 2 + 0.9), y + 8.5, z),
 				color = theme.under, material = theme.underMaterial, parent = parent })
@@ -250,9 +360,8 @@ local function newStage(index, spec, origin)
 	end
 
 	function s:slider(x, y, z, m)
-		part({ name = "Slider", size = Vector3.new(2.4, 5, 2.4), cframe = at(x - m.dx / 2, y + 2.7, z), collide = false,
-			color = HAZARD, material = Enum.Material.Neon, parent = parent, tags = { "Hazard", "Mover" },
-			attributes = { Offset = dir(m.dx, 0, 0), Period = m.period, Phase = m.phase } })
+		danger({ name = "Slider", size = Vector3.new(2.4, 5, 2.4), cframe = at(x - m.dx / 2, y + 2.7, z), tags = { "Hazard", "Mover" },
+			attributes = { Offset = dir(m.dx, 0, 0), Period = m.period, Phase = m.phase, Roll = spec.zone == 5 and 300 or nil } }, looks.slider[spec.zone], true)
 		table.insert(s.hazards, { slider = true, z = z, period = m.period, dx = m.dx })
 	end
 
@@ -358,7 +467,7 @@ for index = 1, #stages + 1 do
 		local before = points[index - 1]
 		frame = heading(here, here + (here - Vector3.new(before.X, here.Y, before.Z)))
 	end
-	local theme = THEMES[spec and spec.zone or 6]
+	local theme = THEMES[spec and spec.zone or 8]
 
 	local pad = folder(string.format("Checkpoint%02d", index), checkpoints)
 	disc({ name = "Pad", height = 1.6, radius = PAD_RADIUS, cframe = frame * CFrame.new(0, -0.8, 0), color = theme.top, material = theme.topMaterial, parent = pad })
@@ -401,7 +510,7 @@ for index = 1, #stages + 1 do
 	spawn.Transparency = 1
 	spawn:SetAttribute("Stage", index)
 	spawn:SetAttribute("StageName", spec and spec.name or "Finish")
-	spawn:SetAttribute("Zone", spec and spec.zone or 6)
+	spawn:SetAttribute("Zone", spec and spec.zone or 8)
 	spawn:SetAttribute("FallY", here.Y + low - 24)
 	spawn:SetAttribute("Length", spec and dryRun(spec) or 0)
 	spawn:AddTag("Checkpoint")
@@ -437,8 +546,8 @@ local top = points[#points].Y
 local levels = {}
 do
 	local previous = 20
-	for zone = 1, 6 do
-		local ceiling = zone == 6 and top + 26 or points[zone * 6 + 1].Y + 6
+	for zone = 1, 8 do
+		local ceiling = zone == 8 and top + 26 or points[zone * 6 + 1].Y + 6
 		table.insert(levels, { from = previous, to = ceiling })
 		previous = ceiling
 	end
@@ -446,7 +555,7 @@ end
 for zone, level in levels do
 	local theme = THEMES[zone]
 	local height = level.to - level.from
-	local radius = 20.5 - zone * 2.2
+	local radius = 20.5 - zone * 1.7
 	disc({ name = "Spire", height = height, radius = radius, cframe = CFrame.new(0, level.from + height / 2, 0), color = theme.under, material = theme.underMaterial, parent = scenery })
 	disc({ name = "SpireRing", height = 2.4, radius = radius + 3, cframe = CFrame.new(0, level.to, 0), color = theme.top, material = theme.topMaterial, parent = scenery })
 	disc({ name = "SpireGlow", height = 0.8, radius = radius + 3.3, cframe = CFrame.new(0, level.to, 0), color = theme.accent, material = Enum.Material.Neon, collide = false, parent = scenery })
@@ -555,19 +664,20 @@ do
 		end
 	end
 	for index, spec in stages do
-		if spec.zone == 2 then table.insert(frames, checkpoints:FindFirstChild(string.format("Checkpoint%02d", index)).Spawn.CFrame) end
+		frames[spec.zone] = frames[spec.zone] or {}
+		table.insert(frames[spec.zone], checkpoints:FindFirstChild(string.format("Checkpoint%02d", index)).Spawn.CFrame)
 	end
-	local built = extras.street(map, frames, startFrame, function(at, radius)
+	local built = extras.neighborhood(map, frames, startFrame, function(at, radius)
 		for _, t in taken do
 			if (t.at - at).Magnitude < t.reach + radius then return false end
 		end
 		table.insert(taken, { at = at, reach = radius })
 		return true
 	end)
-	assert(built >= 8, "The Block is looking empty: " .. built .. " pieces of scenery")
+	for zone, count in built do assert(count >= 5, "zone " .. zone .. " is looking empty: " .. count .. " pieces of scenery") end
 end
 
------------------------------------------------------ concert and squirrel
+----------------------------------------------------- concert and villain
 
 -- Pick a spot for the concert beside every stage: out in the open sky, ahead
 -- of the player and to the side, touching nothing.
@@ -591,7 +701,7 @@ for index = 1, #stages + 1 do
 	local frame = pad.CFrame
 	local length = math.max(pad:GetAttribute("Length"), 70)
 	local side = frame.RightVector:Dot(Vector3.new(points[index].X, 0, points[index].Z)) > 0 and 1 or -1
-	-- The squirrel circles a boss arena, so the concert keeps well back from it.
+	-- The villain circles a boss arena, so the concert keeps well back from it.
 	local arena
 	for _, p in map:GetDescendants() do
 		if p.Name == "Arena" and p:GetAttribute("Stage") == index then arena = p.CFrame.Position end
@@ -616,13 +726,14 @@ for index = 1, #stages + 1 do
 end
 
 extras.concert(map)
-extras.squirrel(map)
+extras.villain(map)
 
 ----------------------------------------------------------------------- output
 
 fs.writeDir("build")
 fs.writeFile("build/Map.rbxm", roblox.serializeModel({ map }))
 fs.writeFile("build/Draco.rbxm", roblox.serializeModel({ extras.draco() }))
+fs.writeFile("build/Katana.rbxm", roblox.serializeModel({ extras.katana() }))
 
 local out = {}
 for _, p in map:GetDescendants() do

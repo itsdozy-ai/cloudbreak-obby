@@ -36,6 +36,10 @@ local heartRow: Frame
 local heartParts: { { Frame } } = {}
 local nowPlaying: TextLabel
 local songCount = 0
+local caption: Frame
+local captionWho: TextLabel
+local captionLine: TextLabel
+local captionCount = 0
 local bossCard: Frame
 local bossName: TextLabel
 local bossFill: Frame
@@ -140,13 +144,13 @@ local function buildHearts(root: Frame)
 		Name = "Hearts",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(0.5, -314, 0, 0),
-		Size = UDim2.fromOffset(40 + 46 * Config.Squirrel.Hearts, 64),
+		Size = UDim2.fromOffset(40 + 46 * Config.Villain.Hearts, 64),
 		BackgroundColor3 = Ui.Ink,
 		BackgroundTransparency = 0.2,
 		Visible = false,
 		Parent = root,
 	}, { Ui.corner(22) })
-	for i = 1, Config.Squirrel.Hearts do
+	for i = 1, Config.Villain.Hearts do
 		local shapes = {}
 		for _, shape in { { 13, 25, 20, 0 }, { 27, 25, 20, 0 }, { 20, 32, 20, 45 } } do
 			table.insert(shapes, Ui.create("Frame", {
@@ -188,7 +192,7 @@ local function buildBossBar(root: Frame)
 	bossFill = Ui.create("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(255, 82, 66), Parent = track }, { Ui.corner(8) })
 end
 
--- Arrows at the screen edges that say which way the squirrel is.
+-- Arrows at the screen edges that say which way Mr. Grumbley is.
 local function buildPointers(root: Frame)
 	for _, side in { -1, 1 } do
 		pointers[side] = Ui.text({
@@ -292,6 +296,27 @@ function Hud.start(playerGui: Instance, prompts: { Prompt }, zones: { [number]: 
 	Ui.corner(16).Parent = nowPlaying
 	Ui.create("UIPadding", { PaddingLeft = UDim.new(0, 20), PaddingRight = UDim.new(0, 20), Parent = nowPlaying })
 
+	-- What people say: a thick black panel, like a page out of a comic.
+	caption = Ui.create("Frame", {
+		Name = "Caption",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -112),
+		Size = UDim2.fromOffset(0, 0),
+		AutomaticSize = Enum.AutomaticSize.XY,
+		BackgroundColor3 = Color3.fromRGB(255, 250, 236),
+		Visible = false,
+		Parent = root,
+	}, {
+		Ui.corner(14),
+		Ui.create("UIStroke", { Color = Color3.fromRGB(8, 8, 14), Thickness = 5 }),
+		Ui.create("UIPadding", { PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 24), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 12) }),
+		Ui.create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	captionWho = Ui.text({ Name = "Who", FontFace = Ui.Loud, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 1, Parent = caption })
+	Ui.create("UIStroke", { Color = Color3.fromRGB(8, 8, 14), Thickness = 3, Parent = captionWho })
+	captionLine = Ui.text({ Name = "Line", TextSize = 30, TextColor3 = Color3.fromRGB(24, 22, 34), TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, TextWrapped = true, LayoutOrder = 2, Parent = caption })
+	Ui.create("UISizeConstraint", { MaxSize = Vector2.new(820, math.huge), Parent = captionLine })
+
 	if player:GetAttribute("Saving") == false then
 		Ui.text({
 			Text = "Progress is not saving right now",
@@ -359,6 +384,24 @@ function Hud.song(text: string)
 	end)
 end
 
+-- Somebody has something to say.
+function Hud.say(who: string, line: string, color: Color3)
+	if not Hud.ready then
+		return
+	end
+	captionCount += 1
+	local mine = captionCount
+	captionWho.Text = who
+	captionWho.TextColor3 = color
+	captionLine.Text = line
+	caption.Visible = true
+	task.delay(2.2 + #line * 0.045, function()
+		if mine == captionCount then
+			caption.Visible = false
+		end
+	end)
+end
+
 -- A quick dip that hides the jump back to the checkpoint.
 function Hud.blink()
 	if GuiService.ReducedMotionEnabled then
@@ -393,7 +436,7 @@ function Hud.setBoss(name: string?, share: number)
 	bossFill.Size = UDim2.fromScale(math.clamp(share, 0, 1), 1)
 end
 
--- -1 for left, 1 for right, 0 when the squirrel is in view.
+-- -1 for left, 1 for right, 0 when Mr. Grumbley is in view.
 function Hud.point(side: number)
 	pointers[-1].Visible = side < 0
 	pointers[1].Visible = side > 0

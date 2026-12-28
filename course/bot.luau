@@ -50,11 +50,23 @@ local function prepare(index)
 			local ax, az = flat(p.cframe[4], p.cframe[10])
 			item.angle, item.spin = math.atan2(az, ax), p.has.Spinner and a.Speed or nil
 			-- Seen in this flipped frame, turning about Y runs the other way round.
+			if p.has.Swinger then
+				item.swing, item.degrees, item.period, item.phase = a.Length, a.Degrees, a.Period, a.Phase
+			elseif p.has.Roller then
+				item.dx, item.dz = flat(a.Travel[1], a.Travel[3])
+				item.roll, item.speed, item.phase = math.sqrt(item.dx ^ 2 + item.dz ^ 2), a.Speed, a.Phase
+			elseif p.has.Jet then
+				item.hx, item.hy, item.hz, item.angle = p.size[2] / 2, p.size[1] / 2, p.size[2] / 2, 0
+				item.jet, item.period, item.onTime, item.phase = true, a.Period, a.OnTime, a.Phase
+			end
 			table.insert(hazards, item)
 		elseif p.class == "TrussPart" then
 			table.insert(ladders, item)
 		elseif p.name == "Bouncer" then
 			item.hx, item.hy, item.hz, item.round, item.launch = a.Radius, 0.5, a.Radius, a.Radius, math.sqrt(2 * GRAVITY * a.Height)
+			table.insert(floors, item)
+		elseif p.name == "Turntable" then
+			item.hx, item.hy, item.hz, item.round, item.turn = a.Radius, 0.5, a.Radius, a.Radius, math.rad(a.Speed)
 			table.insert(floors, item)
 		elseif p.name == "Hub" then
 			item.hx, item.hy, item.hz, item.wall = p.size[2] / 2, p.size[1] / 2, p.size[2] / 2, true
@@ -82,6 +94,15 @@ local function prepare(index)
 end
 
 local function at(item, t)
+	if item.swing then
+		local angle = Motion.swing(t, item.period, item.degrees, item.phase)
+		return item.x + math.sin(angle) * item.swing, item.y + (1 - math.cos(angle)) * item.swing, item.z, 0, 0, 0
+	elseif item.roll then
+		local along, height = Motion.roll(t, item.roll, item.speed, item.phase)
+		return item.x + item.dx * along, item.y + height, item.z + item.dz * along, 0, 0, 0
+	elseif item.jet then
+		return item.x, Motion.blink(t, item.period, item.onTime, item.phase) and item.y or -1000, item.z, 0, 0, 0
+	end
 	if not item.period or item.blink then return item.x, item.y, item.z, item.vx or 0, 0, item.vz or 0 end
 	local progress, rate = Motion.slide(t, item.period, item.phase)
 	return item.x + item.dx * progress, item.y + item.dy * progress, item.z + item.dz * progress, item.dx * rate, item.dy * rate, item.dz * rate
@@ -161,6 +182,7 @@ local function solve(index, startTime)
 					z += move[2] * SPEED * dt
 					if floor then
 						local _, _, _, vx, _, vz = at(floor, t)
+						if floor.turn then vx, vz = -floor.turn * (z - floor.z), floor.turn * (x - floor.x) end
 						x += vx * dt
 						z += vz * dt
 						local fx, fy, fz = at(floor, t)

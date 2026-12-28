@@ -117,10 +117,10 @@ function Runner.step(fellRemote: RemoteEvent)
 	local low, high = position.Y - legs - 0.2, position.Y + 1.5
 	local centre = Vector3.new(position.X, (low + high) / 2, position.Z)
 	for _, part in workspace:GetPartBoundsInBox(CFrame.new(centre), Vector3.new(1.4, high - low, 1.4), overlap) do
-		if part:HasTag("Hazard") then
+		if Course.hurts(part) then
 			Runner.fail(fellRemote)
 			return
-		elseif part.CanCollide and position.Y - legs > part.Position.Y then
+		elseif part.CanCollide and part:HasTag("Crumble") and position.Y - legs > part.Position.Y then
 			Course.touchCrumble(part)
 		end
 	end

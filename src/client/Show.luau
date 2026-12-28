@@ -1,6 +1,8 @@
 --!strict
 -- The floating concert: a rapper, a DJ, breakdancers and a crowd that grows as
--- you climb, all moving to whatever Music.luau is playing. The whole stage glides along so it is always in view of the next climb.
+-- you climb, all moving to whatever Music.luau is playing. The whole stage glides
+-- along so it is always in view of the next climb, and every zone has its own set.
+-- It also keeps the neighbours waving.
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
@@ -14,6 +16,7 @@ local Show = {}
 type Limb = { part: BasePart, rest: CFrame, joint: string }
 type Dancer = { home: CFrame, scale: number, zone: number, style: string, offset: number, limbs: { Limb }, shown: boolean }
 type Prop = { part: BasePart, rest: CFrame, index: number }
+type Piece = { prop: Prop, zone: number, solid: number, gui: SurfaceGui? }
 
 local GLIDE = 4 -- seconds to float to the next spot
 
@@ -22,6 +25,10 @@ local props: { Prop } = {} -- things that never move on the stage
 local bars: { Prop } = {}
 local shafts: { Prop } = {}
 local trims: { BasePart } = {}
+local sets: { Piece } = {} -- scenery that belongs to one zone
+local arms: { Prop } = {} -- the neighbours' waving arms
+local shoulders: { [Prop]: CFrame } = {}
+local currentSet = 0
 
 local from, to = CFrame.new(), CFrame.new()
 local glide = 1
@@ -54,11 +61,31 @@ function Show.start()
 				table.insert(bars, prop)
 			elseif figure:HasTag("ShowShaft") then
 				table.insert(shafts, prop)
+			elseif figure:GetAttribute("Set") then
+				table.insert(sets, { prop = prop, zone = figure:GetAttribute("Set") :: number, solid = figure.Transparency, gui = figure:FindFirstChildOfClass("SurfaceGui") })
 			else
 				table.insert(props, prop)
 			end
 			if figure:HasTag("ShowLight") then
 				table.insert(trims, figure)
+			end
+		end
+	end
+	Show.meet()
+end
+
+-- Neighbours stand on the course, so they only need their waving arm moved.
+function Show.meet()
+	for _, neighbour in CollectionService:GetTagged("Neighbour") do
+		local stand = CFrame.new(neighbour:GetAttribute("At") :: Vector3) * CFrame.Angles(0, neighbour:GetAttribute("Turn") :: number, 0)
+		local size = neighbour:GetAttribute("Scale") :: number
+		for _, part in neighbour:GetChildren() do
+			if part:IsA("BasePart") and part:GetAttribute("Joint") == "ArmL" then
+				local prop: Prop = { part = part, rest = part.CFrame, index = neighbour:GetAttribute("Zone") :: number }
+				local shoulder = stand * CFrame.new(-1.43 * size, 3.85 * size, 0)
+				prop.rest = shoulder:ToObjectSpace(part.CFrame)
+				shoulders[prop] = shoulder
+				table.insert(arms, prop)
 			end
 		end
 	end
@@ -78,6 +105,16 @@ function Show.setStage(pad: BasePart, zone: number, instant: boolean)
 	end
 	for _, trim in trims do
 		trim.Color = Config.Zones[zone].Accent
+	end
+	if zone ~= currentSet then
+		currentSet = zone
+		for _, piece in sets do
+			local here = piece.zone == zone
+			piece.prop.part.Transparency = if here then piece.solid else 1
+			if piece.gui then
+				piece.gui.Enabled = here
+			end
+		end
 	end
 	for _, dancer in dancers do
 		local shown = dancer.zone <= zone
@@ -147,6 +184,16 @@ function Show.step(delta: number)
 	if moving then
 		for _, prop in props do
 			put(prop.part, base * prop.rest)
+		end
+		for _, piece in sets do
+			if piece.zone == currentSet then
+				put(piece.prop.part, base * piece.prop.rest)
+			end
+		end
+	end
+	for _, arm in arms do
+		if arm.index == currentSet then
+			put(arm.part, shoulders[arm] * CFrame.Angles(math.rad(10), 0, math.rad(-150 + 18 * math.sin(clock * 6))) * arm.rest)
 		end
 	end
 	for _, dancer in dancers do

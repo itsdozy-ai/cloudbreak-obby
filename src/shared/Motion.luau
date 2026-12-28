@@ -31,4 +31,23 @@ function Motion.loop(t: number, length: number, speed: number, phase: number): n
 	return (t * speed / length + phase) % 1
 end
 
+-- Something rolling one way over and over: it drops in at the start, rolls the
+-- length, and falls off the end. Returns how far along it is (-0.5 to 0.5) and
+-- how high above the floor.
+function Motion.roll(t: number, length: number, speed: number, phase: number): (number, number)
+	local along = Motion.loop(t, length, speed, phase)
+	local height = 0
+	if along < 0.1 then
+		height = 26 * (1 - along / 0.1) ^ 2
+	elseif along > 0.92 then
+		height = -30 * ((along - 0.92) / 0.08) ^ 2
+	end
+	return along - 0.5, height
+end
+
+-- Angle in radians of something hanging and swinging.
+function Motion.swing(t: number, period: number, degrees: number, phase: number): number
+	return math.rad(degrees) * math.sin(2 * math.pi * ((t / period + phase) % 1))
+end
+
 return Motion

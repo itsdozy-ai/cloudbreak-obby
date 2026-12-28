@@ -12,7 +12,7 @@ local BODY = 5.2 -- standing height
 local COMFORT = 0.85 -- use at most this much of the theoretical reach
 
 local course = serde.decode("json", fs.readFile("build/map.json"))
-local failures, tightest = {}, {}
+local failures, tightest, moving = {}, {}, 0
 
 local function reach(launchHeight, rise)
 	if rise >= launchHeight then return 0 end
@@ -101,6 +101,9 @@ for index, stage in course.stages do
 			if open < need * 1.6 then
 				table.insert(failures, string.format("Stage %d piston at z=%d: open %.2f s, needs %.2f s", index, h.z, open, need * 1.6))
 			end
+		elseif h.swing or h.roller or h.jet then
+			-- Timed with the bot instead (course/bot.luau).
+			moving += 1
 		elseif h.sy then
 			-- Low bars you jump over: time spent above the bar, against its depth.
 			local top = 0
@@ -125,4 +128,4 @@ if #failures > 0 then
 	for _, f in failures do print("  " .. f) end
 	process.exit(1)
 end
-print(string.format("\nAll %d hops across %d stages are reachable.", #tightest, #course.stages))
+print(string.format("\nAll %d hops across %d stages are reachable. %d swinging, rolling and blasting things are left to the bot.", #tightest, #course.stages, moving))

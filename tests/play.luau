@@ -30,7 +30,7 @@ local player = E.player
 local pads = {}
 for _, pad in E.tagged("Checkpoint") do pads[pad:GetAttribute("Stage")] = pad end
 local function stand(stage) E.root().CFrame = pads[stage].CFrame + Vector3.new(0, 3, 0) end
-local BOSSES = { [6] = true, [12] = true, [18] = true, [24] = true, [30] = true, [36] = true }
+local BOSSES = { [6] = true, [12] = true, [18] = true, [24] = true, [30] = true, [36] = true, [42] = true, [48] = true }
 local function passBoss(stage)
 	-- The fights themselves are played in fight.luau.
 	if BOSSES[stage] then
@@ -121,6 +121,10 @@ expect(player:GetAttribute("Stage") == 1, "checkpoints cannot be skipped")
 
 -- Every hazard on the course sends you back
 for _, hazard in E.tagged("Hazard") do
+	if hazard:HasTag("Jet") then -- wait for it to go off
+		local waited = 0
+		while hazard.Transparency == 1 and waited < 400 do E.step(1 / 60); waited += 1 end
+	end
 	stand(1)
 	E.step(0.3)
 	local falls = player:GetAttribute("Falls")
@@ -250,14 +254,14 @@ expect(player:GetAttribute("Stage") == 12 and near(E.root().__Position, pads[12]
 local resumed = 1.79e9 + E.now - player:GetAttribute("RunStart")
 expect(resumed >= saved.elapsed and resumed < saved.elapsed + 3, "with the timer where it was")
 
-for stage = 13, 37 do
+for stage = 13, 49 do
 	E.step(stage > 30 and 14 or 8)
 	passBoss(stage - 1)
 	stand(stage)
 	E.step(0.3)
 	expect(player:GetAttribute("Stage") == stage, "reached stage " .. stage)
 	local character = E.player.__Character
-	expect((character:FindFirstChild("DracoLeft") ~= nil) == (stage < 37), "a second Draco from stage 13 until the finish (now " .. stage .. ")")
+	expect((character:FindFirstChild("DracoLeft") ~= nil) == (stage < 49), "a second Draco from stage 13 until the finish (now " .. stage .. ")")
 	if stage == 24 or stage == 25 then
 		expect((character.Draco.Receiver.Color.B < 0.25) == (stage == 25), "they turn gold at stage 25 (now " .. stage .. ")")
 	end
@@ -301,7 +305,7 @@ E.step(0.5)
 expect(serde.encode("json", saves.PlayerProgress_v1) == copy, "a failed load never overwrites a save")
 
 -- Saves from the 20-stage and 24-stage courses move to the same place on this one
-for _, move in { { nil, 1, 1 }, { nil, 5, 5 }, { nil, 6, 13 }, { nil, 12, 20 }, { nil, 20, 29 }, { nil, 21, 31 }, { 2, 6, 6 }, { 2, 7, 13 }, { 2, 24, 30 }, { 2, 25, 31 } } do
+for _, move in { { nil, 1, 1 }, { nil, 5, 5 }, { nil, 6, 19 }, { nil, 12, 32 }, { nil, 20, 41 }, { nil, 21, 43 }, { 2, 6, 6 }, { 2, 7, 19 }, { 2, 24, 42 }, { 2, 25, 43 }, { 3, 12, 12 }, { 3, 13, 19 }, { 3, 18, 24 }, { 3, 19, 31 }, { 3, 37, 49 } } do
 	local course, old, new = move[1], move[2], move[3]
 	E = newEngine(PLACE, { PlayerProgress_v1 = { player_9 = { stage = old, elapsed = 50, best = 90, wins = 1, course = course } } })
 	E.startServer()
@@ -326,7 +330,7 @@ expect(E.root() ~= nil, "the game runs in Studio before it is published")
 expect(not E.gui.Hud.Root.Prompts.Fire.Visible, "no fire button before the Draco is unlocked")
 
 -- Touch buttons for the powers
-E = newEngine(PLACE, { PlayerProgress_v1 = { player_7 = { stage = 14, elapsed = 50, course = 3 } } })
+E = newEngine(PLACE, { PlayerProgress_v1 = { player_7 = { stage = 14, elapsed = 50, course = 4 } } })
 E.screen = roblox.Vector2.new(844, 332)
 E.game:GetService("GuiService").__ViewportDisplaySize = Enum.DisplaySize.Small
 E.game:GetService("UserInputService").__PreferredInput = Enum.PreferredInput.Touch

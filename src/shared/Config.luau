@@ -3,7 +3,7 @@
 
 local Config = {}
 
-Config.StageCount = 36 -- the finish is checkpoint StageCount + 1
+Config.StageCount = 48 -- the finish is checkpoint StageCount + 1
 
 -- Checkpoints
 Config.CheckpointRadius = 9.5
@@ -15,7 +15,7 @@ Config.MaxAverageSpeed = 32
 
 -- Saving
 Config.SaveKey = "PlayerProgress_v1"
-Config.BoardKey = "FastestRuns_v3" -- v3: the 36-stage course
+Config.BoardKey = "FastestRuns_v4" -- v4: the 48-stage course
 Config.AutosaveSeconds = 120
 Config.BoardRefreshSeconds = 90
 Config.BoardSize = 10
@@ -58,8 +58,9 @@ Config.Powers = {
 	{ Key = "Nova", Name = "Nova Burst", Stage = 10, Hint = "Land shots to charge it, then unleash it" },
 	{ Key = "Double", Name = "Double Draco", Stage = 13, Hint = "One in each hand" },
 	{ Key = "Mirror", Name = "Mirror Shield", Stage = 19, Hint = "Your shield sends lasers back at him" },
-	{ Key = "Gold", Name = "Gold Dracos", Stage = 25, Hint = "Every shot hits twice as hard" },
-	{ Key = "Drum", Name = "Drum Mags", Stage = 31, Hint = "A hundred rounds before you reload" },
+	{ Key = "Katana", Name = "The Katana", Stage = 25, Hint = "Your Nova Burst is now a Nova Slash" },
+	{ Key = "Gold", Name = "Gold Dracos", Stage = 31, Hint = "Every shot hits twice as hard" },
+	{ Key = "Drum", Name = "Drum Mags", Stage = 37, Hint = "A hundred rounds before you reload" },
 } :: { Power }
 
 Config.Draco = {
@@ -73,14 +74,16 @@ Config.Draco = {
 	AimHelp = 20, -- degrees; aim this close to him and the shots go his way
 	NovaShots = 45, -- hits that fill the Nova Burst
 	NovaShare = 0.14, -- how much of a boss one Nova Burst takes
+	SlashShare = 0.18, -- the same, once you have the Katana
 }
 
-Config.Squirrel = {
+Config.Villain = {
+	Name = "Mr. Grumbley",
 	FirstStage = 3, -- he shows up here
 	Hearts = 3,
 	MercySeconds = 1.5, -- nothing hurts for this long after a hit
 	LaserSpeed = 21, -- players run at 16
-	Gaps = { 4.6, 4.4, 4.2, 3.9, 3.6, 3.3 }, -- seconds between shots in each zone
+	Gaps = { 4.6, 4.4, 4.3, 4.2, 4, 3.8, 3.6, 3.3 }, -- seconds between shots in each zone
 	ChargeSeconds = 0.8, -- his guns glow this long before a shot
 	FirstShotDelay = 2.5,
 	ChaseHits = 14, -- hits that chase him off, outside boss levels
@@ -98,22 +101,26 @@ Config.Squirrel = {
 -- Boss levels, by stage number. Moves are Shot, Fan, Burst, Sweep and Meteor.
 export type Boss = { Name: string, Title: string, Hits: number, Gap: number, LaserSpeed: number, Orbit: number, Moves: { string } }
 Config.Bosses = {
-	[6] = { Name = "Captain Acorn", Title = "The red baron of the garden", Hits = 60, Gap = 2.6, LaserSpeed = 23, Orbit = 0.4, Moves = { "Shot" } },
-	[12] = { Name = "MC Acorn", Title = "King of The Block", Hits = 90, Gap = 2.7, LaserSpeed = 24, Orbit = 0.5, Moves = { "Shot", "Fan", "Shot", "Sweep" } },
-	[18] = { Name = "Captain Acorn", Title = "Back with bigger guns", Hits = 200, Gap = 2.7, LaserSpeed = 25, Orbit = 0.55, Moves = { "Fan", "Sweep", "Burst" } },
-	[24] = { Name = "Captain Acorn", Title = "Furnace mode", Hits = 250, Gap = 2.7, LaserSpeed = 25, Orbit = 0.6, Moves = { "Meteor", "Fan", "Sweep", "Burst" } },
-	[30] = { Name = "Commander Acorn", Title = "Above the clouds", Hits = 560, Gap = 2.6, LaserSpeed = 26, Orbit = 0.65, Moves = { "Burst", "Meteor", "Fan", "Sweep" } },
-	[36] = { Name = "Acorn the Dragon", Title = "Final form", Hits = 800, Gap = 2.5, LaserSpeed = 26, Orbit = 0.7, Moves = { "Meteor", "Burst", "Fan", "Meteor", "Sweep", "Fan" } },
+	[6] = { Name = "Mr. Grumbley", Title = "President of the homeowners' association", Hits = 60, Gap = 2.6, LaserSpeed = 23, Orbit = 0.4, Moves = { "Shot" } },
+	[12] = { Name = "Inspector Grumbley", Title = "He has a decibel meter", Hits = 90, Gap = 2.7, LaserSpeed = 24, Orbit = 0.5, Moves = { "Shot", "Fan", "Shot", "Sweep" } },
+	[18] = { Name = "Manager Grumbley", Title = "No refunds, no music", Hits = 200, Gap = 2.7, LaserSpeed = 25, Orbit = 0.55, Moves = { "Fan", "Sweep", "Burst" } },
+	[24] = { Name = "Professor Grumbley", Title = "These toys are too loud", Hits = 250, Gap = 2.7, LaserSpeed = 25, Orbit = 0.6, Moves = { "Meteor", "Fan", "Sweep", "Burst" } },
+	[30] = { Name = "Master Grumbley", Title = "Black belt in complaining", Hits = 320, Gap = 2.7, LaserSpeed = 25, Orbit = 0.6, Moves = { "Burst", "Sweep", "Fan", "Sweep" } },
+	[36] = { Name = "Red-Hot Grumbley", Title = "Steam is coming out of his ears", Hits = 600, Gap = 2.6, LaserSpeed = 26, Orbit = 0.65, Moves = { "Meteor", "Burst", "Fan", "Sweep" } },
+	[42] = { Name = "Captain Grumbley", Title = "He bought the hat himself", Hits = 720, Gap = 2.6, LaserSpeed = 26, Orbit = 0.65, Moves = { "Burst", "Meteor", "Fan", "Sweep" } },
+	[48] = { Name = "Galactic Grumbley", Title = "The final citation", Hits = 900, Gap = 2.5, LaserSpeed = 26, Orbit = 0.7, Moves = { "Meteor", "Burst", "Fan", "Meteor", "Sweep", "Fan" } },
 } :: { [number]: Boss }
 
 -- Sky and light for each zone. It is always night; the glow changes colour as
 -- players climb. Keep ClockTime under 5 so the sun stays down.
 Config.Zones = {
-	{ Name = "Garden", Accent = Color3.fromRGB(255, 209, 82), ClockTime = 0, Ambient = Color3.fromRGB(104, 112, 160), Haze = Color3.fromRGB(52, 58, 140), Density = 0.2 },
-	{ Name = "The Block", Accent = Color3.fromRGB(255, 84, 170), ClockTime = 0.6, Ambient = Color3.fromRGB(126, 98, 154), Haze = Color3.fromRGB(122, 44, 138), Density = 0.22 },
-	{ Name = "Toy Works", Accent = Color3.fromRGB(94, 172, 255), ClockTime = 1.2, Ambient = Color3.fromRGB(102, 116, 172), Haze = Color3.fromRGB(40, 76, 166), Density = 0.2 },
-	{ Name = "Furnace", Accent = Color3.fromRGB(255, 150, 60), ClockTime = 1.8, Ambient = Color3.fromRGB(142, 98, 112), Haze = Color3.fromRGB(150, 52, 66), Density = 0.24 },
-	{ Name = "Stratosphere", Accent = Color3.fromRGB(96, 240, 230), ClockTime = 2.4, Ambient = Color3.fromRGB(100, 126, 168), Haze = Color3.fromRGB(32, 100, 146), Density = 0.18 },
+	{ Name = "Cloud Court", Accent = Color3.fromRGB(255, 209, 82), ClockTime = 0, Ambient = Color3.fromRGB(104, 112, 160), Haze = Color3.fromRGB(52, 58, 140), Density = 0.2 },
+	{ Name = "The Block", Accent = Color3.fromRGB(255, 84, 170), ClockTime = 0.5, Ambient = Color3.fromRGB(126, 98, 154), Haze = Color3.fromRGB(122, 44, 138), Density = 0.22 },
+	{ Name = "The Mall", Accent = Color3.fromRGB(176, 255, 92), ClockTime = 0.9, Ambient = Color3.fromRGB(118, 124, 160), Haze = Color3.fromRGB(44, 96, 120), Density = 0.2 },
+	{ Name = "Toy Works", Accent = Color3.fromRGB(94, 172, 255), ClockTime = 1.3, Ambient = Color3.fromRGB(102, 116, 172), Haze = Color3.fromRGB(40, 76, 166), Density = 0.2 },
+	{ Name = "The Dojo", Accent = Color3.fromRGB(255, 176, 206), ClockTime = 1.7, Ambient = Color3.fromRGB(132, 108, 144), Haze = Color3.fromRGB(132, 56, 104), Density = 0.22 },
+	{ Name = "Furnace", Accent = Color3.fromRGB(255, 150, 60), ClockTime = 2.1, Ambient = Color3.fromRGB(142, 98, 112), Haze = Color3.fromRGB(150, 52, 66), Density = 0.24 },
+	{ Name = "Stratosphere", Accent = Color3.fromRGB(96, 240, 230), ClockTime = 2.5, Ambient = Color3.fromRGB(100, 126, 168), Haze = Color3.fromRGB(32, 100, 146), Density = 0.18 },
 	{ Name = "Galaxy", Accent = Color3.fromRGB(196, 112, 255), ClockTime = 3, Ambient = Color3.fromRGB(120, 100, 178), Haze = Color3.fromRGB(84, 36, 150), Density = 0.16 },
 }
 
