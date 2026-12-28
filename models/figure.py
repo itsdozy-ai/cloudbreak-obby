@@ -189,13 +189,15 @@ def split(v, f, share, rest, n):
                 under(out, reachable & (s > 0), n, s / 0.05, 2.0)
                 cap(out, reachable & (s > 0), p, axis, s, r)
         elif stem == "Body":
-            legs = share[:, J["LegL"]] + share[:, J["LegR"]] + share[:, J["ShinL"]] + share[:, J["ShinR"]]
+            legs = sum(share[:, J[k]] for k in ("LegL", "LegR", "ShinL", "ShinR", "FootL", "FootR"))
             up = rest.at["Chest"][1]
             arms = sum(share[:, J[k]] for k in ("ArmL", "ArmR", "ForeL", "ForeR", "HandL", "HandR"))
-            keep = (legs < 0.86) & (arms < 0.2) & (v[:, 1] < up + 0.14)
+            keep = (legs < 0.93) & (arms < 0.2) & (v[:, 1] < up + 0.14)
             reachable = (arms < 0.3) & (legs < 0.995)
             under(out, v[:, 1] > up, n, (v[:, 1] - up) / 0.05, 1.6)
             under(out, legs > 0.5, n, (legs - 0.5) / 0.1)
+            for side in "LR":
+                keep &= stump(out, v, p_d=heads(rest, "Leg" + side), mine=sum(share[:, J[k + side]] for k in ("Leg", "Shin", "Foot")), reachable=reachable)
         elif stem == "Chest":
             arms = sum(share[:, J[k]] for k in ("ArmL", "ArmR", "ForeL", "ForeR", "HandL", "HandR"))
             low = rest.at["Chest"][1]
@@ -204,17 +206,7 @@ def split(v, f, share, rest, n):
             under(out, arms > 0.5, n, (arms - 0.5) / 0.1)
             # The stump left at each shoulder is a ball too, a little inside the sleeve.
             for side in "LR":
-                mine = sum(share[:, J[k + side]] for k in ("Arm", "Fore", "Hand"))
-                p, d = heads(rest, "Arm" + side)
-                s = (v - p) @ d
-                off = (v - p) - s[:, None] * d
-                far = np.linalg.norm(off, axis=1)
-                ring = (mine > 0.6) & (np.abs(s - 0.12) < 0.10)
-                r = (np.percentile(far[ring], 60) if ring.sum() > 5 else 0.2)
-                keep &= ~((mine > 0.5) & (s > r * 0.8))
-                stump = (mine > 0.5) & (s > 0) & reachable
-                ball = np.sqrt(np.clip(r * r - np.clip(s, 0, r) ** 2, 0, None)) * 0.9
-                out[stump] = (p + np.clip(s, 0, r)[:, None] * d + off * (np.minimum(far, ball) / np.maximum(far, 1e-6))[:, None])[stump]
+                keep &= stump(out, v, p_d=heads(rest, "Arm" + side), mine=sum(share[:, J[k + side]] for k in ("Arm", "Fore", "Hand")), reachable=reachable)
         else:
             keep = share[:, J["Head"]] > 0.02
         # Whole triangles only, a little past the joint, so no gaps can open.
@@ -222,6 +214,20 @@ def split(v, f, share, rest, n):
         if len(faces):
             used, back = np.unique(faces, return_inverse=True)
             yield joint, out[used], back.reshape(-1, 3), used
+
+
+def stump(out, v, p_d, mine, reachable):
+    """Ends the trunk in a ball where a limb starts. Says which corners to keep."""
+    p, d = p_d
+    s = (v - p) @ d
+    off = (v - p) - s[:, None] * d
+    far = np.linalg.norm(off, axis=1)
+    ring = (mine > 0.6) & (np.abs(s - 0.12) < 0.10)
+    r = np.percentile(far[ring], 60) if ring.sum() > 5 else 0.2
+    end = (mine > 0.5) & (s > 0) & reachable
+    ball = np.sqrt(np.clip(r * r - np.clip(s, 0, r) ** 2, 0, None)) * 0.9
+    out[end] = (p + np.clip(s, 0, r)[:, None] * d + off * (np.minimum(far, ball) / np.maximum(far, 1e-6))[:, None])[end]
+    return ~((mine > 0.5) & (s > r * 0.8))
 
 
 def reach(ring, p, axis):
