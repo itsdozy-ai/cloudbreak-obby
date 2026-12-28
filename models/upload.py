@@ -1,17 +1,28 @@
 """Uploads packs to Roblox as private models and notes their numbers in ids.json.
 
     python upload.py <folder with the packs> <pack> [<pack> ...]
+    python upload.py --looked <folder with the packs> <pack> [<pack> ...]
+
+Nothing goes up until somebody has looked at its pictures. The first command stops
+at a new picture and saves it, with a copy that brings out faint writing, in
+<folder>/look. Web addresses, brand names and phone numbers get the account banned,
+even in a corner nobody sees in the game. The second command says they are fine.
 
 The key is not kept here: requests go out through a proxy that adds it. To run
 this elsewhere, set ROBLOX_KEY to a key that may write assets. ROBLOX_USER is the
 number of the account that owns the game.
 """
 import hashlib
+import io
 import json
 import os
+import struct
 import subprocess
 import sys
 import time
+
+import numpy as np
+from PIL import Image, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OWNER = os.environ.get("ROBLOX_USER", "")  # whose account the models go on
@@ -25,6 +36,38 @@ def ask(*args):
         return json.loads(out.stdout)
     except ValueError:
         return {"problem": (out.stdout + out.stderr)[:400]}
+
+
+def pictures(path):
+    """Every picture in a .glb, by the hash of what it shows."""
+    raw = open(path, "rb").read()
+    size = struct.unpack("<I", raw[12:16])[0]
+    book, rest = json.loads(raw[20:20 + size]), raw[28 + size:]
+    found = {}
+    for image in book.get("images", []):
+        view = book["bufferViews"][image["bufferView"]]
+        start = view.get("byteOffset", 0)
+        im = Image.open(io.BytesIO(rest[start:start + view["byteLength"]])).convert("RGB")
+        found[hashlib.sha256(im.tobytes()).hexdigest()[:16]] = im
+    return found
+
+
+def faint(im):
+    """The same picture with light and shade evened out, so faint writing shows."""
+    gray = im.convert("L")
+    a, soft = (np.asarray(x).astype(float) for x in (gray, gray.filter(ImageFilter.GaussianBlur(8))))
+    return Image.fromarray(np.clip(128 + (a - soft) * 5, 0, 255).astype("uint8"))
+
+
+def unseen(folder, name, seen):
+    new = {k: im for k, im in pictures(os.path.join(folder, name + ".glb")).items() if k not in seen}
+    os.makedirs(os.path.join(folder, "look"), exist_ok=True)
+    for k, im in new.items():
+        both = Image.new("RGB", (im.width * 2, im.height))
+        both.paste(im, (0, 0))
+        both.paste(faint(im), (im.width, 0))
+        both.save(os.path.join(folder, "look", name + "-" + k + ".png"))
+    return list(new)
 
 
 def upload(folder, name, ids):
@@ -56,5 +99,16 @@ def upload(folder, name, ids):
 if __name__ == "__main__":
     book = os.path.join(HERE, "ids.json")
     known = json.load(open(book)) if os.path.exists(book) else {}
-    for pack in sys.argv[2:]:
-        upload(sys.argv[1], pack, known)
+    list_ = os.path.join(HERE, "looked.json")
+    seen = json.load(open(list_)) if os.path.exists(list_) else []
+    looked = sys.argv[1] == "--looked"
+    folder, *packs = sys.argv[2 if looked else 1:]
+    for pack in packs:
+        new = unseen(folder, pack, seen)
+        if looked:
+            seen = sorted({*seen, *new})
+            json.dump(seen, open(list_, "w"), indent=1)
+        elif new:
+            print(pack, "has", len(new), "pictures nobody has looked at. They are in", os.path.join(folder, "look"))
+        else:
+            upload(folder, pack, known)

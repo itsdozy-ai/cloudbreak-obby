@@ -23,9 +23,10 @@ Each makes a `.glb` to upload and a `.json` that says where every piece belongs.
 
 ## Putting them in the game
 
+1. Look at every picture first. `upload.py` stops at new ones and saves them, with faint writing brought out, in `out/look`. One of the free uniforms had its maker's web address in a corner, and that got the account banned for a day. When they are clean, `python upload.py --looked out ...` says so. Upload a pack or two at a time.
 1. `python upload.py out kyree damari mike raman officera officerb officerc neighbor driver cars town`. The key needs the assets permission, read and write. `ROBLOX_USER` is the number of the account that owns the game. The models stay private to that account.
-2. `python to_game.py out` writes `src/server/Packs.json`.
-3. Build the game. `src/server/Models.luau` loads the packs when a server starts and swaps them in.
+1. `python to_game.py out` writes `src/server/Packs.json`.
+1. Build the game. `src/server/Models.luau` loads the packs when a server starts and swaps them in.
 
 ## How people move
 

@@ -727,7 +727,12 @@ def police(name, tone, body, face, skin, hair=None, faces=("Rest", "Ah", "Blink"
     a[belt] = 0.05 + 0.05 * noise((1024, 1024), 4, 6, 1)[belt][:, None]
     patch = on & (np.hypot((place[..., 1] - p.rest.at["ArmL"][1] + 0.26) / 0.085, (place[..., 2] - p.rest.at["ArmL"][2]) / 0.075) < 1) & (np.abs(facing[..., 0]) > 0.6) & (np.abs(place[..., 0]) > 0.4)
     a[patch] = (0.62, 0.52, 0.24)
-    sheet = picture(L.bleed(a, on, 8))
+    # The maker's name and web address are printed in an empty corner of this one,
+    # and Roblox bans accounts for web addresses. Only what is worn is kept.
+    worn = fast_blur(on.astype(float), 8) > 0.001
+    a = L.bleed(a, on, 8)
+    a[~worn] = navy
+    sheet = picture(a)
     shares = w.weights()[i]
     shares[:, J["Chest"]] += shares[:, J["Head"]]
     shares[:, J["Head"]] = 0
