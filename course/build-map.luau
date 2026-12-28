@@ -733,6 +733,7 @@ extras.villain(map)
 fs.writeDir("build")
 fs.writeFile("build/Map.rbxm", roblox.serializeModel({ map }))
 fs.writeFile("build/Draco.rbxm", roblox.serializeModel({ extras.draco() }))
+fs.writeFile("build/Crew.rbxm", roblox.serializeModel({ extras.crew() }))
 fs.writeFile("build/Katana.rbxm", roblox.serializeModel({ extras.katana() }))
 
 local out = {}

@@ -1,5 +1,5 @@
 --!strict
--- The floating concert: a rapper, a DJ, breakdancers and a crowd that grows as
+-- The floating concert: Kyree on the mic, Damari on the decks, Mike on the keys, breakdancers and a crowd that grows as
 -- you climb, all moving to whatever Music.luau is playing. The whole stage glides
 -- along so it is always in view of the next climb, and every zone has its own set.
 -- It also keeps the neighbours waving.
@@ -29,6 +29,7 @@ local sets: { Piece } = {} -- scenery that belongs to one zone
 local arms: { Prop } = {} -- the neighbours' waving arms
 local shoulders: { [Prop]: CFrame } = {}
 local currentSet = 0
+local slices: { BasePart } = {} -- the Golden Record
 
 local from, to = CFrame.new(), CFrame.new()
 local glide = 1
@@ -66,6 +67,9 @@ function Show.start()
 			else
 				table.insert(props, prop)
 			end
+			if figure:GetAttribute("Slice") then
+				table.insert(slices, figure)
+			end
 			if figure:HasTag("ShowLight") then
 				table.insert(trims, figure)
 			end
@@ -88,6 +92,13 @@ function Show.meet()
 				table.insert(arms, prop)
 			end
 		end
+	end
+end
+
+-- How many pieces of the Golden Record are back.
+function Show.setRecord(pieces: number)
+	for _, slice in slices do
+		slice.Transparency = if (slice:GetAttribute("Slice") :: number) <= pieces then 0 else 1
 	end
 end
 
@@ -144,6 +155,8 @@ local function armTurn(style: string, side: number, beat: number, cheering: bool
 			return CFrame.Angles(math.rad(62 + 9 * math.sin(math.pi * beat * 2)), 0, math.rad(-12 + 10 * math.sin(math.pi * beat * 2)))
 		end
 		return CFrame.Angles(math.rad(if beat % 16 < 8 then 62 else 150 + 14 * pulse), 0, math.rad(12))
+	elseif style == "Keys" then
+		return CFrame.Angles(math.rad(66 + 12 * math.sin(math.pi * beat * 2 + side)), 0, math.rad(side * -6 + 8 * math.sin(math.pi * beat / 2)))
 	elseif style == "Break" then
 		return CFrame.Angles(0, 0, math.rad(side * (70 + 25 * pulse)))
 	elseif cheering or style == "Wave" then

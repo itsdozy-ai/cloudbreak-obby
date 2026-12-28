@@ -276,7 +276,7 @@ return function(placePath: string, saves)
 	method("Players", "GetPlayerByUserId", function(_, id) return E.player and E.player.__UserId == id and E.player or nil end)
 	method("Players", "GetNameFromUserIdAsync", function(_, id) return "Player" .. id end)
 	E.spawns = 0
-	method("Player", "LoadCharacterAsync", function(player)
+	local function loadCharacter(player)
 		task.wait(0.1)
 		assert(player.__RespawnLocation, "spawned with no RespawnLocation")
 		E.spawns += 1
@@ -292,7 +292,7 @@ return function(placePath: string, saves)
 		humanoid.CameraOffset = Vector3.zero
 		humanoid.Parent = model
 		local limbs = { UpperTorso = root }
-		for name, place in { UpperTorso = Vector3.new(0, 0.4, 0), LeftUpperArm = Vector3.new(-1.5, 0.8, 0), LeftHand = Vector3.new(-1.5, -0.6, 0), RightUpperArm = Vector3.new(1.5, 0.8, 0), RightHand = Vector3.new(1.5, -0.6, 0) } do
+		for name, place in { Head = Vector3.new(0, 1.6, 0), UpperTorso = Vector3.new(0, 0.4, 0), LeftUpperArm = Vector3.new(-1.5, 0.8, 0), LeftHand = Vector3.new(-1.5, -0.6, 0), RightUpperArm = Vector3.new(1.5, 0.8, 0), RightHand = Vector3.new(1.5, -0.6, 0) } do
 			local limb = Instance.new("Part")
 			limb.Name, limb.Size, limb.CFrame = name, Vector3.new(1, 1, 1), root.CFrame + place
 			limb.Parent = model
@@ -306,7 +306,9 @@ return function(placePath: string, saves)
 		model.Parent = workspace
 		player.__Character = model
 		lazySignal(player, "CharacterAdded"):Fire(model)
-	end)
+	end
+	method("Player", "LoadCharacterAsync", loadCharacter)
+	method("Player", "LoadCharacterWithHumanoidDescriptionAsync", loadCharacter)
 
 	method("RemoteEvent", "FireServer", function(remote, ...) lazySignal(remote, "OnServerEvent"):Fire(E.player, ...) end)
 

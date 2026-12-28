@@ -166,6 +166,9 @@ function Panel:hide()
 	GuiService.SelectedObject = nil
 	self.shade.Visible = false
 	setControls(true)
+	if self.closed then
+		self.closed()
+	end
 end
 
 -- Picking up a controller while a panel is open should select something.

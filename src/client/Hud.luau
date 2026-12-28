@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local timeText = require(ReplicatedStorage.Shared.TimeText)
+local Faces = require(script.Parent.Faces)
 local Ui = require(script.Parent.Ui)
 
 local player = Players.LocalPlayer
@@ -37,6 +38,7 @@ local heartParts: { { Frame } } = {}
 local nowPlaying: TextLabel
 local songCount = 0
 local caption: Frame
+local captionFace: Frame
 local captionWho: TextLabel
 local captionLine: TextLabel
 local captionCount = 0
@@ -150,7 +152,7 @@ local function buildHearts(root: Frame)
 		Visible = false,
 		Parent = root,
 	}, { Ui.corner(22) })
-	for i = 1, Config.Villain.Hearts do
+	for i = 1, Config.Villain.Hearts + 1 do -- one of the crew has an extra
 		local shapes = {}
 		for _, shape in { { 13, 25, 20, 0 }, { 27, 25, 20, 0 }, { 20, 32, 20, 45 } } do
 			table.insert(shapes, Ui.create("Frame", {
@@ -310,12 +312,16 @@ function Hud.start(playerGui: Instance, prompts: { Prompt }, zones: { [number]: 
 		Ui.corner(14),
 		Ui.create("UIStroke", { Color = Color3.fromRGB(8, 8, 14), Thickness = 5 }),
 		Ui.create("UIPadding", { PaddingLeft = UDim.new(0, 24), PaddingRight = UDim.new(0, 24), PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 12) }),
+		Ui.create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 18) }),
+	})
+	captionFace = Ui.create("Frame", { Name = "Face", BackgroundTransparency = 1, Size = UDim2.fromOffset(108, 108), LayoutOrder = 1, Parent = caption })
+	local words = Ui.create("Frame", { Name = "Words", BackgroundTransparency = 1, Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, LayoutOrder = 2, Parent = caption }, {
 		Ui.create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	captionWho = Ui.text({ Name = "Who", FontFace = Ui.Loud, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 1, Parent = caption })
+	captionWho = Ui.text({ Name = "Who", FontFace = Ui.Loud, TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 1, Parent = words })
 	Ui.create("UIStroke", { Color = Color3.fromRGB(8, 8, 14), Thickness = 3, Parent = captionWho })
-	captionLine = Ui.text({ Name = "Line", TextSize = 30, TextColor3 = Color3.fromRGB(24, 22, 34), TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, TextWrapped = true, LayoutOrder = 2, Parent = caption })
-	Ui.create("UISizeConstraint", { MaxSize = Vector2.new(820, math.huge), Parent = captionLine })
+	captionLine = Ui.text({ Name = "Line", TextSize = 30, TextColor3 = Color3.fromRGB(24, 22, 34), TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(0, 0), AutomaticSize = Enum.AutomaticSize.XY, TextWrapped = true, LayoutOrder = 2, Parent = words })
+	Ui.create("UISizeConstraint", { MaxSize = Vector2.new(700, math.huge), Parent = captionLine })
 
 	if player:GetAttribute("Saving") == false then
 		Ui.text({
@@ -384,22 +390,25 @@ function Hud.song(text: string)
 	end)
 end
 
--- Somebody has something to say.
-function Hud.say(who: string, line: string, color: Color3)
+-- Somebody has something to say. Returns how long it stays up.
+function Hud.say(who: string, line: string, color: Color3): number
+	local seconds = 1.7 + #line * 0.042
 	if not Hud.ready then
-		return
+		return seconds
 	end
 	captionCount += 1
 	local mine = captionCount
 	captionWho.Text = who
 	captionWho.TextColor3 = color
 	captionLine.Text = line
+	Faces.show(who, seconds - 1, captionFace)
 	caption.Visible = true
-	task.delay(2.2 + #line * 0.045, function()
+	task.delay(seconds + 0.3, function()
 		if mine == captionCount then
 			caption.Visible = false
 		end
 	end)
+	return seconds
 end
 
 -- A quick dip that hides the jump back to the checkpoint.
@@ -420,10 +429,13 @@ function Hud.hurt()
 end
 
 -- nil hides them.
-function Hud.setHearts(count: number?)
+function Hud.setHearts(count: number?, most: number?)
+	local slots = most or Config.Villain.Hearts
 	heartRow.Visible = count ~= nil
+	heartRow.Size = UDim2.fromOffset(40 + 46 * slots, 64)
 	for i, shapes in heartParts do
 		for _, shape in shapes do
+			shape.Visible = i <= slots
 			shape.BackgroundColor3 = if count and i <= count then Color3.fromRGB(255, 82, 96) else Ui.Raised
 		end
 	end
@@ -454,6 +466,7 @@ function Hud.step()
 	local started = player:GetAttribute("RunStart") :: number?
 	local seconds = if started then workspace:GetServerTimeNow() - started else (player:GetAttribute("RunTime") :: number?) or 0
 	timerLabel.Text = timeText(seconds)
+	Faces.step()
 end
 
 return Hud

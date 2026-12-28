@@ -12,7 +12,7 @@ local FLAT = Vector3.new(1, 0, 1)
 local JUMP = math.sqrt(2 * 196.2 * 7.2)
 
 local function begin(stage)
-	local E = newEngine(PLACE, { PlayerProgress_v1 = { player_1 = { stage = stage, elapsed = 100, course = 4 } } })
+	local E = newEngine(PLACE, { PlayerProgress_v1 = { player_1 = { stage = stage, elapsed = 100, course = 4, hero = "Own" } } })
 	E.startServer()
 	E.join(1, "Fighter")
 	E.step(0.5)

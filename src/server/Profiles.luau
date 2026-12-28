@@ -16,6 +16,7 @@ export type Profile = {
 	runFalls: number,
 	vibration: boolean,
 	music: boolean,
+	hero: string?, -- who they play as, nil until they pick
 	canSave: boolean,
 }
 
@@ -106,6 +107,7 @@ function Profiles.load(userId: number): Profile
 		runFalls = number(data.runFalls, 0, 0, 1e9),
 		vibration = data.vibration ~= false,
 		music = data.music ~= false,
+		hero = if type(data.hero) == "string" then data.hero else nil,
 		canSave = canSave,
 	}
 end
@@ -131,6 +133,7 @@ function Profiles.save(userId: number, profile: Profile): boolean
 				runFalls = profile.runFalls,
 				vibration = profile.vibration,
 				music = profile.music,
+				hero = profile.hero,
 				course = COURSE,
 			}
 		end)

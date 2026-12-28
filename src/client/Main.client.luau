@@ -19,6 +19,7 @@ local Powers = require(ReplicatedStorage.Shared.Powers)
 local timeText = require(ReplicatedStorage.Shared.TimeText)
 local Ambience = require(script.Parent.Ambience)
 local Course = require(script.Parent.Course)
+local Faces = require(script.Parent.Faces)
 local Feedback = require(script.Parent.Feedback)
 local Fight = require(script.Parent.Fight)
 local Flair = require(script.Parent.Flair)
@@ -39,6 +40,7 @@ local restartRun = remotes:WaitForChild("RestartRun") :: RemoteEvent
 local fell = remotes:WaitForChild("Fell") :: RemoteEvent
 local bossBeaten = remotes:WaitForChild("BossBeaten") :: RemoteEvent
 local setSetting = remotes:WaitForChild("SetSetting") :: RemoteEvent
+local setHero = remotes:WaitForChild("SetHero") :: RemoteEvent
 local FINISH = Config.StageCount + 1
 
 -- The server sets this once the player's save has loaded.
@@ -60,6 +62,7 @@ end
 -- this leaves the controller's bumpers free.
 StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 
+Faces.start() -- before anybody in them moves
 Course.start()
 Gun.start()
 Flair.start(playerGui)
@@ -72,7 +75,8 @@ end)
 
 local panels = Ui.layer("Panels", 5, playerGui)
 local menu = Panel.new(panels, "Menu")
-local finish = Panel.new(panels, "You broke through!")
+local finish = Panel.new(panels, "The show goes on!")
+local casting = Panel.new(panels, "Who's climbing tonight?")
 
 local function restart()
 	restartRun:FireServer()
@@ -87,6 +91,30 @@ end)
 menu:button("Back to checkpoint", function()
 	menu:hide()
 	Runner.toCheckpoint()
+end)
+
+menu:button("Change character", function()
+	menu:hide()
+	casting:show()
+end)
+
+-- Play as Kyree, Damari or Mike, or as yourself.
+for _, hero in Config.Heroes do
+	local button = casting:button(string.format("%s, %s\n%s", hero.Name, hero.Role, hero.Perk), function()
+		setHero:FireServer(hero.Name)
+		casting:hide()
+	end)
+	button.Size = UDim2.new(1, 0, 0, 116)
+	button.TextSize = 30
+	button.TextXAlignment = Enum.TextXAlignment.Left
+	Ui.create("UIPadding", { PaddingLeft = UDim.new(0, 132), Parent = button })
+	local portrait = Faces.portrait(hero.Name, 100, button)
+	portrait.AnchorPoint = Vector2.new(0, 0.5)
+	portrait.Position = UDim2.new(0, -122, 0.5, 0)
+end
+casting:button("My own avatar", function()
+	setHero:FireServer("Own")
+	casting:hide()
 end)
 
 local RESTART = "Restart from stage 1"
@@ -129,7 +157,7 @@ Music.start(player:GetAttribute("Music") ~= false, function(song, genre)
 	end
 end)
 Show.start()
-Ink.start(playerGui)
+Ink.start()
 switch("Music", "Music", Music.set)
 menu:button("Next song", function()
 	Music.skip()
@@ -163,13 +191,13 @@ end
 local function toggleMenu()
 	if menu:isOpen() then
 		menu:hide()
-	elseif not finish:isOpen() then
+	elseif not finish:isOpen() and not casting:isOpen() then
 		menu:show()
 	end
 end
 
 local function backToCheckpoint()
-	if not menu:isOpen() and not finish:isOpen() then
+	if not menu:isOpen() and not finish:isOpen() and not casting:isOpen() then
 		Runner.toCheckpoint()
 	end
 end
@@ -235,7 +263,7 @@ local function announceEpisode(stage: number, wait: number)
 		Flair.nameCard("EPISODE " .. zone, Lines.Episodes[zone].Title, Config.Zones[zone].Accent, 2.4)
 		task.wait(1.6)
 		if Runner.stage() == stage then
-			Talk.hello(zone)
+			Talk.scene(Lines.Chapters[zone])
 		end
 	end)
 end
@@ -259,6 +287,7 @@ local function enter(stage: number, instant: boolean)
 	Ambience.markCheckpoints(stage)
 	Ambience.setZone(zones[stage], instant)
 	Show.setStage(Runner.pad(stage), zones[stage], instant)
+	Show.setRecord(if stage == FINISH then #Config.Zones else zones[stage] - 1)
 	showBridges()
 end
 
@@ -269,12 +298,21 @@ local function onStage()
 	enter(stage, false)
 	if stage < previous then
 		Runner.toCheckpoint()
+		Talk.stop()
 		announceStage(stage)
+		if stage == 1 then
+			announceEpisode(1, 0.6)
+		end
 	elseif stage == FINISH and previous < FINISH then
 		Feedback.play("Finish")
 		Ambience.celebrate()
 		Show.cheer()
-		task.delay(1.2, showFinish)
+		Flair.nameCard("THE GOLDEN RECORD", "All eight pieces", Ui.Gold, 2.2)
+		Talk.scene(Lines.Ending, function()
+			if Runner.stage() == FINISH then
+				showFinish()
+			end
+		end)
 	elseif stage > previous then
 		Feedback.play("Checkpoint")
 		local power = Powers.at(stage)
@@ -303,12 +341,27 @@ end)
 
 Fight.start(function()
 	Show.cheer()
-	Hud.announce("Grumbley down!\nThe bridge is open", Ui.Gold, 3.5)
+	local zone = zones[Runner.stage()]
+	Show.setRecord(zone)
+	Hud.announce(string.format("Golden Record: piece %d of %d!\nThe bridge is open", zone, #Config.Zones), Ui.Gold, 3.5)
+	Talk.scene(Lines.Won[zone])
 end)
 enter(lastStage, true)
 if lastStage < FINISH then
 	announceStage(lastStage)
-	announceEpisode(lastStage, 1.4)
+end
+-- The story starts once a character has been picked.
+local function begin()
+	casting.closed = nil
+	if lastStage < FINISH then
+		announceEpisode(lastStage, 0.8)
+	end
+end
+if player:GetAttribute("Hero") == nil then
+	casting.closed = begin
+	casting:show()
+else
+	begin()
 end
 
 player.CharacterAdded:Connect(function(character)
@@ -326,7 +379,7 @@ RunService.PreSimulation:Connect(function()
 	Gun.pose()
 end)
 RunService.Heartbeat:Connect(function(delta)
-	Fight.paused = menu:isOpen() or finish:isOpen()
+	Fight.paused = menu:isOpen() or finish:isOpen() or casting:isOpen()
 	Runner.step(fell)
 	Fight.step(delta, fell, bossBeaten)
 	Gun.step(delta)

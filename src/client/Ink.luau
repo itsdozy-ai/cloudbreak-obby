@@ -33,10 +33,10 @@ local function follow(player: Player)
 	outlines[player] = ink
 end
 
-function Ink.start(playerGui: Instance)
+function Ink.start()
 	holder = Instance.new("Folder")
 	holder.Name = "Ink"
-	holder.Parent = playerGui
+	holder.Parent = workspace -- not PlayerGui, which is emptied on every respawn
 	for _, player in Players:GetPlayers() do
 		follow(player)
 	end
@@ -53,7 +53,7 @@ function Ink.start(playerGui: Instance)
 	end
 	for _, dancer in CollectionService:GetTagged("Dancer") do
 		local style = dancer:GetAttribute("Style")
-		if style == "Rapper" or style == "DJ" or style == "Break" then
+		if style == "Rapper" or style == "DJ" or style == "Keys" or style == "Break" then
 			outline(dancer)
 		end
 	end

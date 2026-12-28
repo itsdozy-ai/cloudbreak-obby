@@ -32,7 +32,7 @@
       "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.7, "Size": 26, "Threshold": 1.1 } },
       "Grade": { "$className": "ColorCorrectionEffect", "$properties": { "Contrast": 0.1, "Saturation": 0.15 } }
     },
-    "ReplicatedStorage": { "Shared": { "$path": "src/shared" }, "Draco": { "$path": "build/Draco.rbxm" }, "Katana": { "$path": "build/Katana.rbxm" } },
+    "ReplicatedStorage": { "Shared": { "$path": "src/shared" }, "Draco": { "$path": "build/Draco.rbxm" }, "Katana": { "$path": "build/Katana.rbxm" }, "Crew": { "$path": "build/Crew.rbxm" } },
     "ServerScriptService": { "Server": { "$path": "src/server" } },
     "StarterPlayer": {
       "$properties": {

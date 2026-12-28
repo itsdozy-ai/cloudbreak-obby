@@ -330,7 +330,7 @@ expect(E.root() ~= nil, "the game runs in Studio before it is published")
 expect(not E.gui.Hud.Root.Prompts.Fire.Visible, "no fire button before the Draco is unlocked")
 
 -- Touch buttons for the powers
-E = newEngine(PLACE, { PlayerProgress_v1 = { player_7 = { stage = 14, elapsed = 50, course = 4 } } })
+E = newEngine(PLACE, { PlayerProgress_v1 = { player_7 = { stage = 14, elapsed = 50, course = 4, hero = "Own" } } })
 E.screen = roblox.Vector2.new(844, 332)
 E.game:GetService("GuiService").__ViewportDisplaySize = Enum.DisplaySize.Small
 E.game:GetService("UserInputService").__PreferredInput = Enum.PreferredInput.Touch

@@ -5,6 +5,7 @@
 local roblox = require("@lune/roblox")
 local Instance, Vector3, CFrame, Color3, Enum = roblox.Instance, roblox.Vector3, roblox.CFrame, roblox.Color3, roblox.Enum
 local rgb = Color3.fromRGB
+local crew = require("./crew")
 
 return function(part, disc, label, rng, themes)
 	local Extras = {}
@@ -36,9 +37,32 @@ return function(part, disc, label, rng, themes)
 			props.size = Vector3.new(sx, sy, sz) * scale
 			props.cframe = root * CFrame.new(Vector3.new(x, y, z) * scale) * (props.turn or CFrame.new())
 			props.color, props.collide, props.shadow, props.parent = color, false, false, figure
-			props.attributes = { Joint = joint }
+			props.attributes = { Joint = joint, Base = props.base }
 			return part(props)
 		end
+	end
+
+	local function wear(name, add)
+		crew[name].build(function(joint, part, x, y, z, sx, sy, sz, color, extra)
+			local props = extra or {}
+			props.name = part
+			return add(joint, x, y, z, sx, sy, sz, color, props)
+		end, crew[name])
+	end
+
+	-- Kyree, Damari and Mike on their own, for portraits and for players to wear.
+	function Extras.crew()
+		local all = Instance.new("Folder")
+		all.Name = "Crew"
+		for name, look in crew do
+			wear(name, person(all, name, Vector3.zero, 0, 1, 1, "Still"))
+			local figure = all:FindFirstChild(name)
+			figure:RemoveTag("Dancer")
+			for key, value in look do
+				if key ~= "build" then figure:SetAttribute(key, value) end
+			end
+		end
+		return all
 	end
 
 	function Extras.concert(parent)
@@ -167,23 +191,8 @@ return function(part, disc, label, rng, themes)
 
 		-- The rapper: hoodie, cap turned back, shades, chain and mic.
 		local skin, hoodie, gold = rgb(124, 78, 54), rgb(232, 64, 72), rgb(255, 200, 60)
-		local add = person(show, "Rapper", Vector3.new(0, 4, 10.5), 0, 2.3, 1, "Rapper")
-		for _, side in { -1, 1 } do
-			add("Body", side * 0.52, 1.2, 0, 0.94, 1.8, 1, rgb(48, 58, 96), { name = "Leg" })
-			add("Body", side * 0.52, 0.25, -0.16, 1.02, 0.5, 1.5, rgb(250, 250, 250), { name = "Shoe" })
-			add(side < 0 and "ArmL" or "ArmR", side * 1.45, 3.1, 0, 0.86, 1.7, 0.9, hoodie, { name = "Sleeve" })
-			add(side < 0 and "ArmL" or "ArmR", side * 1.45, 2, 0, 0.7, 0.55, 0.74, skin, { name = "Hand" })
-		end
-		add("Body", 0, 3, 0, 2.1, 2, 1.15, hoodie, { name = "Hoodie" })
-		add("Body", 0, 3.98, 0.42, 1.6, 0.5, 0.7, rgb(196, 44, 56), { name = "Hood" })
-		for i = -3, 3 do
-			add("Body", i * 0.2, 3.35 + math.abs(i) * 0.17, -0.63, 0.17, 0.17, 0.1, gold, { name = "Chain", material = Enum.Material.Neon })
-		end
-		add("Body", 0, 3.1, -0.66, 0.42, 0.42, 0.12, gold, { name = "Medallion", material = Enum.Material.Neon })
-		face(add("Head", 0, 4.72, 0, 1.35, 1.35, 1.3, skin, { name = "Head" }))
-		add("Head", 0, 4.86, -0.7, 1.24, 0.34, 0.14, rgb(14, 14, 20), { name = "Shades" })
-		add("Head", 0, 5.42, 0.02, 1.46, 0.5, 1.42, rgb(28, 32, 54), { name = "Cap" })
-		add("Head", 0, 5.24, 0.98, 1.1, 0.14, 0.8, rgb(28, 32, 54), { name = "CapBrim" })
+		local add = person(show, "Kyree", Vector3.new(0, 4, 10.5), 0, 2.3, 1, "Rapper")
+		wear("Kyree", add)
 		add("Head", 0.42, 4.14, -1.36, 0.28, 0.28, 0.9, rgb(40, 40, 50), { name = "Mic", turn = CFrame.Angles(math.rad(-24), math.rad(16), 0) })
 		add("Head", 0.28, 4.36, -0.96, 0.52, 0.52, 0.52, rgb(200, 204, 220), { name = "MicHead", shape = Enum.PartType.Ball })
 
@@ -191,26 +200,39 @@ return function(part, disc, label, rng, themes)
 		solid("Box", 0, 5, 18.4, 11, 2, 6, trim)
 		solid("Booth", 0, 6.4, 15.4, 12, 4.8, 1.8, dark)
 		solid("BoothStrip", 0, 7.2, 14.4, 11, 0.5, 0.2, rgb(255, 84, 170), { material = Enum.Material.Neon, tags = { "ShowLight" } })
-		label(solid("BoothSign", 0, 5.9, 14.45, 9, 1.7, 0.1, dark), Enum.NormalId.Front, "DJ NIMBUS", rgb(255, 255, 255), 64, Enum.Font.PermanentMarker)
+		label(solid("BoothSign", 0, 5.9, 14.45, 9, 1.7, 0.1, dark), Enum.NormalId.Front, "DJ DAMARI", rgb(255, 255, 255), 64, Enum.Font.PermanentMarker)
 		for _, side in { -1, 1 } do
 			for i, layer in { { 1.7, rgb(20, 20, 26) }, { 0.6, rgb(255, 84, 170) } } do
 				disc({ name = "Record", height = 0.14 + i * 0.08, radius = layer[1], cframe = CFrame.new(side * 3.4, 8.9, 15.4), color = layer[2], collide = false, shadow = false, parent = show })
 			end
 		end
-		local dj = person(show, "DJ", Vector3.new(0, 6, 18), 0, 1.9, 1, "DJ")
-		local djSkin = rgb(92, 58, 42)
-		dj("Body", 0, 1, 0, 1.9, 2, 1, rgb(36, 38, 52), { name = "Jeans" })
-		dj("Body", 0, 3, 0, 2.1, 2, 1.1, rgb(255, 196, 60), { name = "Jersey" })
-		label(dj("Body", 0, 3.1, -0.56, 1.5, 1.3, 0.06, rgb(255, 196, 60), { name = "Number" }), Enum.NormalId.Front, "94", rgb(28, 32, 54), 110)
-		for _, side in { -1, 1 } do
-			local arm = side < 0 and "ArmL" or "ArmR"
-			dj(arm, side * 1.43, 3.6, 0, 0.86, 0.9, 0.9, rgb(255, 196, 60), { name = "Sleeve" })
-			dj(arm, side * 1.43, 2.6, 0, 0.72, 1.4, 0.76, djSkin, { name = "Arm" })
-			dj("Head", side * 0.78, 4.75, 0, 0.3, 0.8, 0.8, rgb(24, 24, 30), { name = "Headphone" })
+		local dj = person(show, "Damari", Vector3.new(0, 6, 18), 0, 1.9, 1, "DJ")
+		wear("Damari", dj)
+		for _, side in { -1, 1 } do dj("Head", side * 0.94, 4.75, 0, 0.26, 0.8, 0.8, rgb(255, 84, 170), { name = "Headphone" }) end
+		dj("Head", 0, 5.6, 0, 2.1, 0.2, 0.36, rgb(24, 24, 30), { name = "Band" })
+
+		-- Mike on the keys.
+		solid("Keys", 14.2, 8, 12.2, 6, 0.8, 2.2, dark)
+		solid("KeysWhite", 14.2, 8.45, 11.9, 5.6, 0.14, 1.4, rgb(250, 250, 250))
+		for k = -5, 5 do
+			if k % 4 ~= 0 then solid("KeysBlack", 14.2 + k * 0.48, 8.56, 12.2, 0.24, 0.14, 0.8, rgb(20, 20, 26)) end
 		end
-		face(dj("Head", 0, 4.7, 0, 1.3, 1.3, 1.3, djSkin))
-		dj("Head", 0, 5.45, 0, 1.75, 0.24, 0.4, rgb(24, 24, 30), { name = "Band" })
-		dj("Head", 0, 5.36, 0.05, 1.4, 0.4, 1.36, rgb(28, 22, 22), { name = "Fade" })
+		solid("KeysGlow", 14.2, 8, 11.05, 6, 0.3, 0.1, rgb(64, 156, 255), { material = Enum.Material.Neon, tags = { "ShowLight" } })
+		label(solid("KeysName", 14.2, 6.6, 11.6, 4.6, 1.5, 0.1, dark), Enum.NormalId.Front, "MIKE", rgb(255, 255, 255), 64, Enum.Font.PermanentMarker)
+		for _, side in { -1, 1 } do solid("KeysLeg", 14.2 + side * 2.6, 5.8, 12.4, 0.4, 3.6, 0.4, trim) end
+		wear("Mike", person(show, "Mike", Vector3.new(14.2, 4, 15), 0, 2, 1, "Keys"))
+
+		-- The Golden Record, hanging over the stage. A slice comes back for every
+		-- boss that goes down.
+		disc({ name = "RecordBack", height = 0.5, radius = 7, cframe = CFrame.new(0, 39.4, 14.6) * CFrame.Angles(math.rad(90), 0, 0), color = rgb(40, 38, 58), collide = false, shadow = false, parent = show })
+		disc({ name = "RecordHub", height = 1.2, radius = 1.5, cframe = CFrame.new(0, 39.4, 14.3) * CFrame.Angles(math.rad(90), 0, 0), color = rgb(255, 84, 170), material = Enum.Material.Neon, collide = false, shadow = false, parent = show })
+		for i = 1, 8 do
+			local turn = CFrame.new(0, 39.4, 14.1) * CFrame.Angles(0, 0, math.rad(-45 * (i - 0.5)))
+			for ring, wide in { 1.7, 2.7, 3.7, 4.6 } do
+				part({ name = "RecordSlice", size = Vector3.new(wide, 1.2, 0.5), cframe = turn * CFrame.new(0, 0.9 + ring * 1.3, 0), color = ring % 2 == 0 and rgb(255, 200, 60) or rgb(255, 222, 120),
+					material = Enum.Material.Neon, transparency = 1, collide = false, shadow = false, parent = show, attributes = { Slice = i } })
+			end
+		end
 
 		-- Two breakdancers on the floor in front of the stage.
 		for _, side in { -1, 1 } do
@@ -310,30 +332,35 @@ return function(part, disc, label, rng, themes)
 		add("Pole", -1.3, 3.2, 3.4, 0.18, 5, 0.18, chrome)
 		label(add("Sign", -1.3, 5.2, 3.4, 2.6, 1.5, 0.12, rgb(250, 250, 250)), Enum.NormalId.Front, "KEEP\nQUIET", rgb(214, 40, 44), 30)
 		add("GrassBag", 0, -0.2, 4.1, 2.6, 2.2, 1.6, rgb(74, 140, 76), { material = Enum.Material.Fabric })
-		-- The man himself: long, thin and disappointed.
+		-- The man himself: long, thin, silver-haired and disappointed.
 		local function he(name, x, y, z, sx, sy, sz, color, extra)
 			local props = extra or {}
 			props.attributes = props.attributes or {}
 			props.attributes.Pilot = true
 			return add(name, x, y, z, sx, sy, sz, color, props)
 		end
-		local skin, mint, ginger, teal = rgb(246, 200, 176), rgb(150, 220, 190), rgb(214, 110, 44), rgb(30, 150, 150)
+		local skin, mint, gray, teal = rgb(112, 70, 48), rgb(150, 220, 190), rgb(206, 208, 216), rgb(30, 150, 150)
 		he("Cardigan", 0, 2.4, 1.3, 1.5, 2.6, 1, mint)
 		he("Shirt", 0, 2.7, 0.78, 0.5, 1.9, 0.1, rgb(250, 250, 250))
 		he("BowTie", 0, 3.6, 0.7, 0.8, 0.34, 0.16, rgb(255, 150, 40))
 		he("Neck", 0, 4.1, 1.3, 0.9, 0.5, 0.5, skin, { shape = tube, turn = up })
 		he("Head", 0, 5.4, 1.2, 1.4, 2.1, 1.4, skin)
-		he("Nose", 0, 5.2, 0.2, 0.36, 0.4, 0.9, rgb(238, 160, 140))
-		he("Mustache", 0, 4.76, 0.34, 1.9, 0.3, 0.3, ginger)
+		he("Nose", 0, 5.2, 0.4, 0.5, 0.38, 0.5, rgb(96, 58, 40))
+		he("Mouth", 0, 4.56, 0.46, 0.62, 0.12, 0.12, rgb(74, 34, 34))
+		he("ChinHair", 0, 4.34, 0.5, 0.36, 0.2, 0.16, gray)
+		he("Mustache", 0, 4.76, 0.34, 1.9, 0.3, 0.3, gray)
 		he("Visor", 0, 6.1, 1.2, 1.6, 0.34, 1.6, teal)
 		he("VisorBrim", 0, 6, 0, 1.6, 0.12, 1.1, rgb(110, 230, 220), { transparency = 0.2 })
-		he("Tuft", 0, 6.6, 1.3, 0.5, 0.7, 0.5, ginger)
+		he("FlatTop", 0, 6.86, 1.2, 1.5, 1.2, 1.5, gray)
+		he("FlatTopEdge", 0, 7.44, 1.2, 1.62, 0.16, 1.58, rgb(232, 234, 240))
 		for _, side in { -1, 1 } do
-			he("MustacheTip", side * 1.05, 4.96, 0.34, 0.26, 0.5, 0.26, ginger)
-			he("Glasses", side * 0.4, 5.55, 0.42, 0.68, 0.62, 0.14, dark)
-			he("Lens", side * 0.4, 5.55, 0.34, 0.5, 0.44, 0.1, rgb(226, 246, 255), { material = neon })
-			he("Brow", side * 0.42, 5.98, 0.36, 0.7, 0.16, 0.16, ginger, { turn = CFrame.Angles(0, 0, side * 0.35) })
-			he("SideHair", side * 0.78, 5.3, 1.4, 0.24, 0.9, 0.8, ginger)
+			he("MustacheTip", side * 1.05, 4.96, 0.34, 0.26, 0.5, 0.26, gray)
+			he("Glasses", side * 0.4, 5.55, 0.42, 0.68, 0.62, 0.14, rgb(255, 200, 70))
+			he("Lens", side * 0.4, 5.55, 0.34, 0.5, 0.44, 0.1, rgb(250, 250, 250))
+			he("Pupil", side * 0.36, 5.52, 0.28, 0.2, 0.24, 0.06, rgb(40, 24, 18))
+			he("Ear", side * 0.76, 5.35, 1.2, 0.16, 0.42, 0.34, rgb(96, 58, 40))
+			he("Brow", side * 0.42, 5.98, 0.36, 0.7, 0.16, 0.16, gray, { turn = CFrame.Angles(0, 0, side * 0.35) })
+			he("SideHair", side * 0.73, 5.8, 1.3, 0.12, 0.5, 1.2, rgb(150, 152, 162))
 			he("Sleeve", side * 0.95, 2.7, 0.5, 0.5, 0.5, 1.9, mint, { turn = CFrame.Angles(math.rad(-14), side * 0.2, 0) })
 			he("Glove", side * 0.8, 2.5, -0.6, 0.5, 0.5, 0.5, rgb(250, 250, 250), { shape = ball })
 		end

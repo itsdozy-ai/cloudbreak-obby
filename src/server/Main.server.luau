@@ -14,6 +14,7 @@ local Powers = require(ReplicatedStorage.Shared.Powers)
 local Armory = require(script.Parent.Armory)
 local Leaderboard = require(script.Parent.Leaderboard)
 local Profiles = require(script.Parent.Profiles)
+local Wardrobe = require(script.Parent.Wardrobe)
 
 local FINISH = Config.StageCount + 1
 local RUNNERS = "Runners"
@@ -27,6 +28,7 @@ type Session = {
 	missingSince: number?,
 	lastRestart: number,
 	lastFall: number,
+	lastHero: number,
 	beaten: number, -- the boss stage whose bridge is open, or 0
 	stat: IntValue,
 	wins: IntValue,
@@ -57,6 +59,7 @@ local restartRun = remote("RestartRun")
 local fell = remote("Fell")
 local bossBeaten = remote("BossBeaten")
 local setSetting = remote("SetSetting")
+local setHero = remote("SetHero")
 remotes.Parent = ReplicatedStorage
 
 local function elapsed(session: Session): number
@@ -97,20 +100,23 @@ local function onCharacter(character: Model)
 	end
 end
 
-local function spawnPlayer(player: Player)
+local function spawnPlayer(player: Player): ()
 	local session = sessions[player]
 	if not session or session.spawning then
 		return
 	end
 	session.spawning = true
 	session.missingSince = nil
-	local ok, problem = pcall(function()
-		player:LoadCharacterAsync()
-	end)
+	local hero = session.profile.hero
+	local ok, problem = pcall(Wardrobe.load, player, hero)
 	if not ok then
 		warn("Could not spawn", player.Name, problem)
 	end
 	session.spawning = false
+	if sessions[player] == session and session.profile.hero ~= hero then
+		spawnPlayer(player) -- picked somebody else in the meantime
+		return
+	end
 	local character = player.Character
 	Armory.equip(character, session.profile.stage)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -215,6 +221,7 @@ local function onPlayer(player: Player)
 		missingSince = nil,
 		lastRestart = 0,
 		lastFall = 0,
+		lastHero = -10,
 		beaten = 0,
 		stat = stat("Stage", leaderstats),
 		wins = stat("Wins", leaderstats),
@@ -231,6 +238,7 @@ local function onPlayer(player: Player)
 	player:SetAttribute("Vibration", profile.vibration)
 	player:SetAttribute("Music", profile.music)
 	player:SetAttribute("Saving", profile.canSave)
+	player:SetAttribute("Hero", profile.hero) -- nil until they pick
 	publish(player, session)
 	spawnPlayer(player)
 end
@@ -297,6 +305,21 @@ setSetting.OnServerEvent:Connect(function(player, name, enabled)
 		return
 	end
 	player:SetAttribute(name, enabled)
+end)
+
+-- Playing as somebody else means a fresh body at the same checkpoint.
+setHero.OnServerEvent:Connect(function(player, name)
+	local session = sessions[player]
+	if not session or type(name) ~= "string" or not Wardrobe.has(name) or os.clock() - session.lastHero < 1 then
+		return
+	end
+	local old = session.profile.hero or Wardrobe.Own
+	session.lastHero = os.clock()
+	session.profile.hero = name
+	player:SetAttribute("Hero", name)
+	if old ~= name then
+		spawnPlayer(player)
+	end
 end)
 
 Leaderboard.start()

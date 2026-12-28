@@ -63,6 +63,15 @@ Config.Powers = {
 	{ Key = "Drum", Name = "Drum Mags", Stage = 37, Hint = "A hundred rounds before you reload" },
 } :: { Power }
 
+-- Who you can play as, and what each of them is good at. Numbers left out are
+-- the same as everybody else's.
+export type Hero = { Name: string, Role: string, Perk: string, Color: Color3, Hearts: number?, NovaShots: number?, ShieldSeconds: number?, ShieldRecharge: number? }
+Config.Heroes = {
+	{ Name = "Kyree", Role = "The Voice", Perk = "Nova Burst charges faster", Color = Color3.fromRGB(255, 176, 92), NovaShots = 30 },
+	{ Name = "Damari", Role = "The DJ", Perk = "Shield lasts longer, back sooner", Color = Color3.fromRGB(255, 110, 190), ShieldSeconds = 3.5, ShieldRecharge = 4.5 },
+	{ Name = "Mike", Role = "The Keys", Perk = "One extra heart", Color = Color3.fromRGB(94, 172, 255), Hearts = 4 },
+} :: { Hero }
+
 Config.Draco = {
 	Interval = 0.11, -- seconds between shots
 	Magazine = 30,

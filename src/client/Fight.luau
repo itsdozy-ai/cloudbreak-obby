@@ -33,6 +33,19 @@ type Meteor = { mark: BasePart, rock: BasePart, at: Vector3, lands: number }
 local stage = 1
 local boss: Config.Boss? = nil
 local arena: BasePart? = nil
+-- What the character being played is better at than everybody else.
+local function perk(key: string, usual: number): number
+	for _, hero: any in Config.Heroes do
+		if hero.Name == player:GetAttribute("Hero") then
+			return hero[key] or usual
+		end
+	end
+	return usual
+end
+local function fullHearts(): number
+	return perk("Hearts", Config.Villain.Hearts)
+end
+
 local hearts = Config.Villain.Hearts
 local safeUntil = 0 -- nothing hurts before this
 local clock = 0 -- counts only while not paused, so menus freeze the fight
@@ -142,7 +155,7 @@ function Fight.setStage(new: number)
 	-- After losing a boss fight he limps off for a while.
 	goneUntil = if beaten then clock + Config.Villain.GoneSeconds else 0
 	fallingUntil = 0
-	hearts = Config.Villain.Hearts
+	hearts = fullHearts()
 	fullHealth = if boss then boss.Hits else Config.Villain.ChaseHits
 	health = fullHealth
 	engaged, beaten, firing = false, false, false
@@ -154,7 +167,7 @@ function Fight.setStage(new: number)
 	shieldReady = clock
 	nextMove = clock + Config.Villain.FirstShotDelay
 	clearLasers()
-	Hud.setHearts(if new >= Config.Villain.FirstStage and new < FINISH then hearts else nil)
+	Hud.setHearts(if new >= Config.Villain.FirstStage and new < FINISH then hearts else nil, fullHearts())
 	Hud.setPrompt("Fire", has("Draco") and new < FINISH)
 	Hud.setPrompt("Nova", has("Nova") and new < FINISH)
 	Hud.setPrompt("Shield", has("Shield") and new < FINISH)
@@ -163,7 +176,7 @@ end
 
 -- Called every time the player is put back on the checkpoint.
 function Fight.onRespawn()
-	hearts = Config.Villain.Hearts
+	hearts = fullHearts()
 	safeUntil = clock + 1
 	shieldUntil = 0
 	novaAt = nil
@@ -176,7 +189,7 @@ function Fight.onRespawn()
 	end
 	engaged = false
 	if stage >= Config.Villain.FirstStage and stage < FINISH then
-		Hud.setHearts(hearts)
+		Hud.setHearts(hearts, fullHearts())
 	end
 	showBoss()
 end
@@ -189,7 +202,7 @@ local function hurtPlayer(fell: RemoteEvent)
 	end
 	hearts -= 1
 	safeUntil = clock + Config.Villain.MercySeconds
-	Hud.setHearts(math.max(hearts, 0))
+	Hud.setHearts(math.max(hearts, 0), fullHearts())
 	Flair.dropCombo()
 	Flair.shake(1)
 	if hearts <= 0 then
@@ -241,7 +254,6 @@ local function hurtVillain(amount: number, from: Vector3, bossBeaten: RemoteEven
 		beaten, engaged = true, false
 		fallingUntil = clock + 4
 		Villain.bailOut(clock)
-		Talk.villain("Beaten", true)
 		nextBlast = clock + 0.3
 		toldServer = os.clock()
 		bossBeaten:FireServer()
@@ -351,7 +363,7 @@ local function stepBullets(delta: number, root: BasePart, bossBeaten: RemoteEven
 			table.insert(spareBullets, bullet.part)
 			if hit and open() then
 				if has("Nova") then
-					charge = math.min(1, charge + 1 / Config.Draco.NovaShots)
+					charge = math.min(1, charge + 1 / perk("NovaShots", Config.Draco.NovaShots))
 				end
 				hurtVillain(Powers.damage(stage), root.Position, bossBeaten)
 			end
@@ -416,8 +428,8 @@ function Fight.shield()
 	if Fight.paused or not has("Shield") or stage >= FINISH or clock < shieldReady or not Runner.root() then
 		return
 	end
-	shieldUntil = clock + Config.Villain.ShieldSeconds
-	shieldReady = shieldUntil + Config.Villain.ShieldRecharge
+	shieldUntil = clock + perk("ShieldSeconds", Config.Villain.ShieldSeconds)
+	shieldReady = shieldUntil + perk("ShieldRecharge", Config.Villain.ShieldRecharge)
 	Feedback.play("Shield")
 end
 

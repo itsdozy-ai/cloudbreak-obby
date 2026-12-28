@@ -71,8 +71,84 @@ Lines.Villain = {
 	Hurt = { "Paid in full!", "Sign here, please!", "Ha! That's going in the newsletter!", "And there's a late fee!" },
 	Angry = { "That's IT. I'm writing a second letter!", "You scratched the mower. THE MOWER!" },
 	Chased = { "I'll be back with more paperwork!", "This mower has a WARRANTY!" },
-	Beaten = { "This will be in the MINUTES!", "I just waxed that mower!", "I'm calling a MEETING!" },
 	Fall = { "Littering! Now you're LITTERING!", "And stay down there, quietly!" },
 } :: { [string]: { string } }
+
+-- The story. {you} becomes whoever the player is. When somebody would be talking
+-- to themselves, the next member of the crew says it instead.
+export type Line = { string }
+local GRUMBLEY = "Mr. Grumbley"
+
+Lines.Chapters = {
+	{
+		{ "Kyree", "Big night, {you}. The whole neighborhood came out to hear the Golden Record." },
+		{ "Damari", "The song we made right here on Cloud Court. It's also what keeps the stage in the air." },
+		{ "Mike", "I built that stage, so trust me on that part." },
+		{ GRUMBLEY, "NOT ON MY STREET! *SNAP* There. Eight pieces. Enjoy the silence!" },
+		{ "Kyree", "Did he just break our RECORD?!" },
+		{ "Damari", "No record by sunrise, no stage. Go get those pieces, {you}." },
+		{ "Mike", "We'll keep the crowd moving. Start climbing!" },
+	},
+	{
+		{ "Kyree", "One piece back! Hear that? The bass is waking up." },
+		{ "Damari", "Next one's on The Block. Those are my turntables, so be nice to them." },
+		{ "Kiko", Lines.Episodes[2].Hello },
+	},
+	{
+		{ "Mike", "Two down. Now he's hiding them in a mall. Who hides things in a MALL?" },
+		{ "Damari", "What does that man have against music, anyway?" },
+		{ "Rosa", "He wasn't always like this. I carry his mail. Somebody still writes to him about a trombone." },
+		{ "Kyree", "...A trombone?" },
+	},
+	{
+		{ "Mike", "Toy Works! I know machines. Watch the timing and they'll let you through." },
+		{ "Coach Dev", Lines.Episodes[4].Hello },
+		{ "Damari", "Three pieces in and the crowd's getting bigger. Keep going, {you}." },
+	},
+	{
+		{ "Sensei Bo", Lines.Episodes[5].Hello },
+		{ "Kyree", "Sensei, what's the deal with Grumbley?" },
+		{ "Sensei Bo", "The loudest 'no' is often hiding a very quiet 'yes'." },
+	},
+	{
+		{ "Big Theo", Lines.Episodes[6].Hello },
+		{ "Big Theo", "Also, I found this in the scrap pile. A trombone case. The name tag says GRUMBLEY." },
+		{ "Mike", "Hold on. He PLAYED?" },
+	},
+	{
+		{ "Juno", "You three weren't the first band on Cloud Court. He was in the first one." },
+		{ "Juno", "One wrong note, one loud laugh from the crowd, and he never played again." },
+		{ "Kyree", "One wrong note? I hit three before breakfast." },
+		{ "Damari", "I'm starting to have an idea." },
+	},
+	{
+		{ "Professor Lux", Lines.Episodes[8].Hello },
+		{ "Mike", "Last piece. The stage is shaking, {you}. We need it soon." },
+		{ "Kyree", "Go finish this. And bring that trombone case." },
+	},
+} :: { { Line } }
+
+-- Right after each boss goes down.
+Lines.Won = {
+	{ { GRUMBLEY, "That was ONE piece! I have SEVEN more! I counted!" }, { "Damari", "That's one. The record's starting to shine." } },
+	{ { GRUMBLEY, "You can't dance on my mower! Get DOWN from there!" }, { "Kyree", "The Block is OURS tonight!" } },
+	{ { GRUMBLEY, "I'd like to speak to the manager! Wait. I AM the manager!" }, { "Mike", "Three pieces. The stage just stopped wobbling." } },
+	{ { GRUMBLEY, "Who made these toys so LOUD?" }, { "Damari", "Halfway there. Listen to that crowd!" } },
+	{ { GRUMBLEY, "I meant to fall off. It's called balance." }, { "Kyree", "Was he just... humming our song?" } },
+	{ { GRUMBLEY, "Put that case back! It's PRIVATE!" }, { "Mike", "Six pieces. And he looked more sad than mad." } },
+	{ { GRUMBLEY, "They laughed at me once. ONCE. Never again!" }, { "Damari", "One more. And I know what we do after that." } },
+	{ { GRUMBLEY, "Fine. Take the last piece. Everyone laughs at me anyway." }, { "Kyree", "Nobody's laughing. Come up here, man. And bring your trombone." } },
+} :: { { Line } }
+
+Lines.Ending = {
+	{ "Damari", "Eight pieces. One Golden Record. Dropping the needle." },
+	{ "Mike", "She's holding! The stage is HOLDING!" },
+	{ "Kyree", "CLOUD COURT! Make some noise for {you}!" },
+	{ "Kyree", "And on trombone, for the first time in a long time... MR. GRUMBLEY!" },
+	{ GRUMBLEY, "*one wrong note* ...oh no." },
+	{ "Damari", "Keep going. That's how the good part starts." },
+	{ GRUMBLEY, "*the best trombone solo this sky has ever heard*" },
+	{ GRUMBLEY, "...Fine. The music can stay. Until NINE. All right, nine THIRTY." },
+} :: { Line }
 
 return Lines
