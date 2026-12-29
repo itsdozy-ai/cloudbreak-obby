@@ -482,7 +482,7 @@ local function choose(from: { string }): string
 	return from[math.random(#from)]
 end
 
-local BEFORE, AFTER = 30, 54 -- kept clear on the way into a corner and out of it
+local BEFORE, AFTER = 32, 54 -- kept clear on the way into a corner and out of it
 local ROOM = 2 -- how much is left open either side of the way through
 
 export type Spot = { at: number, lane: number, up: number, special: string? }
