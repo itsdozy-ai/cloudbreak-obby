@@ -335,7 +335,7 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
         const k = air.tricks.length * 100000 + turns(air.body) + (air.vert ? 7 : 0); if (k !== liveKey) { liveKey = k; hud.live = N.air(air); }
       } else if (!air) { hud.live = open ? open.name : ''; liveKey = ''; }
       if (msgT > 0 && (msgT -= dt) <= 0) hud.message = '';
-      if (!alive && !full) hud.special = Math.max(0, hud.special - dt * 0.004);
+      if (G.always) { if (!full) setSpecial(1); hud.special = 1; } else if (!alive && !full) hud.special = Math.max(0, hud.special - dt * 0.004);
       if (dirty && (saveT += dt) > 2) G.save();
     },
     /** For tests and the practice menu. */

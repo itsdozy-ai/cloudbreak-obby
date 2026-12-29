@@ -8,6 +8,16 @@ local function smooth(a, b, x) x = math.clamp((x - a) / (b - a), 0, 1); return x
 
 function Sounds.new(G)
   local me, S, group = { on = true }, G.S, Instance.new("SoundGroup"); group.Name, group.Volume, group.Parent = "Skating", 0.9, SoundService
+  -- Music: the game's own quiet tracks (tools/music.mjs), one after another, in a new order each time.
+  local band = Instance.new("SoundGroup"); band.Name, band.Volume, band.Parent = "Music", 1, SoundService
+  local tracks, playing, wants, started = {}, 0, true, false
+  for _, id in Ids.music or {} do local s = Instance.new("Sound"); s.SoundId, s.SoundGroup, s.Volume, s.Looped = "rbxassetid://" .. id, band, 0.32, #Ids.music == 1; s.Parent = band; table.insert(tracks, s) end
+  for i = #tracks, 2, -1 do local k = math.random(i); tracks[i], tracks[k] = tracks[k], tracks[i] end
+  local function nextTrack() if #tracks == 0 or not (wants and started) then return end playing = playing % #tracks + 1; tracks[playing].TimePosition = 0; tracks[playing]:Play() end
+  for _, s in tracks do s.Ended:Connect(nextTrack) end
+  function me.start() started = true; nextTrack() end
+  function me.setMusic(on) wants = on; if on then if started and (playing == 0 or not tracks[playing].IsPlaying) then if playing > 0 and tracks[playing].TimePosition > 0 then tracks[playing]:Resume() else nextTrack() end end elseif playing > 0 then tracks[playing]:Pause() end end
+  function me.win() end
   if (Ids.shots or 0) == 0 then function me.update() end function me.ui() end function me.quiet() end return me end
   local pool, turn = {}, 0
   for i = 1, 14 do local s = Instance.new("Sound"); s.SoundId, s.SoundGroup, s.PlaybackRegionsEnabled = "rbxassetid://" .. Ids.shots, group, true; s.Parent = group; pool[i] = s end
@@ -42,6 +52,7 @@ function Sounds.new(G)
     combo = function(d) shot("slap", math.clamp(0.2 + (d.mult or 1) * 0.03, 0, 0.45)) end, comboLost = function() shot("stop", 0.2) end, special = function(d) if d.on then shot("swell", 0.42) end end, challenge = function() shot("bell", 0.4) end, newTrick = function() shot("spray", 0.3) end,
   }
   for n, f in on do G.bus.on(n, function(d) if me.on then f(d or {}) end end) end
+  function me.win() if me.on then shot("bell", 0.55); shot("shake", 0.4) end end
   function me.ui(what) shot(if what == "back" then "slap" else "tick", 0.3) end
   function me.update(dt)
     if not me.on then for n in loops do loop(n, 0, 1, dt) end return end

@@ -39,6 +39,7 @@ local LB = createLooseBoard({world = world, bus = bus})
 local pose = newPose()
 local seen = newPose()
 local before = newPose()
+local blinked = false
 local falling = false
 local rest = 0
 local wheel = 0
@@ -90,6 +91,12 @@ if (S.board == "loose") then for i = 0, J.under(n) do LB.step(h)
 end
 pose.board.p = J.join(J.list(LB.p))
 pose.board.q = J.join(J.list(LB.q))
+elseif ((S.board == "fly") and J.T(S.blink)) then if (S.boardT < 0.07) then pose.board.p = J.join(J.list(LB.p))
+pose.board.q = J.join(J.list(LB.q))
+blinked = false
+elseif not (blinked and blinked ~= 0 and blinked ~= "") then blinked = true
+bus.emit("blink", {from = J.join(J.list(LB.p)), to = J.join(J.list(pose.board.p))})
+end
 elseif (S.board == "fly") then local k = smooth(0, 0.45, S.boardT)
 pose.board.p = v3.add(v3.lerp(LB.p, pose.board.p, k), {[0] = 0, (0.35 * math.sin((math.pi * k))), 0})
 pose.board.q = quat.slerp(LB.q, pose.board.q, k)

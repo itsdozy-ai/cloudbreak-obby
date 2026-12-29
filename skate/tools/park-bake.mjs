@@ -1,13 +1,14 @@
-// Works out how much sky every point of the park can see, and writes it to js/park/shade.js.
-// Run after changing the park:  node tools/park-bake.mjs
+// Works out how much sky every point of the park can see, and writes it to js/park/shade.js (the other maps: shade-<map>.js).
+// Run after changing the park or a map:  node tools/park-bake.mjs [map]
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { layout } from '../js/park/layout.js';
+import { MAPS } from '../js/park/maps.js';
 
 const RAYS = 96, FAR = 9, FAR2 = 26; // rays a point; walls matter fully when near and hardly at FAR
 async function geometry() { // same points and order as the game uses
-  const src = await import('../js/park/skin.js'); const { K } = layout(); return src.skin(K.M);
+  const src = await import('../js/park/skin.js'), map = isMainThread ? process.argv[2] : workerData.map, { K } = map ? MAPS.find(m => m.id === map).make() : layout(); return src.skin(K.M);
 }
 function tree(pos, idx) { // boxes in boxes
   const n = idx.length / 3, order = Uint32Array.from({ length: n }, (_, i) => i), c = new Float32Array(n * 3), lo = new Float32Array(n * 3), hi = new Float32Array(n * 3);
@@ -36,8 +37,8 @@ function shoot({ box, kids, order }, pos, idx, ox, oy, oz, dx, dy, dz, max) {
 const S = await geometry(), count = S.pos.length / 3;
 if (isMainThread) {
   const t0 = Date.now(), out = new Uint8Array(count), jobs = Math.max(1, cpus().length);
-  await Promise.all(Array.from({ length: jobs }, (_, k) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { k, jobs } }); w.on('message', m => { for (let i = k, j = 0; i < count; i += jobs, j++) out[i] = m[j]; ok(); }); w.on('error', no); })));
-  writeFileSync(new URL('../js/park/shade.js', import.meta.url), `// Made by tools/park-bake.mjs: how much sky each point of the park sees. Do not edit.\nexport const FITS = ${count}, SHADE = '${Buffer.from(out).toString('base64')}';\n`);
+  await Promise.all(Array.from({ length: jobs }, (_, k) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { k, jobs, map: process.argv[2] } }); w.on('message', m => { for (let i = k, j = 0; i < count; i += jobs, j++) out[i] = m[j]; ok(); }); w.on('error', no); })));
+  writeFileSync(new URL(`../js/park/shade${process.argv[2] ? '-' + process.argv[2] : ''}.js`, import.meta.url), `// Made by tools/park-bake.mjs: how much sky each point sees. Do not edit.\nexport const FITS = ${count}, SHADE = '${Buffer.from(out).toString('base64')}';\n`);
   console.log(`${count} points, ${RAYS} rays each, ${((Date.now() - t0) / 1000).toFixed(1)} s, mean ${(out.reduce((a, b) => a + b, 0) / count / 255).toFixed(3)}`);
 } else {
   const { k, jobs } = workerData, hide = S.mats.indexOf('fence'), idx = []; for (let t = 0; t < S.mat.length; t++) if (S.mat[t] !== hide) idx.push(S.index[t * 3], S.index[t * 3 + 1], S.index[t * 3 + 2]); const ix = Uint32Array.from(idx), B = tree(S.pos, ix);

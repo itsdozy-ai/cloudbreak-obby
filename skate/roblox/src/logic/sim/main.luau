@@ -34,21 +34,28 @@ local getupStep = _t5.getupStep
 local walk = _t5.walk
 local boardButton = _t5.boardButton
 local respawn = _t5.respawn
+local put = _t5.put
 local _t6 = require(script.Parent.Parent.sim.tune)
 local TUNE = _t6.TUNE
-local _t7 = require(script.Parent.Parent.sim.world)
-local _t8 = require(script.Parent.Parent.sim.camera)
+local _t7 = require(script.Parent.Parent.sim.powers)
+local NO_POWERS = _t7.NO_POWERS
+local tuned = _t7.tuned
+local helped = _t7.helped
+local flying = _t7.flying
+local land = _t7.land
+local _t8 = require(script.Parent.Parent.sim.world)
+local _t9 = require(script.Parent.Parent.sim.camera)
 local createSim, NAMES, NONE
-createSim = function(_t9) local world = _t9.world
-local _t10 = _t9.spawns; if _t10 == nil then _t10 = {} end
-local spawns = _t10
-local bus = _t9.bus
-local rules = _t9.rules
-local bounds = _t9.bounds
-local _t11 = _t9.joint; if _t11 == nil then _t11 = 3 end
-local joint = _t11
-local _t12 = _t9.low; if _t12 == nil then _t12 = (world.bounds[1] - 4) end
-local low = _t12
+createSim = function(_t10) local world = _t10.world
+local _t11 = _t10.spawns; if _t11 == nil then _t11 = {} end
+local spawns = _t11
+local bus = _t10.bus
+local rules = _t10.rules
+local bounds = _t10.bounds
+local _t12 = _t10.joint; if _t12 == nil then _t12 = 3 end
+local joint = _t12
+local _t13 = _t10.low; if _t13 == nil then _t13 = (world.bounds[1] - 4) end
+local low = _t13
 local step, advance, m, S, J_, sim
 step = function(I, camYaw, dt) if camYaw == nil then camYaw = 0 end
 if dt == nil then dt = (1 / 120) end
@@ -83,15 +90,22 @@ end
 if J.T(J_.pressed.respawn) then respawn(m)
 return S
 end
+if (J.T(m.boss) and (J.T(m.boss.fly) or J.T(m.floats))) then if J.T(m.boss.fly) then flying(m, J_, dt)
+publish(m, dt)
+S.plan = nil
+return S
+end
+land(m)
+end
 if J.T(J_.pressed.board) then boardButton(m, J_)
 end
-local _t13 = S.mode
-if _t13 == "bail" then bailStep(m, J_, dt)
-elseif _t13 == "getup" then getupStep(m, J_, dt)
-elseif _t13 == "walk" then walk(m, J_, dt)
-elseif _t13 == "grind" then grind(m, J_, dt)
-elseif _t13 == "lip" or _t13 == "plant" then lip(m, J_, dt)
-elseif _t13 == "wall" then wall(m, J_, dt)
+local _t14 = S.mode
+if _t14 == "bail" then bailStep(m, J_, dt)
+elseif _t14 == "getup" then getupStep(m, J_, dt)
+elseif _t14 == "walk" then walk(m, J_, dt)
+elseif _t14 == "grind" then grind(m, J_, dt)
+elseif _t14 == "lip" or _t14 == "plant" then lip(m, J_, dt)
+elseif _t14 == "wall" then wall(m, J_, dt)
 else if J.T(m.fly) then air(m, J_, dt)
 else ride(m, J_, dt)
 end
@@ -118,18 +132,25 @@ return S end
 m = createMover({world = world, bus = bus, rules = rules, spawns = spawns, bounds = bounds, joint = joint})
 S = m.S
 J_ = {x = 0, y = 0, dir = 0, pressed = {}, released = {}}
-sim = {state = S, step = step, advance = advance, m = m, respawn = function(i) return respawn(m, i) end, setPark = function(p) spawns = p.spawns; m.spawns = spawns
+sim = {state = S, step = step, advance = advance, m = m, respawn = function(i) return respawn(m, i) end, place = function(pos, yaw) if yaw == nil then yaw = 0 end
+return put(m, {pos = J.join(J.list(pos)), yaw = yaw}) end, setPark = function(p) spawns = p.spawns; m.spawns = spawns
 bounds = p.bounds; m.bounds = bounds
 low = (if p.low ~= nil then p.low else (world.bounds[1] - 4))
+m.floor = (low + 4)
 m.safe = {}
-respawn(m, 0) end, set = function(_t14) if _t14 == nil then _t14 = {} end
-local stance = _t14.stance
-local assists = _t14.assists
+respawn(m, 0) end, set = function(_t15) if _t15 == nil then _t15 = {} end
+local stance = _t15.stance
+local assists = _t15.assists
 if (stance and stance ~= 0 and stance ~= "") then S.stance = stance
 end
 if ((assists and assists ~= 0 and assists ~= "") and J.T(TUNE.assist[assists])) then m.level = assists
-m.A = TUNE.assist[assists]
-end end, bail = function(cause) return bail(m, (if (cause and cause ~= 0 and cause ~= "") then cause else "asked")) end, track = function(pos) if (S.mode ~= "bail") then return
+m.A = (if J.T(m.boss) then helped(m.boss, assists) else TUNE.assist[assists])
+end end, power = function(p) local on = J.assign({}, NO_POWERS, (if J.T(m.boss) then m.boss else {}), p)
+local any = J.m_some(J.vals(on), J.T)
+m.boss = (if ((any and any ~= 0 and any ~= "") or J.T(m.floats)) then on else nil)
+m.T = tuned(on)
+m.A = helped(on, m.level)
+m.floor = (low + 4) end, bail = function(cause) return bail(m, (if (cause and cause ~= 0 and cause ~= "") then cause else "asked")) end, track = function(pos) if (S.mode ~= "bail") then return
 end
 m.tracked = S.time
 m.p = {[0] = pos[0], pos[1], pos[2]}
@@ -139,4 +160,4 @@ end
 return sim end
 NAMES = {[0] = "ollie", "flip", "grab", "grind", "board", "stanceKey", "special", "camera", "pause", "respawn"}
 NONE = {}
-return {createWorld = _t7.createWorld, createCamera = _t8.createCamera, TUNE = TUNE, createSim = createSim}
+return {createWorld = _t8.createWorld, createCamera = _t9.createCamera, TUNE = TUNE, createSim = createSim}

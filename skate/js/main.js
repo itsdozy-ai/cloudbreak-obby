@@ -5,6 +5,7 @@ import { createBus } from './core/bus.js';
 import { createEngine } from './engine/index.js';
 import { loadSkater, createSkater } from './skater/index.js';
 import { buildPark, parkMap } from './park/index.js';
+import { MAPS, openMap } from './park/maps.js';
 import { createWorld, createSim, createCamera } from './sim/index.js';
 import { createRagdoll, createLooseBoard } from './sim/ragdoll.js';
 import { createAnimator } from './anim/index.js';
@@ -23,7 +24,7 @@ export async function start() {
   loading(0.03, 'Putting your shoes on');
   const got = await loadSkater('assets/', k => loading(0.03 + k * 0.32));
   loading(0.36, 'Pouring the concrete'); await breathe();
-  const park = buildPark(), world = createWorld(park.solid, park.edges); if (!park.parkMap) park.parkMap = parkMap;
+  const asked = new URLSearchParams(location.search).get('map'), park = MAPS.some(m => m.id === asked) ? await openMap(asked) : buildPark(), world = createWorld(park.solid, park.edges); if (!park.parkMap) park.parkMap = parkMap;
   loading(0.5, 'Waxing the ledges'); await breathe();
   const E = createEngine(canvas, { quality: 'auto' }), bus = createBus();
   E.sun(park.light.sun); if (park.light.sky) E.sky(park.light.sky); if (park.light.fog) E.fog(park.light.fog); if (park.light.look) E.look(park.light.look);
@@ -31,7 +32,7 @@ export async function start() {
   for (const c of park.chunks) E.add(E.mesh(c), look(c.material), { castShadow: c.castShadow !== false, name: c.name });
   for (const i of park.instances) E.add(E.mesh(i.mesh), look(i.material), { instances: i.matrices, castShadow: i.castShadow !== false, name: i.name });
   const skater = createSkater(E, got), anim = createAnimator(), R = createRagdoll({ world, bus }), LB = createLooseBoard({ world, bus });
-  const rules = createRules({ bus, park }), sim = createSim({ world, spawns: park.spawns, bus, rules, bounds: park.bounds }), cam = createCamera({ world }), S = sim.state;
+  const rules = createRules({ bus, park }), sim = createSim({ world, spawns: park.spawns, bus, rules, bounds: park.bounds, low: park.low }), cam = createCamera({ world }), S = sim.state;
   const letters = createLetters(E, rules), show = createShow(E, anim), audio = createAudio({ bus }), input = createInput(root); letters.build();
 
   // ---------------------------------------------------------------- what the menus ask for

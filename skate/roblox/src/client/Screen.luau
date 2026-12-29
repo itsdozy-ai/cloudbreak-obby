@@ -2,6 +2,7 @@
 local J = require(game:GetService("ReplicatedStorage").Logic.js)
 local GuiService = game:GetService("GuiService")
 local Flick = require(script.Parent.Flick)
+local Body = require(script.Parent.Body)
 local Screen = {}
 local HEAVY, BOLD = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy), Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium)
 local PAPER, INK, MINT, GOLD, RED = Color3.fromRGB(255, 244, 220), Color3.fromRGB(18, 17, 22), Color3.fromRGB(98, 214, 165), Color3.fromRGB(242, 181, 68), Color3.fromRGB(228, 87, 46)
@@ -10,13 +11,14 @@ local function round(g, r) make("UICorner", g, { CornerRadius = UDim.new(0, r or
 local function words(parent, props) local g = make("TextLabel", parent, { BackgroundTransparency = 1, FontFace = HEAVY, TextColor3 = PAPER, TextSize = 18, Text = "" }); for k, v in props do g[k] = v end make("UIStroke", g, { Color = INK, Thickness = 2, Transparency = 0.25 }); return g end
 local function commas(n) local s = string.format("%d", math.round(n)); while true do local t, c = string.gsub(s, "^(%d+)(%d%d%d)", "%1,%2"); s = t; if c == 0 then return s end end end
 
---- act: what the menu can do: play(), spawn(i), set(name, value), reset().
+--- act: what the menu can do: spawn(i), set(name, value), reset(), maps, here(), travel(id), locker, wear(id), and for the owner of the game powers, power(name, value), bring(), visit(player).
 function Screen.new(gui, G, park, controls, act, sounds)
   local me, rules, S, hud = { open = false }, G.rules, G.S, G.rules.hud
   local layer = make("Frame", gui, { Name = "Score", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 })
   local score = words(layer, { Position = UDim2.fromOffset(64, 8), Size = UDim2.fromOffset(200, 30), TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left, Text = "0" })
   local bar = make("Frame", layer, { Position = UDim2.fromOffset(64, 42), Size = UDim2.fromOffset(130, 9), BackgroundColor3 = INK, BackgroundTransparency = 0.4 }); round(bar, 5); local fill = make("Frame", bar, { Size = UDim2.fromScale(0, 1), BackgroundColor3 = MINT }); round(fill, 5)
-  local found = words(layer, { Position = UDim2.fromOffset(64, 56), Size = UDim2.fromOffset(200, 18), TextSize = 14, RichText = true, TextXAlignment = Enum.TextXAlignment.Left })
+  local found = words(layer, { Position = UDim2.fromOffset(64, 74), Size = UDim2.fromOffset(200, 18), TextSize = 14, RichText = true, TextXAlignment = Enum.TextXAlignment.Left })
+  local nextBoard = words(layer, { Position = UDim2.fromOffset(64, 56), Size = UDim2.fromOffset(230, 16), TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTransparency = 0.15 })
   local goal = make("Frame", layer, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(290, 46), BackgroundColor3 = INK, BackgroundTransparency = 0.35, Visible = false }); round(goal)
   local goalText = make("TextLabel", goal, { Size = UDim2.new(1, -16, 1, -6), Position = UDim2.fromOffset(8, 3), BackgroundTransparency = 1, FontFace = BOLD, TextColor3 = PAPER, TextSize = 14, TextWrapped = true, RichText = true })
   local line = words(layer, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -58), Size = UDim2.new(0.5, 0, 0, 44), TextSize = 19, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Bottom })
@@ -53,7 +55,32 @@ function Screen.new(gui, G, park, controls, act, sounds)
   local function head(text) local h = row(text, nil); h.BackgroundTransparency, h.FontFace, h.TextColor3, h.TextSize = 1, HEAVY, GOLD, 18 end
   local dim = '<font color="#b9b2c6">'
   local settings, pages, show = act.settings, {}, nil
-  function pages.Spots() clear(true); for i, s in J.each(park.spawns) do local b = row("<b>" .. s.name .. "</b>", nil, function() act.spawn(i - 0); me.close() end); b.AutomaticSize, b.Size = Enum.AutomaticSize.None, UDim2.new() end end
+  local function grid(size) order += 1; local f = make("Frame", page, { LayoutOrder = order, Size = UDim2.new(1, -10, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }); make("UIGridLayout", f, { CellSize = size, CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }); return f end
+  function pages.Maps()
+    clear(); local here = act.here(); for _, m in act.maps do local on = m.id == here; row((if on then "✓ " else "") .. "<b>" .. m.name .. "</b>  " .. dim .. m.about .. "</font>", if on then Color3.fromRGB(38, 74, 60) else nil, function() if on then me.close() else me.close(); act.travel(m.id) end end) end
+    head("Spots here"); local f = grid(UDim2.new(0.5, -4, 0, 46)); for i, s in J.each(park.spawns) do local b = row("<b>" .. s.name .. "</b>", nil, function() act.spawn(i - 0); me.close() end); b.AutomaticSize, b.Size, b.Parent = Enum.AutomaticSize.None, UDim2.new(), f end
+  end
+  local FLAT = CFrame.Angles(0.10, 0, 0) * CFrame.Angles(0, -0.32, 0) * CFrame.Angles(0, 0, -math.pi / 2) * CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, -Vector3.zAxis, Vector3.yAxis) * CFrame.new(0, -0.27, 0) -- the underside towards you, nose to the right
+  function pages.Boards()
+    clear(); local L, d, more = act.locker, act.locker.next(); local wears = L.deck()
+    row("You have scored <b>" .. commas(L.points()) .. "</b> points in all. " .. (if L.owner then "Every board is yours." elseif d then "Next: <b>" .. d.name .. "</b>, " .. commas(more) .. " to go." else "Every board is yours. Respect."), Color3.fromRGB(40, 70, 60))
+    local f = grid(UDim2.new(1 / 3, -6, 0, 112))
+    for i, k in L.list do
+      if not k.need and not L.owner then continue end
+      local own, on = L.has(k), k == wears; local b = make("TextButton", f, { LayoutOrder = i, Name = k.id, Text = "", BackgroundColor3 = if on then Color3.fromRGB(38, 74, 60) else Color3.fromRGB(46, 43, 54), AutoButtonColor = own }); round(b, 10)
+      local see = make("ViewportFrame", b, { Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -40), BackgroundTransparency = 1, Ambient = Color3.fromRGB(190, 190, 200), LightColor = Color3.fromRGB(255, 250, 240), LightDirection = Vector3.new(-0.4, -0.7, -1), ImageColor3 = if own then Color3.new(1, 1, 1) else Color3.fromRGB(70, 68, 80) })
+      local cam = Instance.new("Camera"); cam.FieldOfView, cam.CFrame, cam.Parent = 24, CFrame.new(0, 0, 4.6), see; see.CurrentCamera = cam; for _, e in Body.board(k, see) do e.part.CFrame = FLAT * e.at end
+      make("TextLabel", b, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 6, 1, -5), Size = UDim2.new(1, -12, 0, 32), BackgroundTransparency = 1, FontFace = BOLD, TextColor3 = PAPER, TextSize = 13, RichText = true, TextWrapped = true, Text = "<b>" .. k.name .. "</b><br/>" .. (if on then '<font color="#62d6a5">Riding it</font>' elseif own then dim .. "Tap to ride</font>" else '<font color="#f2b544">' .. commas(k.need) .. " points</font>") })
+      if own then b.Activated:Connect(function() sounds.ui("move"); act.wear(k.id); pages.Boards() end) end
+    end
+  end
+  function pages.Creator()
+    clear(); local P = act.powers; row("Only you see this page, because this is your game.", Color3.fromRGB(70, 60, 90))
+    for _, l in { { "never", "Never fall" }, { "fly", "Fly", "Stick to steer, OLLIE up, GRIND down, SPECIAL fast" }, { "high", "Jump three times as high" }, { "moon", "Moon gravity" }, { "fast", "Push twice as fast" }, { "special", "Special always full" } } do
+      row((if P[l[1]] then "✓ " else "") .. "<b>" .. l[2] .. "</b>  " .. dim .. (if P[l[1]] then "on" else "off") .. (if l[3] then ".  " .. l[3] else "") .. "</font>", if P[l[1]] then Color3.fromRGB(38, 74, 60) else nil, function() act.power(l[1], not P[l[1]]); pages.Creator() end) end
+    local SLOW = { { 1, "off" }, { 0.5, "half speed" }, { 0.25, "quarter speed" } }; local at = 1; for i, s in SLOW do if s[1] == P.slow then at = i end end row("<b>Slow motion</b>  " .. dim .. SLOW[at][2] .. "</font>", if at > 1 then Color3.fromRGB(38, 74, 60) else nil, function() act.power("slow", SLOW[at % #SLOW + 1][1]); pages.Creator() end)
+    head("Everybody"); local n = 0; row("<b>Bring everybody to me</b>", nil, function() act.bring(); me.close() end); for _, p in game:GetService("Players"):GetPlayers() do if p ~= game:GetService("Players").LocalPlayer then n += 1; row("Go to <b>" .. p.DisplayName .. "</b>", nil, function() if act.visit(p) then me.close() end end) end end if n == 0 then row(dim .. "Nobody else is here right now.</font>") end
+  end
   function pages.Goals()
     clear(); local group, done, all = nil, 0, 0; for _, g in J.each(rules.challenges) do all += 1; if g.done then done += 1 end end row(string.format("%d of %d goals done. Best line: %s points.", done, all, commas(hud.best or 0)), Color3.fromRGB(40, 70, 60))
     for _, g in J.each(rules.challenges) do if g.group ~= group then group = g.group; head(group) end row((if g.done then "✓ " else "") .. "<b>" .. g.name .. "</b>  " .. dim .. g.text .. (if g.goal > 1 and not g.done then string.format("  (%d of %d)", math.floor(g.progress), g.goal) else "") .. "</font>", if g.done then Color3.fromRGB(38, 74, 60) else nil) end
@@ -80,18 +107,18 @@ function Screen.new(gui, G, park, controls, act, sounds)
     end
     row(key("OLLIE", "Space", "A") .. "Hold to crouch, let go to jump. Longer is higher.</font>")
     row(key("FLIP", "J", "X") .. "Flip the board. Add a direction for another trick, tap twice for more. On touch you can also swipe from the button.</font>"); row(key("GRAB", "K", "B") .. "In the air: hold to grab the board. On the ground: foot tricks.</font>"); row(key("GRIND", "L", "Y") .. "Near a rail or ledge: grind it. On flat ground: a manual. At the edge of a ramp: a stall. Steer against the needle to stay up.</font>")
-    row(key("PICK UP", "E", "R1") .. "The board jumps into your hand, and back under your feet. It works at any time.</font>", Color3.fromRGB(40, 70, 60)); row(key("STANCE", "Q", "L1") .. "Swap which end of the board you pop from.</font>"); row(key("SPECIAL", "F", "R2") .. "When the green bar is full: signature tricks, with a direction.</font>")
+    row(key("PICK UP", "E", "R1") .. "The board jumps into your hand, and back under your feet. Lost it? It teleports back to you from anywhere.</font>", Color3.fromRGB(40, 70, 60)); row(key("STANCE", "Q", "L1") .. "Swap which end of the board you pop from.</font>"); row(key("SPECIAL", "F", "R2") .. "When the green bar is full: signature tricks, with a direction.</font>")
     if not (settings.flick and controls.kind == "pad") then row(key("Right thumb", "Right mouse button", "Right stick") .. "Look around.</font>") end if keys then row("<b>C</b>  " .. dim .. "camera</font>    <b>R</b>  " .. dim .. "start again</font>    <b>P</b>  " .. dim .. "menu</font>") end
   end
   function pages.Settings()
-    clear(); local list = { { "flick", "Tricks", { { true, "Flick" }, { false, "Buttons" } } }, { "assists", "Help", { { "easy", "Easy" }, { "normal", "Normal" }, { "real", "Real" } } }, { "stance", "Front foot", { { "regular", "Left (regular)" }, { "goofy", "Right (goofy)" } } }, { "camera", "Camera", { { "close", "Close" }, { "normal", "Normal" }, { "far", "Far" }, { "filmer", "Low" } } }, { "invert", "Look up and down", { { false, "Normal" }, { true, "Turned round" } } }, { "sound", "Sound", { { true, "On" }, { false, "Off" } } } }
+    clear(); local list = { { "flick", "Tricks", { { true, "Flick" }, { false, "Buttons" } } }, { "assists", "Help", { { "easy", "Easy" }, { "normal", "Normal" }, { "real", "Real" } } }, { "stance", "Front foot", { { "regular", "Left (regular)" }, { "goofy", "Right (goofy)" } } }, { "camera", "Camera", { { "close", "Close" }, { "normal", "Normal" }, { "far", "Far" }, { "filmer", "Low" } } }, { "invert", "Look up and down", { { false, "Normal" }, { true, "Turned round" } } }, { "music", "Music", { { true, "On" }, { false, "Off" } } }, { "sound", "Skate sounds", { { true, "On" }, { false, "Off" } } } }
     for _, l in list do local at = 1; for i, o in l[3] do if o[1] == settings[l[1]] then at = i end end row(l[2] .. ":  <b>" .. l[3][at][2] .. "</b>", nil, function() local o = l[3][at % #l[3] + 1]; settings[l[1]] = o[1]; act.set(l[1], o[1]); pages.Settings() end) end
     row("Start my progress again", Color3.fromRGB(96, 42, 34), function() clear(); row("This forgets your goals, landed tricks and best line. Are you sure?"); row("<b>Yes, start again</b>", Color3.fromRGB(150, 50, 36), function() act.reset(); pages.Settings() end); row("<b>No, keep it</b>", nil, pages.Settings) end)
   end
   local marks = {}
   function show(name) for n, b in marks do b.BackgroundColor3 = if n == name then GOLD else Color3.fromRGB(60, 56, 70); b.TextColor3 = if n == name then INK else PAPER end pages[name]() end
-  for i, n in { "Spots", "Goals", "Tricks", "How to play", "Settings" } do local b = make("TextButton", tabs, { LayoutOrder = i, Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, FontFace = HEAVY, TextSize = 15, Text = n }); make("UIPadding", b, { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }); round(b, 18); marks[n] = b; b.Activated:Connect(function() sounds.ui("move"); show(n) end) end
-  function me.menu(name) me.open = true; controls.drop(); controls.menu = true; shade.Visible, layer.Visible = true, false; show(name or "Spots"); if controls.kind == "pad" then GuiService.SelectedObject = go end end
+  for i, n in if act.powers then { "Maps", "Boards", "Goals", "Tricks", "Creator", "How to play", "Settings" } else { "Maps", "Boards", "Goals", "Tricks", "How to play", "Settings" } do local b = make("TextButton", tabs, { LayoutOrder = i, Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, FontFace = HEAVY, TextSize = 15, Text = n }); make("UIPadding", b, { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }); round(b, 18); marks[n] = b; b.Activated:Connect(function() sounds.ui("move"); show(n) end) end
+  function me.menu(name) me.open = true; controls.drop(); controls.menu = true; shade.Visible, layer.Visible = true, false; show(name or "Maps"); if controls.kind == "pad" then GuiService.SelectedObject = go end end
   function me.close() if not me.open then return end me.open = false; controls.menu = false; shade.Visible, layer.Visible = false, true; GuiService.SelectedObject = nil; sounds.ui("back") end
   function me.toggle() if me.open then me.close() else me.menu() end end
   go.Activated:Connect(function() me.close() end); burger.Activated:Connect(function() me.menu() end)
@@ -109,6 +136,7 @@ function Screen.new(gui, G, park, controls, act, sounds)
   local shown, goalId, goalT, angle, letterKey, boardWord = 0, nil, 0, 0, "", ""
   function me.update(dt)
     shown = if math.abs(hud.score - shown) < 3 then hud.score else shown + (hud.score - shown) * (1 - math.exp(-9 * dt)); local text = commas(shown); if score.Text ~= text then score.Text = text end
+    local d, more = act.locker.next(); local t = if d and not act.locker.owner then d.name .. " board in " .. commas(more) else ""; if nextBoard.Text ~= t then nextBoard.Text = t end
     fill.Size = UDim2.fromScale(math.clamp(hud.special or 0, 0, 1), 1); fill.BackgroundColor3 = if (hud.special or 0) >= 1 then GOLD else MINT
     local names, all = {}, J.len(hud.combo); for i = math.max(0, all - 3), all - 1 do table.insert(names, hud.combo[i].name) end if all > 3 then table.insert(names, 1, "+" .. (all - 3)) end
     if hud.live and hud.live ~= "" and names[#names] ~= hud.live then table.insert(names, hud.live) end
@@ -120,7 +148,7 @@ function Screen.new(gui, G, park, controls, act, sounds)
     local key = ""; for _, l in J.each(hud.letters) do key ..= if l.got then "1" else "0" end if key ~= letterKey then letterKey = key; local t = ""; for _, l in J.each(hud.letters) do t ..= '<font color="' .. (if l.got then "#f2b544" else "#777080") .. '">' .. l.letter .. "</font> " end found.Text = if string.find(key, "1") then t else "" end
     local next_ = rules.next; if next_ and next_.id ~= goalId and step > #STEPS then goalId, goalT = next_.id, 9; goalText.Text = "<b>Next goal</b>  " .. next_.text end goalT -= dt; goal.Visible = goalT > 0
     local m = S.mode; local on = m == "grind" or m == "manual" or m == "lip" or m == "plant"; meter.Visible = on; if on then local b = math.clamp(S.balance or 0, -1, 1); angle += (b - angle) * (1 - math.exp(-30 * dt)); needle.Position = UDim2.fromScale(0.5 + angle * 0.48, 0.5); needle.BackgroundColor3 = if math.abs(angle) > 0.72 then RED else PAPER end
-    local b = if S.mode == "bail" then "GET UP" elseif S.board == "hand" or S.board == "fly" then "GET ON" elseif S.board == "loose" then "FETCH IT" else "PICK UP"; if b ~= boardWord then boardWord = b; controls.buttons.board.gui.Text = b end
+    local b = if S.mode == "bail" then "GET UP" elseif S.board == "hand" or S.board == "fly" then "GET ON" elseif S.board == "loose" then "CALL IT" else "PICK UP"; if b ~= boardWord then boardWord = b; controls.buttons.board.gui.Text = b end
     if step <= #STEPS then
       local s = STEPS[step]; stepT += dt; tip.Visible = true; tip.Text = if controls.kind == "keys" then s[2] elseif settings.flick and s[4] then (if controls.kind == "pad" then string.gsub(s[4], "FLICK", "the right stick") else s[4]) else s[1]; if type(s[3]) == "function" and s[3]() then passed = true end
       if passed and stepT > 1.2 or stepT > 40 then step += 1; stepT, passed = 0, false; if step > #STEPS then tip.Visible = false; settings.taught = true; act.set("taught", true); say("Nice. Go skate!", MINT, 2) end end

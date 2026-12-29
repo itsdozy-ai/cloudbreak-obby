@@ -1,6 +1,6 @@
 <!doctype html><meta charset=utf-8><title>pack</title><script type=module>
 // Splits the skater, the board and the park into pieces that Roblox can take, with their pictures.
-import { buildPark } from '../../js/park/index.js'; import { buildMap } from '../../js/park/maps.js'; import { loadSkater, createSkater } from '../../js/skater/index.js'; import { BONES, REST } from '../../js/core/rig.js';
+import { buildPark } from '../../js/park/index.js'; import { buildMap } from '../../js/park/maps.js'; import { loadSkater, createSkater } from '../../js/skater/index.js'; import { BONES, REST } from '../../js/core/rig.js'; import { deck, trucks, wheels } from '../../js/skater/board.js'; import { DECKS, deckArt } from '../../js/skater/decks.js';
 const got = { meshes: [], pics: new Map() }, linear = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; void linear;
 const pic = async (src, max = 1024) => { let s = typeof src === 'function' ? src() : src; if (s.w && s.data) { const c = new OffscreenCanvas(s.w, s.h); c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(s.data), s.w, s.h), 0, 0); s = c; } const w = Math.min(max, s.width), h = Math.round(s.height * w / s.width), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(s, 0, 0, w, h); return c; };
 const url = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let a = false; for (let i = 3; i < d.length; i += 4) if (d[i] < 250) { a = true; break; } return { data: c.toDataURL('image/png'), alpha: a }; };
@@ -11,7 +11,11 @@ const piece = (name, tris, m, { uvs, info = {}, texture }) => { // tris: corners
   if (index.length) got.meshes.push({ name, pos, nor, uv, index, texture, info }); };
 window.make = async what => {
   got.meshes = []; got.pics = new Map();
-  if (what === 'skater') {
+  if (what === 'boards') { // every deck with its own picture; trucks and wheels get their colours in the game
+    const all = m => Array.from({ length: m.index.length / 3 }, (_, i) => i), D = deck(), T = trucks(), W = wheels(), pal = palette(), put = []; let at; const moved = m => { const i = put.length; put.push(at = [i * 0.3, i * i % 5 * 0.2, i * 7 % 4 * 0.25]); return { ...m, pos: m.pos.map((v, k) => v + at[k % 3]) }; }; const white = () => pal.uv(pal.cell(255, 255, 255));
+    for (const d of DECKS) { got.pics.set('deck_' + d.id, url(deckArt(d.id))); piece('deck_' + d.id, all(D), moved(D), { texture: 'deck_' + d.id, info: { mat: 'deck', bone: 'board0', shift: at }, uvs: v => [D.uv[v * 2], D.uv[v * 2 + 1]] }); }
+    piece('truck', all(T), moved(T), { texture: 'palette', info: { mat: 'truck', bone: 'board0', shift: at }, uvs: white }); for (let b = 1; b < 5; b++) piece('wheel' + b, all(W).filter(t => W.joints[W.index[t * 3] * 4] === b), moved(W), { texture: 'palette', info: { mat: 'wheel', bone: 'board' + b, shift: at }, uvs: white }); got.pics.set('palette', url(pal.picture()));
+  } else if (what === 'skater') {
     const files = await loadSkater('../../assets/'); const parts = []; const fake = { texture: s => s, material: o => o, mesh: m => m, add: (m, mat, o) => { const n = { m, mat, visible: true, ...o }; parts.push(n); return n; } }; const sk = createSkater(fake, files), names = Object.entries(sk.nodes);
     const pal = palette(), D = [.97, .95, .92];
     const tint = async (img, c, max) => { const p = await pic(img, max), g = p.getContext('2d'), im = g.getImageData(0, 0, p.width, p.height); for (let i = 0; i < im.data.length; i += 4) for (let k = 0; k < 3; k++) im.data[i + k] *= c[k]; g.putImageData(im, 0, 0); return p; };
@@ -28,7 +32,6 @@ window.make = async what => {
         if (!o.color.length) delete o.color; W[b] = { m: o, tr: Array.from({ length: o.index.length / 3 }, (_, i) => i) }; });
       W.forEach((w, b) => { if (!w.m) return; const { m, tr } = w; if (!tr.length || tr.length < 6 && mat !== "silver" && mat !== "gold") return; const x = t => m.pos[m.index[t * 3] * 3]; tr.sort((a, c) => x(a) - x(c)); const cut = Math.ceil(tr.length / 16000), each = Math.ceil(tr.length / cut); for (let q = 0; q < cut; q++) piece(`${mat}_${group(b)}${q ? "_" + q : ""}`, tr.slice(q * each, q * each + each), m, { texture: own || 'palette', info: { bone: group(b), mat, lid: mat.startsWith('lid') ? +mat.slice(3) : 0 }, uvs: own ? v => [m.uv[v * 2], m.uv[v * 2 + 1]] : (v, t) => { let c = [0, 0, 0]; for (let k = 0; k < 3; k++) { const q = m.index[t * 3 + k]; for (let a = 0; a < 3; a++) c[a] += m.color[q * 4 + a] / 3 * base[a]; } return pal.uv(pal.cell(...c)); } }); });
     }
-    const wheels = []; for (const n of parts.filter(p => !names.some(q => q[1] === p) && p !== sk.nodes.shadow)) { const m = n.m, i = sk.board.nodes.indexOf(n), T = m.index.length / 3, map = n.mat.map; if (i < 0) continue; if (map) got.pics.set('deck', url(await pic(map, 1024))); const by = new Map(); for (let t = 0; t < T; t++) { const j = m.joints ? m.joints[m.index[t * 3] * 4] : 0; (by.get(j) || by.set(j, []).get(j)).push(t); } for (const [j, tr] of by) piece(`board${i}_${j}`, tr, m, { texture: map ? 'deck' : 'palette', info: { bone: 'board' + j, mat: ['deck', 'truck', 'wheel'][i] || 'deck' }, uvs: map ? v => [m.uv[v * 2], m.uv[v * 2 + 1]] : (v, t) => { const c = [0, 0, 0]; for (let k = 0; k < 3; k++) for (let a = 0; a < 3; a++) c[a] += (m.color ? m.color[m.index[t * 3 + k] * 4 + a] : 200) / 3; return pal.uv(pal.cell(...c)); } }); } void wheels;
     got.pics.set('palette', url(pal.picture())); console.log('colours', pal.n);
   } else {
     const P = what === 'park' ? buildPark() : buildMap(what), pal = palette(), used = new Map(), SKIP = new Set(['marks']), TINTS = { concrete: 7, wood: 2, granite: 2, grass: 2, skatelite: 2, lawn: 2 };

@@ -588,7 +588,10 @@ liveKey = ""
 end
 if ((msgT > 0) and ((function() msgT = (msgT - dt); return msgT end)() <= 0)) then hud.message = ""
 end
-if (not (alive and alive ~= 0 and alive ~= "") and not (full and full ~= 0 and full ~= "")) then hud.special = math.max(0, (hud.special - (dt * 0.004)))
+if J.T(G.always) then if not (full and full ~= 0 and full ~= "") then setSpecial(1)
+end
+hud.special = 1
+elseif (not (alive and alive ~= 0 and alive ~= "") and not (full and full ~= 0 and full ~= "")) then hud.special = math.max(0, (hud.special - (dt * 0.004)))
 end
 if ((dirty and dirty ~= 0 and dirty ~= "") and ((function() saveT = (saveT + dt); return saveT end)() > 2)) then G.save()
 end end, fillSpecial = function() setSpecial(1) end, save = function() dirty = false

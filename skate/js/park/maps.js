@@ -220,6 +220,8 @@ function ditch() {
 }
 
 // ================================================================
+/** One map with its soft shadows, for the browser. */
+export async function openMap(id) { const { SHADE, FITS } = await import(`./shade-${id}.js`), s = atob(SHADE); return buildMap(id, S => FITS === S.pos.length / 3 ? Uint8Array.from(s, c => c.charCodeAt(0)) : null); }
 export const MAPS = [
   { id: 'school', name: 'Sunny Side School', about: 'Stairs, hubbas, picnic tables and a ball court, early in the morning.', make: school },
   { id: 'roofs', name: 'Neon Rooftops', about: 'Four roofs at night with gaps between them, and an empty pool.', make: rooftops },

@@ -3,8 +3,9 @@ import { createMover, publish, clamp } from './mover.js';
 import { ride } from './ride.js';
 import { air } from './air.js';
 import { grind, lip, wall } from './edges.js';
-import { bail, bailStep, getup, getupStep, walk, boardButton, respawn } from './foot.js';
+import { bail, bailStep, getup, getupStep, walk, boardButton, respawn, put } from './foot.js';
 import { TUNE } from './tune.js';
+import { NO_POWERS, tuned, helped, flying, land } from './powers.js';
 export { createWorld } from './world.js';
 export { createCamera } from './camera.js';
 export { TUNE };
@@ -25,6 +26,7 @@ export function createSim({ world, spawns = [], bus, rules, bounds, joint = 3, l
     if (J.pressed.grind) { const k = m.taps.grind, n = k && S.time - k.t < TUNE.trick.twoTap ? k.n % 2 + 1 : 1; m.taps.grind = { t: S.time, n }; }
     if (J.pressed.stanceKey && S.mode !== 'bail') { S.pop = -S.pop; m.bus.emit('switchPop', { pop: S.pop }); }
     if (J.pressed.respawn) { respawn(m); return S; }
+    if (m.boss && (m.boss.fly || m.floats)) { if (m.boss.fly) { flying(m, J, dt); publish(m, dt); S.plan = null; return S; } land(m); }
     if (J.pressed.board) boardButton(m, J);
 
     switch (S.mode) {
@@ -51,9 +53,12 @@ export function createSim({ world, spawns = [], bus, rules, bounds, joint = 3, l
   const sim = {
     state: S, step, advance, m,
     respawn: i => respawn(m, i),
+    place: (pos, yaw = 0) => put(m, { pos: [...pos], yaw }),
     /** Another map: the world has already been changed. */
-    setPark(p) { m.spawns = spawns = p.spawns; m.bounds = bounds = p.bounds; low = p.low ?? world.bounds[1] - 4; m.safe = []; respawn(m, 0); },
-    set({ stance, assists } = {}) { if (stance) S.stance = stance; if (assists && TUNE.assist[assists]) { m.level = assists; m.A = TUNE.assist[assists]; } },
+    setPark(p) { m.spawns = spawns = p.spawns; m.bounds = bounds = p.bounds; low = p.low ?? world.bounds[1] - 4; m.floor = low + 4; m.safe = []; respawn(m, 0); },
+    set({ stance, assists } = {}) { if (stance) S.stance = stance; if (assists && TUNE.assist[assists]) { m.level = assists; m.A = m.boss ? helped(m.boss, assists) : TUNE.assist[assists]; } },
+    /** What the owner of the game can do, see powers.js. Everything off: the ordinary game. */
+    power(p) { const on = { ...NO_POWERS, ...(m.boss || {}), ...p }, any = Object.values(on).some(Boolean); m.boss = any || m.floats ? on : null; m.T = tuned(on); m.A = helped(on, m.level); m.floor = low + 4; },
     bail: cause => bail(m, cause || 'asked'),
     /** While the ragdoll runs: where its hips are, so that S.pos and the camera follow. */
     track(pos) { if (S.mode !== 'bail') return; m.tracked = S.time; m.p = [pos[0], pos[1], pos[2]]; publish(m, 0, true); },

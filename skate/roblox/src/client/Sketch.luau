@@ -1,11 +1,10 @@
 -- If the detailed park cannot be loaded, the riding surface itself is drawn, in plain colours, so there is always a park to skate.
 local AssetService = game:GetService("AssetService")
-local Workspace = game:GetService("Workspace")
 local LOOK = { concrete = { 176, 172, 164, "Concrete" }, asphalt = { 82, 84, 90, "Asphalt" }, grass = { 104, 128, 70, "Grass" }, lawn = { 104, 128, 70, "Grass" }, skatelite = { 176, 132, 92, "WoodPlanks" }, wood = { 186, 146, 100, "Wood" }, steel = { 200, 60, 52, "Metal" }, granite = { 160, 152, 146, "Granite" }, tile = { 120, 190, 210, "SmoothPlastic" }, post = { 60, 62, 68, "Metal" } }
 return function(park, K, pause)
   local s, by = park.solid, {}
-  for t = 0, #s.mat do local m = s.mats[s.mat[t]] or "concrete"; local l = by[m]; if not l or #l[#l] >= 15000 then l = l or {}; by[m] = l; table.insert(l, {}) end table.insert(l[#l], t) end
-  local folder = Instance.new("Folder"); folder.Name = "Sketch"; folder.Parent = Workspace
+  for t = 0, #s.mat do local m = s.mats[s.mat[t]] or "concrete"; local l = by[m]; if m == "fence" then continue end if not l or #l[#l] >= 15000 then l = l or {}; by[m] = l; table.insert(l, {}) end table.insert(l[#l], t) end
+  local folder = Instance.new("Folder"); folder.Name = "Sketch"
   for name, sets in by do for _, list in sets do
     local ok, problem = pcall(function()
       local mesh, seen = AssetService:CreateEditableMesh(), {}
@@ -16,4 +15,5 @@ return function(park, K, pause)
     end)
     if not ok then warn("Sketch:", problem) end
   end end
+  return folder
 end

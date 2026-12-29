@@ -33,7 +33,7 @@ local s = math.sin(o)
 local p = (math.sin(((1 - t) * o)) / s)
 local q = (math.sin((t * o)) / s)
 return v3.norm({[0] = ((a[0] * p) + (b[0] * q)), ((a[1] * p) + (b[1] * q)), ((a[2] * p) + (b[2] * q))}) end
-newState = function() return {time = 0, mode = "ride", modeT = 0, pos = {[0] = 0, 0, 0}, rot = {[0] = 0, 0, 0, 1}, vel = {[0] = 0, 0, 0}, spin = 0, speed = 0, stance = "regular", travel = 1, pop = -1, ground = nil, crouch = 0, lean = 0, brake = 0, tuck = 0, push = nil, load = 1, land = {t = 9, v = 0, quality = "clean"}, popT = 9, air = nil, trick = nil, grind = nil, balance = 0, balanceV = 0, hold = nil, walk = nil, board = "feet", boardT = 9, bail = nil, special = 0, slip = 0, slide = 0, pump = 0, lip = nil, drop = nil, revert = nil, wall = nil, climb = nil, footT = 0, plan = nil} end
+newState = function() return {time = 0, mode = "ride", modeT = 0, pos = {[0] = 0, 0, 0}, rot = {[0] = 0, 0, 0, 1}, vel = {[0] = 0, 0, 0}, spin = 0, speed = 0, stance = "regular", travel = 1, pop = -1, ground = nil, crouch = 0, lean = 0, brake = 0, tuck = 0, push = nil, load = 1, land = {t = 9, v = 0, quality = "clean"}, popT = 9, air = nil, trick = nil, grind = nil, balance = 0, balanceV = 0, hold = nil, walk = nil, board = "feet", boardT = 9, blink = false, bail = nil, special = 0, slip = 0, slide = 0, pump = 0, lip = nil, drop = nil, revert = nil, wall = nil, climb = nil, footT = 0, plan = nil} end
 createMover = function(_t3) local world = _t3.world
 local bus = _t3.bus
 local rules = _t3.rules
@@ -43,7 +43,7 @@ local bounds = _t3.bounds
 local _t5 = _t3.joint; if _t5 == nil then _t5 = 3 end
 local joint = _t5
 local S = newState()
-local m = {W = world, bus = (if (bus and bus ~= 0 and bus ~= "") then bus else {emit = function()  end}), rules = rules, spawns = spawns, bounds = bounds, S = S, T = TUNE, A = TUNE.assist.easy, level = "easy", joint = joint, p = {[0] = 0, 0, 0}, vel = {[0] = 0, 0, 0}, q = {[0] = 0, 0, 0, 1}, n = {[0] = 0, 1, 0}, dir = {[0] = 0, 0, 1}, v = 0, slip = 0, slipTo = 0, turn = 0, dp = {[0] = 0, 0, 0}, dpv = {[0] = 0, 0, 0}, dr = {[0] = 0, 0, 0}, drv = {[0] = 0, 0, 0}, soft = 15, load = 1, bendRate = 0, charge = 0, lipPop = nil, want = nil, safe = {}, seed = 7, taps = {}, clock = 0, rough = 0, noLock = 0, cam = 0, loadNow = 1, legT = -9, curveT = -9, pushing = 0, mat = "concrete", sway = 0}
+local m = {W = world, bus = (if (bus and bus ~= 0 and bus ~= "") then bus else {emit = function()  end}), rules = rules, spawns = spawns, bounds = bounds, S = S, T = TUNE, A = TUNE.assist.easy, level = "easy", joint = joint, boss = nil, floor = 0, floats = false, p = {[0] = 0, 0, 0}, vel = {[0] = 0, 0, 0}, q = {[0] = 0, 0, 0, 1}, n = {[0] = 0, 1, 0}, dir = {[0] = 0, 0, 1}, v = 0, slip = 0, slipTo = 0, turn = 0, dp = {[0] = 0, 0, 0}, dpv = {[0] = 0, 0, 0}, dr = {[0] = 0, 0, 0}, drv = {[0] = 0, 0, 0}, soft = 15, load = 1, bendRate = 0, charge = 0, lipPop = nil, want = nil, safe = {}, seed = 7, taps = {}, clock = 0, rough = 0, noLock = 0, cam = 0, loadNow = 1, legT = -9, curveT = -9, pushing = 0, mat = "concrete", sway = 0}
 m.rnd = function() m.seed = math.fmod(J.imul(m.seed, 48271), 2147483647)
 return (J.band(m.seed, 2147483647) / 2147483647) end
 return m end

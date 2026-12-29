@@ -14,7 +14,7 @@ export function createPlay({ park, store = null }) {
   const bus = createBus(), world = createWorld(park.solid, park.edges), rules = createRules({ bus, park, store });
   const sim = createSim({ world, spawns: park.spawns, bus, rules, bounds: park.bounds, low: park.low }), S = sim.state, cam = createCamera({ world });
   const anim = createAnimator(), R = createRagdoll({ world, bus }), LB = createLooseBoard({ world, bus });
-  const pose = newPose(), seen = newPose(), before = newPose(); let falling = false, rest = 0, wheel = 0, shut = 0, lastDt = 1 / 60, turned = 0;
+  const pose = newPose(), seen = newPose(), before = newPose(); let blinked = false, falling = false, rest = 0, wheel = 0, shut = 0, lastDt = 1 / 60, turned = 0;
   bus.on('bail', () => {
     const b = S.bail || { vel: S.vel, spin: [0, 0, 0] }; falling = true; rest = 0;
     R.start(seen, b.vel, b.spin, { prev: before, dt: lastDt, up: b.n, cause: b.cause, knee: b.knee }); LB.from(seen, before, lastDt, b.vel);
@@ -35,7 +35,9 @@ export function createPlay({ park, store = null }) {
     } else {
       copy(anim.update(S, dt), pose);
       if (S.board === 'loose') { for (let i = 0; i < n; i++) LB.step(h); pose.board.p = [...LB.p]; pose.board.q = [...LB.q]; }
-      else if (S.board === 'fly') { const k = smooth(0, 0.45, S.boardT); pose.board.p = v3.add(v3.lerp(LB.p, pose.board.p, k), [0, 0.35 * Math.sin(Math.PI * k), 0]); pose.board.q = quat.slerp(LB.q, pose.board.q, k); }
+      else if (S.board === 'fly' && S.blink) { // gone from there, here again
+        if (S.boardT < 0.07) { pose.board.p = [...LB.p]; pose.board.q = [...LB.q]; blinked = false; } else if (!blinked) { blinked = true; bus.emit('blink', { from: [...LB.p], to: [...pose.board.p] }); }
+      } else if (S.board === 'fly') { const k = smooth(0, 0.45, S.boardT); pose.board.p = v3.add(v3.lerp(LB.p, pose.board.p, k), [0, 0.35 * Math.sin(Math.PI * k), 0]); pose.board.q = quat.slerp(LB.q, pose.board.q, k); }
     }
     const speed = S.board === 'loose' ? LB.roll : (S.mode === 'ride' && !S.slide) || S.mode === 'manual' || S.mode === 'wall' ? S.speed * (S.travel || 1) : null;
     wheel = speed === null ? damp(wheel, 0, 0.8, dt) : speed; turned = (turned + wheel * dt) % 1000;

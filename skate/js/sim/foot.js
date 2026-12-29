@@ -6,7 +6,7 @@ import { startDrop, endHold } from './ride.js';
 
 const { dot, cross, norm, flat, mad } = v3;
 
-function clear(m) {
+export function clear(m) {
   const { S } = m; if (S.hold && S.mode === 'manual') endHold(m);
   if (S.grind) m.bus.emit('grindEnd', { def: S.grind.def, t: S.grind.t, pos: [...S.pos] });
   if (S.lip) m.bus.emit('lipEnd', { def: S.hold && S.hold.def });
@@ -20,7 +20,7 @@ function clear(m) {
 /** A fall. `on`: the surface it happened on. The lead runs the ragdoll and calls sim.getup(R.lying) when it lies still;
  *  meanwhile a plain sliding point is kept here, so the game also works without. */
 export function bail(m, cause, on) {
-  const { S } = m; if (S.mode === 'bail') return;
+  const { S } = m; if (S.mode === 'bail') return; if (m.boss && m.boss.never) return carryOn(m, cause, on);
   const u = m.n, vert = !!(m.fly && m.fly.plan && m.fly.plan.kind === 'vert') || (on && on.n && on.n[1] < 0.75) || (S.ground && S.ground.n && S.ground.n[1] < 0.75);
   const spin = v3.add(v3.mul(u, clamp((m.fly ? m.fly.w : S.spin) * 0.6, -8, 8)), v3.mul(cross(UP, S.vel), cause === 'wall' ? -0.25 : 0.35));
   const vel = [...S.vel], v = v3.len(vel); clear(m); S.walk = null;
@@ -30,6 +30,12 @@ export function bail(m, cause, on) {
   // On a ramp skaters drop to their knee pads and slide down.
   S.bail = { t: 0, cause, vel: [...m.vel], spin, knee: vert && cause !== 'slam', n: m.fallN };
   m.bus.emit('bail', { cause, v, pos: [...S.pos] });
+}
+/** With the power never to fall: he stays on the board and rolls on. */
+function carryOn(m, cause, on) {
+  const { S, W } = m, h = W.hit; if (S.mode === 'walk') return; const v = [...(on && on.n ? S.vel : m.vel)], k = cause === 'wall' ? 0.25 : 1, fast = Math.hypot(v[0], v[2]); m.yaw = yawOf(fast > 0.6 ? [v[0], 0, v[2]] : ahead(m)); clear(m);
+  const p = m.p, ground = v[1] < 2 && W.cast(p[0], p[1] + 0.8, p[2], 0, -1, 0, 1.2) && h.ny > 0.3; m.wv = [v[0] * k, 0, v[2] * k]; m.vy = Math.max(0, v[1]); m.air = !ground; m.groundN = null;
+  if (ground) { m.p = [h.x, h.y, h.z]; m.groundN = [h.nx, h.ny, h.nz]; m.mat = h.mat; } mount(m); S.land = { t: 0, v: 1, quality: 'sketchy' };
 }
 export function bailStep(m, I, dt) {
   const { S, T, W } = m, B = S.bail, h = W.hit; B.t += dt;
@@ -56,9 +62,9 @@ export function getup(m, lying) {
   publish(m, 0, true); mode(m, 'getup'); S.walk = { speed: 0, yaw, air: false, run: false }; m.bus.emit('getup', { faceUp: lying ? lying.faceUp : true });
 }
 export function getupStep(m, I, dt) {
-  const { S, T } = m; if (I.pressed.board) m.hurry = true;
-  if (S.modeT > 0.45 && S.board === 'loose') board(m, 'fly');
-  if (S.board === 'fly' && S.boardT > 0.5) { board(m, 'hand'); m.bus.emit('boardHand', {}); }
+  const { S, T } = m; if (I.pressed.board) m.hurry = true; // the board comes at once: S.blink
+  if (S.modeT > (m.hurry ? 0.08 : 0.45) && S.board === 'loose') { S.blink = m.hurry; board(m, 'fly'); }
+  if (S.board === 'fly' && S.boardT > (S.blink ? 0.2 : 0.5)) { S.blink = false; board(m, 'hand'); m.bus.emit('boardHand', {}); }
   if (S.modeT > T.bail.getup * (m.hurry ? 0.75 : 1) && S.board === 'hand') { mode(m, 'walk'); m.steps = 0; if (m.hurry) { m.hurry = false; drop(m); } }
 }
 
@@ -67,7 +73,7 @@ export function getupStep(m, I, dt) {
 export function boardButton(m, I) {
   const { S } = m;
   if (S.mode === 'bail' || S.mode === 'getup') return;
-  if (S.mode === 'walk') { if (S.board === 'hand') drop(m); else if (S.board === 'loose') board(m, 'fly'); return; }
+  if (S.mode === 'walk') { if (S.board === 'hand') drop(m); else if (S.board === 'loose') { S.blink = true; board(m, 'fly'); } return; }
   // stepping off: the tail is stepped on and the board jumps up into the hand
   const vel = m.fly ? [...m.vel] : [...S.vel], flying = !!m.fly || ['grind', 'lip', 'plant', 'wall'].includes(S.mode), k = Math.hypot(vel[0], vel[2]);
   const run = k > 0.05 ? v3.mul([vel[0], 0, vel[2]], Math.min(k * 0.85, 4.6) / k) : [0, 0, 0], face = flat(ahead(m), UP), dir = k > 0.8 ? run : v3.len(face) > 0.2 ? v3.mul(face, S.travel) : [-m.n[0], 0, -m.n[2]];
@@ -93,7 +99,7 @@ function mount(m) {
 const touches = [];
 export function walk(m, I, dt) {
   const { S, T, W } = m, K = T.walk, h = W.hit;
-  if (S.board === 'fly' && S.boardT > 0.45) { board(m, 'hand'); m.bus.emit('boardHand', {}); }
+  if (S.board === 'fly' && S.boardT > (S.blink ? 0.2 : 0.45)) { S.blink = false; board(m, 'hand'); m.bus.emit('boardHand', {}); }
   if (S.board === 'drop' && S.boardT > K.drop) return mount(m);
   if (S.climb) return climbing(m, dt);
   const big = Math.min(1, Math.hypot(I.x, I.y)), want = big > 0.15 ? m.cam - Math.atan2(I.x, I.y) : null, run = big > 0.75;
@@ -157,10 +163,14 @@ function climbing(m, dt) {
 // --- back to a good place
 
 export function respawn(m, i) {
-  const { S, W } = m; clear(m); let s;
+  const { S } = m; clear(m); let s;
   if (i === undefined || i === null) { const old = m.safe.filter(q => S.time - q.t > 0.8); s = old.pop() || nearest(m); if (s.p) s = { pos: s.p, yaw: s.yaw }; m.safe = []; }
   else s = m.spawns[(i % m.spawns.length + m.spawns.length) % m.spawns.length];
-  s = s || { pos: [0, 0, 0], yaw: 0 };
+  put(m, s || { pos: [0, 0, 0], yaw: 0 });
+}
+/** Stands him somewhere, on the board. */
+export function put(m, s) {
+  const { S, W } = m; clear(m);
   let p = [...s.pos], n = [...UP]; if (W.cast(p[0], p[1] + 1, p[2], 0, -1, 0, 4) && W.hit.ny > 0.8) { p = [W.hit.x, W.hit.y, W.hit.z]; n = [W.hit.nx, W.hit.ny, W.hit.nz]; m.mat = W.hit.mat; }
   m.p = p; m.n = n; m.dir = norm(flat(dirOf(s.yaw || 0), n)); m.v = 0; m.vel = [0, 0, 0]; m.q = quat.look(m.dir, n); m.bendRate = 0; m.load = 1; m.loadNow = 1; m.soft = 15;
   Object.assign(S, { vel: [0, 0, 0], speed: 0, travel: 1, pop: -1, walk: null, bail: null, load: 1, land: { t: 9, v: 0, quality: 'clean' }, popT: 9, ground: { n, mat: m.mat || 'concrete', slope: 0, vert: false, wall: false } });

@@ -1,18 +1,19 @@
--- Plays the built place file: lune run tests/place.luau "SK8TE.rbxl" [packs.json to pretend the models are uploaded]
+-- Plays the built place file: lune run tests/place.luau "SK8TE.rbxl" [packs.json to pretend the models are uploaded, or -] [owner]
 local process, fs, serde, roblox = require("@lune/process"), require("@lune/fs"), require("@lune/serde"), require("@lune/roblox")
-local info = if process.args[2] then serde.decode("json", fs.readFile(process.args[2])) else nil
+local info = if process.args[2] and process.args[2] ~= "-" then serde.decode("json", fs.readFile(process.args[2])) else nil
 local bad = 0; local function check(ok, what) print((if ok then "  ok    " else "  FAIL  ") .. what); if not ok then bad += 1 end end
 local V, CF = roblox.Vector3, roblox.CFrame
 local function assets(id) -- uploads come back turned and at another size
   for _, w in info do for _, p in w.packs do if p.Id == id then local m = roblox.Instance.new("Model"); local turn = CF.Angles(0, math.pi / 2 * (id % 4), 0); for _, q in w.pieces do if q.Pack == p.name then local part = roblox.Instance.new("MeshPart"); part.Name, part.Size, part.CFrame = q.Id, V.new(table.unpack(q.Size)) * 0.37, CF.new(5, 9, 2) * turn * CF.new(V.new(table.unpack(q.Middle)) * 0.37); part.Parent = m end end return m end end end return nil
 end
-local E = require("./engine")(process.args[1], { assets = if info then assets else nil })
+local E = require("./engine")(process.args[1], { assets = if info then assets else nil, owner = process.args[3] == "owner", saved = { p7 = serde.encode("json", { points = 1950 }) } })
 E.server(); E.join(); E.client(); E.step(if info then 4 else 30); local RS, ws = E.game:GetService("ReplicatedStorage"), E.game:GetService("Workspace")
 local gui = E.gui:FindFirstChild("Skate"); check(gui ~= nil and gui:FindFirstChild("Score") ~= nil, "the screen is there"); local body = ws:FindFirstChild("Skater"); check(body ~= nil and #body:GetChildren() > 40, "the skater is there, " .. (if body then #body:GetChildren() else 0) .. " pieces")
 if info then
-  check(RS:GetAttribute("Park") == "here", "the park loaded"); print("  the detailed skater is " .. tostring(RS:GetAttribute("Skater")))
-  local off, n = 0, 0; for _, q in info.park.pieces do local part = not q.plant and ws.Park:FindFirstChild(q.Id); if part then n += 1; off = math.max(off, (part.CFrame.Position - V.new(table.unpack(q.Middle)) * 3.5).Magnitude, (part.Size - V.new(table.unpack(q.Size)) * 3.5).Magnitude) end end check(n > 90 and off < 0.02, string.format("%d pieces in their places, off by %.4f studs at most", n, off))
-  check(#ws.Park:GetChildren() > 450, #ws.Park:GetChildren() .. " park pieces") end
+  check(RS:GetAttribute("Map_park") == "here", "the park loaded"); print("  the detailed skater is " .. tostring(RS:GetAttribute("Skater")))
+  local off, n = 0, 0; for _, q in info.park.pieces do local part = not q.plant and ws.park:FindFirstChild(q.Id); if part then n += 1; off = math.max(off, (part.CFrame.Position - V.new(table.unpack(q.Middle)) * 3.5).Magnitude, (part.Size - V.new(table.unpack(q.Size)) * 3.5).Magnitude) end end check(n > 90 and off < 0.02, string.format("%d pieces in their places, off by %.4f studs at most", n, off))
+  check(#ws.park:GetChildren() > 450, #ws.park:GetChildren() .. " park pieces") end
+if not info then local w = {}; for _, t in E.warnings do if not string.find(t, "models did not load") then table.insert(w, t) end end E.warnings = w end
 for _, w in E.warnings do print("  warning: " .. string.sub(w, 1, 300)) end; local seen = #E.warnings
 local function text(n) for _, d in gui.Score:GetDescendants() do if d:IsA("TextLabel") and string.find(d.Text, n) then return true end end return false end
 local eye0 = E.camera.CFrame.Position
@@ -21,7 +22,7 @@ local b = {}; for _, d in gui.Touch:GetChildren() do if d:IsA("TextLabel") then 
 local function tap(n, t, extra) local p = b[n].Position; E.finger(2, "TouchStarted", p.X.Offset, p.Y.Offset); E.step(t or 0.1, extra); E.finger(2, "TouchEnded", p.X.Offset, p.Y.Offset) end
 E.finger(1, "TouchEnded", 100, 200); local Menu, card = gui.Menu, gui.Menu:FindFirstChildOfClass("Frame")
 local function go(...) if not Menu.Visible then E.press(gui.Score:FindFirstChildOfClass("TextButton")) end for _, name in { ... } do for _, t in card:GetDescendants() do if t:IsA("TextButton") and string.find(t.Text, name, 1, true) then E.press(t); E.step(0.05); break end end end end
-local function roll() go("Spots", "Street east"); E.finger(1, "TouchStarted", 100, 280); E.finger(1, "TouchMoved", 100, 200); E.step(1.1); E.finger(1, "TouchEnded", 100, 200) end
+local function roll() go("Maps", "Street east"); E.finger(1, "TouchStarted", 100, 280); E.finger(1, "TouchMoved", 100, 200); E.step(1.1); E.finger(1, "TouchEnded", 100, 200) end
 -- How long from the thumb to the jump, in frames.
 local function low() local y = math.huge; for _, p in body:GetChildren() do y = math.min(y, p.CFrame.Y) end return y end
 local function delay(f, most, what) local y, n, at = low(), 0, nil; local function look() n += 1; if not at and low() > y + 0.06 then at = n end end f(look); E.step(0.4, look); check(at ~= nil and at <= most, string.format("%s: off the ground after %s frames", what, tostring(at))) end
@@ -34,9 +35,26 @@ for _, f in FL do roll(); local seen, says = false, {}; local want = string.gsub
 go("Settings", "Flick</b>"); check(b.flip.Visible and not b.flickPad.Visible, "buttons can be chosen"); roll(); delay(function(l) tap("flip", 0.03, l) end, 6, "FLIP button"); E.step(0.4); check(text("[Kk]ickflip"), "a kickflip is named"); roll(); E.key("J", true); delay(function() end, 7, "J key"); E.key("J", false); roll(); tap("ollie", 0.3); delay(function() end, 3, "OLLIE let go"); E.step(0.6); check(text("Ollie"), "an ollie is named"); E.step(2)
 tap("board"); E.step(1); check(b.board.Text == "GET ON", "the board button picks it up"); tap("board"); E.step(1.2); check(b.board.Text == "PICK UP", "and gets back on")
 local save; E.press(gui.Score:FindFirstChildOfClass("TextButton")); check(gui.Menu.Visible, "the menu opens")
-local pages = 0; local all = {}; for _, t in card:GetDescendants() do if t:IsA("TextButton") and ({ Goals = 1, Tricks = 1, Settings = 1, ["How to play"] = 1, Spots = 1 })[t.Text] then table.insert(all, t) end end table.sort(all, function(a, b) return a.Text < b.Text end); for _, t in all do E.press(t); E.step(0.05); pages += 1 end for _, t in all do if t.Text == "Spots" then E.press(t) end end check(pages == 5, "five pages open")
+local pages = 0; local all = {}; for _, t in card:GetDescendants() do if t:IsA("TextButton") and ({ Goals = 1, Tricks = 1, Settings = 1, ["How to play"] = 1, Maps = 1, Boards = 1 })[t.Text] then table.insert(all, t) end end table.sort(all, function(a, b) return a.Text < b.Text end); for _, t in all do E.press(t); E.step(0.05); pages += 1 end for _, t in all do if t.Text == "Maps" then E.press(t) end end check(pages == 6, "six pages open")
 for _, t in card:GetDescendants() do if t:IsA("TextButton") and string.find(t.Text, "Vert ramp") then E.press(t); break end end check(not gui.Menu.Visible, "a spot can be chosen")
 E.finger(1, "TouchStarted", 100, 280); E.finger(1, "TouchMoved", 100, 200); local high, places = 0, true; E.step(25, function() for _, p in body:GetChildren() do high = math.max(high, p.CFrame.Y / 3.5); break end end); E.finger(1, "TouchEnded", 100, 200); check(high > 3, string.format("pumps the vert ramp, %.1f m up", high))
 E.key("E", true); E.step(0.1); E.key("E", false); E.step(1); check(b.board.Text == "GET ON", "keys work too"); E.step(22); check(E.saved.p7 ~= nil, "progress is kept"); check(E.bursts > 0, "dust")
 E.friend = roblox.Instance.new("Player"); E.friend.Name = "Friend"; E.step(1); check(#E.sent > 5, "poses are sent: " .. (if E.sent[1] then buffer.len(E.sent[1][2]) else 0) .. " bytes"); if E.sent[1] then E.signal(RS.Others, "OnClientEvent"):Fire(8, E.sent[1][2]); E.step(0.5); check(ws:FindFirstChild("Skater 8") ~= nil, "a friend is drawn") end
+-- Boards.
+if process.args[3] ~= "owner" then
+  roll(); for _, f in { FL[2], FL[6], FL[12] } do flickTo(f[1], f[2]); E.step(1.2) end E.step(4); go("Boards"); local mine, open_, ridden = 0, 0, nil; for _, t in card:GetDescendants() do if t:IsA("TextButton") and t:FindFirstChildOfClass("ViewportFrame") then mine += 1; local l = t:FindFirstChildOfClass("TextLabel"); if string.find(l.Text, "Tap to ride") or string.find(l.Text, "Riding it") then open_ += 1 end if string.find(l.Text, "Bare Maple") then ridden = t end end end
+  check(mine == 14 and open_ >= 2, mine .. " boards in the locker, open: " .. open_); local parts = #body:GetChildren(); E.press(ridden); E.step(0.2); check(string.find(serde.encode("json", serde.decode("json", E.saved.p7)), "points") ~= nil and #body:GetChildren() == parts, "another board is put on"); go("Goals"); for _, t in card:GetDescendants() do if t:IsA("TextButton") and t.Text == "Creator" then check(false, "nobody else sees the creator page") end end E.press(gui.Score:FindFirstChildOfClass("TextButton"))
+end
+-- Other maps.
+for _, m in { { "Sunny Side School", "school" }, { "Neon Rooftops", "roofs" }, { "The Ditch", "ditch" }, { "Dozy Park", "park" } } do
+  local before = { E.mesh[1], E.mesh[2] }; if Menu.Visible then E.press(card:FindFirstChildOfClass("TextButton")) end go("Maps", m[1]); E.step(if info then 8 else 26); local at = body:GetChildren()[1].CFrame.Position; E.finger(1, "TouchStarted", 100, 280); E.finger(1, "TouchMoved", 100, 200); E.step(3); E.finger(1, "TouchEnded", 100, 200); local moved = (body:GetChildren()[1].CFrame.Position - at).Magnitude
+  local up = 0; for _, n in { "school", "roofs", "ditch", "park", "Sketch" } do if ws:FindFirstChild(n) then up += 1 end end check(up == 1 and (ws:FindFirstChild(m[2]) ~= nil or E.mesh[1] > before[1] or m[2] == "park"), m[1] .. " is up, and only that"); check(moved > 12, string.format("and can be skated, %.0f studs", moved)); if m[2] == "roofs" then check(ws:FindFirstChild("Lamps") ~= nil and #ws.Lamps:GetChildren() > 8, "lamps at night") end
+end check(ws:FindFirstChild("Lamps") == nil, "no lamps by day")
+-- The owner.
+if process.args[3] == "owner" then
+  go("Creator", "Fly"); E.press(card:FindFirstChildOfClass("TextButton")); E.step(0.1); local y = low(); E.key("Space", true); E.step(1.5); E.key("Space", false); check(low() - y > 25, string.format("flies, %.0f studs up", low() - y)); go("Creator", "Fly"); go("Creator", "Never fall"); go("Creator", "Jump three"); if Menu.Visible then E.press(card:FindFirstChildOfClass("TextButton")) end E.step(5); check(low() < y + 8, "comes down again")
+  roll(); y = low(); local top = 0; E.key("Space", true); E.step(0.4); E.key("Space", false); E.step(2, function() top = math.max(top, low() - y) end); check(top > 5, string.format("jumps %.1f studs", top)); go("Creator", "Bring everybody"); E.step(0.2); check(E.told and E.told[1] == "bring" and E.told[3] == "park", "calls everybody over"); go("Boards"); local n = 0; for _, t in card:GetDescendants() do if t:IsA("TextLabel") and (string.find(t.Text, "Tap to ride") or string.find(t.Text, "Riding it")) then n += 1 end end check(n == 15, n .. " boards are open")
+  E.press(card:FindFirstChildOfClass("TextButton")) end
+E.signal(RS.Boss, "OnClientEvent"):Fire("bring", "Friend", "school", 0, 0, 12, 0); E.step(if info then 8 else 26); check(ws:FindFirstChild("school") ~= nil or ws:FindFirstChild("Sketch") ~= nil, "comes when called"); check(math.abs(body:GetChildren()[1].CFrame.X) < 25, "to the right place")
+if not info then for i = #E.warnings, seen + 1, -1 do if string.find(E.warnings[i], "models did not load") then table.remove(E.warnings, i) end end end
 for i = seen + 1, #E.warnings do print("  warning: " .. string.sub(E.warnings[i], 1, 400)) end; check(#E.warnings == seen, "no warnings while skating"); print(if bad == 0 then "all good" else bad .. " FAILED"); process.exit(if bad == 0 then 0 else 1)

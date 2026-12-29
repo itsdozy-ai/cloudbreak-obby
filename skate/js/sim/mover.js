@@ -40,7 +40,7 @@ export const hermiteV = (a, va, b, vb, s, T) => {
 export function newState() {
   return { time: 0, mode: 'ride', modeT: 0, pos: [0, 0, 0], rot: [0, 0, 0, 1], vel: [0, 0, 0], spin: 0, speed: 0, stance: 'regular', travel: 1, pop: -1,
     ground: null, crouch: 0, lean: 0, brake: 0, tuck: 0, push: null, load: 1, land: { t: 9, v: 0, quality: 'clean' }, popT: 9, air: null, trick: null,
-    grind: null, balance: 0, balanceV: 0, hold: null, walk: null, board: 'feet', boardT: 9, bail: null, special: 0,
+    grind: null, balance: 0, balanceV: 0, hold: null, walk: null, board: 'feet', boardT: 9, blink: false, bail: null, special: 0,
     // more than the contract asks for
     slip: 0, slide: 0, pump: 0, lip: null, drop: null, revert: null, wall: null, climb: null, footT: 0, plan: null };
 }
@@ -48,7 +48,7 @@ export function newState() {
 export function createMover({ world, bus, rules, spawns = [], bounds, joint = 3 }) {
   const S = newState();
   const m = {
-    W: world, bus: bus || { emit() {} }, rules, spawns, bounds, S, T: TUNE, A: TUNE.assist.easy, level: 'easy', joint,
+    W: world, bus: bus || { emit() {} }, rules, spawns, bounds, S, T: TUNE, A: TUNE.assist.easy, level: 'easy', joint, boss: null, floor: 0, floats: false,
     p: [0, 0, 0], vel: [0, 0, 0], q: [0, 0, 0, 1], n: [0, 1, 0], dir: [0, 0, 1], v: 0, slip: 0, slipTo: 0, turn: 0,
     dp: [0, 0, 0], dpv: [0, 0, 0], dr: [0, 0, 0], drv: [0, 0, 0], soft: 15,
     load: 1, bendRate: 0, charge: 0, lipPop: null, want: null, safe: [], seed: 7, taps: {}, clock: 0, rough: 0, noLock: 0, cam: 0, loadNow: 1, legT: -9, curveT: -9, pushing: 0, mat: 'concrete', sway: 0,

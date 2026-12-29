@@ -1,7 +1,7 @@
 -- How long a frame takes: lune run tests/speed.luau [plain]   (plain: without native code, as on phones)
 local process = require("@lune/process"); _G.PLAIN = process.args[1] == "plain"
-local L = require("./load"); L.native = process.args[1] ~= "plain"; local info = L.need(L.src.data.Park)
-local t = os.clock(); local park = { solid = L.need(L.src.logic.unpack).solid(info.solid, function(n) return L.need(L.src.data[n]) end), edges = info.edges, spawns = info.spawns, zones = info.zones, bounds = info.bounds }
+local L = require("./load"); L.native = process.args[1] ~= "plain"; local info = L.need(L.src.data.park.Park)
+local t = os.clock(); local park = { solid = L.need(L.src.logic.unpack).solid(info.solid, function(n) return L.need(L.src.data.park[n]) end), edges = info.edges, spawns = info.spawns, zones = info.zones, bounds = info.bounds }
 print(string.format("park read %.0f ms", (os.clock() - t) * 1000)); t = os.clock()
 local M, P = L.need(L.src.logic.play.script), L.need(L.src.logic.play.main); print(string.format("scripts %.0f ms", (os.clock() - t) * 1000)); t = os.clock()
 P.createPlay({ park = park }); print(string.format("made ready %.0f ms", (os.clock() - t) * 1000))

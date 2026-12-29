@@ -21,7 +21,7 @@ local publish = _t2.publish
 local ahead = _t2.ahead
 local _t3 = require(script.Parent.Parent.links)("sim/air")
 local _t4 = require(script.Parent.Parent.links)("sim/ride")
-local clear, bail, bailStep, getup, getupStep, boardButton, drop, mount, walk, settle, climbUp, climbing, respawn, nearest, dot, cross, norm, flat, mad, touches
+local clear, bail, carryOn, bailStep, getup, getupStep, boardButton, drop, mount, walk, settle, climbUp, climbing, respawn, put, nearest, dot, cross, norm, flat, mad, touches
 clear = function(m) local S = m.S
 if (J.T(S.hold) and (S.mode == "manual")) then _t4.endHold(m)
 end
@@ -37,6 +37,8 @@ J.assign(m, J.all({fly = nil, guide = nil, wall = nil, queue = nil, next = nil, 
 bail = function(m, cause, on) local vert
 local S = m.S
 if (S.mode == "bail") then return
+end
+if (J.T(m.boss) and J.T(m.boss.never)) then return carryOn(m, cause, on)
 end
 local u = m.n
 vert = (function() local _t5 = ((not not ((J.T(m.fly) and J.T(m.fly.plan)) and (m.fly.plan.kind == "vert"))) or (if ((on and on ~= 0 and on ~= "") and J.T(on.n)) then (on.n[1] < 0.75) else false)); return if J.T(_t5) then _t5 else (if (J.T(S.ground) and J.T(S.ground.n)) then (S.ground.n[1] < 0.75) else false) end)()
@@ -57,6 +59,28 @@ mode(m, "bail")
 board(m, "loose")
 S.bail = {t = 0, cause = cause, vel = J.join(J.list(m.vel)), spin = spin, knee = (if (vert and vert ~= 0 and vert ~= "") then (cause ~= "slam") else vert), n = m.fallN}
 m.bus.emit("bail", {cause = cause, v = v, pos = J.join(J.list(S.pos))}) end
+carryOn = function(m, cause, on) local S = m.S
+local W = m.W
+local h = W.hit
+if (S.mode == "walk") then return
+end
+local v = J.join(J.list((if ((on and on ~= 0 and on ~= "") and J.T(on.n)) then S.vel else m.vel)))
+local k = (if (cause == "wall") then 0.25 else 1)
+local fast = J.hypot(v[0], v[2])
+m.yaw = yawOf((if (fast > 0.6) then {[0] = v[0], 0, v[2]} else ahead(m)))
+clear(m)
+local p = m.p
+local ground = (if ((v[1] < 2) and J.T(W.cast(p[0], (p[1] + 0.8), p[2], 0, -1, 0, 1.2))) then (h.ny > 0.3) else false)
+m.wv = {[0] = (v[0] * k), 0, (v[2] * k)}
+m.vy = math.max(0, v[1])
+m.air = (not (ground and ground ~= 0 and ground ~= ""))
+m.groundN = nil
+if (ground and ground ~= 0 and ground ~= "") then m.p = {[0] = h.x, h.y, h.z}
+m.groundN = {[0] = h.nx, h.ny, h.nz}
+m.mat = h.mat
+end
+mount(m)
+S.land = {t = 0, v = 1, quality = "sketchy"} end
 bailStep = function(m, I, dt) local S = m.S
 local T = m.T
 local W = m.W
@@ -131,9 +155,11 @@ getupStep = function(m, I, dt) local S = m.S
 local T = m.T
 if J.T(I.pressed.board) then m.hurry = true
 end
-if ((S.modeT > 0.45) and (S.board == "loose")) then board(m, "fly")
+if ((S.modeT > (if J.T(m.hurry) then 0.08 else 0.45)) and (S.board == "loose")) then S.blink = m.hurry
+board(m, "fly")
 end
-if ((S.board == "fly") and (S.boardT > 0.5)) then board(m, "hand")
+if ((S.board == "fly") and (S.boardT > (if J.T(S.blink) then 0.2 else 0.5))) then S.blink = false
+board(m, "hand")
 m.bus.emit("boardHand", {})
 end
 if ((S.modeT > (T.bail.getup * (if J.T(m.hurry) then 0.75 else 1))) and (S.board == "hand")) then mode(m, "walk")
@@ -146,7 +172,8 @@ boardButton = function(m, I) local S = m.S
 if ((S.mode == "bail") or (S.mode == "getup")) then return
 end
 if (S.mode == "walk") then if (S.board == "hand") then drop(m)
-elseif (S.board == "loose") then board(m, "fly")
+elseif (S.board == "loose") then S.blink = true
+board(m, "fly")
 end
 return
 end
@@ -212,7 +239,8 @@ local T = m.T
 local W = m.W
 local K = T.walk
 local h = W.hit
-if ((S.board == "fly") and (S.boardT > 0.45)) then board(m, "hand")
+if ((S.board == "fly") and (S.boardT > (if J.T(S.blink) then 0.2 else 0.45))) then S.blink = false
+board(m, "hand")
 m.bus.emit("boardHand", {})
 end
 if ((S.board == "drop") and (S.boardT > K.drop)) then return mount(m)
@@ -364,7 +392,6 @@ m.air = false
 m.p = J.join(J.list(C.to))
 end end
 respawn = function(m, i) local S = m.S
-local W = m.W
 clear(m)
 local s
 if ((i == nil) or (i == nil)) then local old = J.m_filter(m.safe, function(q) return ((S.time - q.t) > 0.8) end)
@@ -374,7 +401,10 @@ end
 m.safe = {}
 else s = m.spawns[math.fmod((math.fmod(i, J.len(m.spawns)) + J.len(m.spawns)), J.len(m.spawns))]
 end
-s = (if (s and s ~= 0 and s ~= "") then s else {pos = {[0] = 0, 0, 0}, yaw = 0})
+put(m, (if (s and s ~= 0 and s ~= "") then s else {pos = {[0] = 0, 0, 0}, yaw = 0})) end
+put = function(m, s) local S = m.S
+local W = m.W
+clear(m)
 local p = J.join(J.list(s.pos))
 local n = J.join(J.list(UP))
 if (J.T(W.cast(p[0], (p[1] + 1), p[2], 0, -1, 0, 4)) and (W.hit.ny > 0.8)) then p = {[0] = W.hit.x, W.hit.y, W.hit.z}
@@ -413,6 +443,7 @@ flat = v3.flat
 mad = v3.mad
 touches = {}
 local out = require(script.Parent.Parent.links)("sim/foot")
+out.clear = clear
 out.bail = bail
 out.bailStep = bailStep
 out.getup = getup
@@ -420,4 +451,5 @@ out.getupStep = getupStep
 out.boardButton = boardButton
 out.walk = walk
 out.respawn = respawn
+out.put = put
 return out

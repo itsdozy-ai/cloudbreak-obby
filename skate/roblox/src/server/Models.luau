@@ -1,5 +1,5 @@
 --!strict
--- Brings in the park and the skater, which are private models on the game owner's account, and says when they are here.
+-- Brings in the maps, the boards and the skater, which are private models on the game owner's account, and says when they are here.
 local InsertService = game:GetService("InsertService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local packs = require(script.Parent.Packs) :: any
@@ -32,7 +32,7 @@ local function fit(points: { { is: Vector3, was: Vector3 } }): (CFrame?, number)
 	return if least > bottom * 0.0025 then nil else best, scale
 end
 
-local MATERIAL: { [string]: Enum.Material } = { steel = Enum.Material.Metal, post = Enum.Material.Metal, truck = Enum.Material.Metal, silver = Enum.Material.Metal, gold = Enum.Material.Metal, tee = Enum.Material.Fabric, denim = Enum.Material.Fabric, cloth = Enum.Material.Fabric, grass = Enum.Material.Grass, lawn = Enum.Material.Grass, concrete = Enum.Material.Concrete, asphalt = Enum.Material.Asphalt, road = Enum.Material.Asphalt, path = Enum.Material.Concrete, granite = Enum.Material.Granite, wood = Enum.Material.Wood }
+local MATERIAL: { [string]: Enum.Material } = { glow = Enum.Material.Neon, steel = Enum.Material.Metal, post = Enum.Material.Metal, truck = Enum.Material.Metal, silver = Enum.Material.Metal, gold = Enum.Material.Metal, tee = Enum.Material.Fabric, denim = Enum.Material.Fabric, cloth = Enum.Material.Fabric, grass = Enum.Material.Grass, lawn = Enum.Material.Grass, concrete = Enum.Material.Concrete, asphalt = Enum.Material.Asphalt, road = Enum.Material.Asphalt, path = Enum.Material.Concrete, granite = Enum.Material.Granite, wood = Enum.Material.Wood }
 local CUT = { fence = true, leaves = true, art = true, hair = true }
 
 --- Puts one upload where it belongs, in studs.
@@ -52,11 +52,14 @@ function Models.assemble(tree: Instance, name: string, info: any, into: Instance
 	for _, m in mine do
 		local part, p = m.part:Clone(), m.piece
 		part.Name, part.Size = p.Id, part.Size / scale * SCALE
-		part.CFrame = CFrame.new(m.middle * SCALE) * turn:Inverse() * m.part.CFrame.Rotation
+		local moved = if p.shift then Vector3.new(p.shift[1], p.shift[2], p.shift[3]) else Vector3.zero -- the boards were laid out side by side
+		part.CFrame = CFrame.new((m.middle - moved) * SCALE) * turn:Inverse() * m.part.CFrame.Rotation
 		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, p.shadow ~= false
 		part.Material = MATERIAL[p.mat] or Enum.Material.SmoothPlastic
 		-- See-through edges of a picture only show on a part that is a little see-through itself.
 		if CUT[p.mat] and not part:FindFirstChildOfClass("SurfaceAppearance") then part.Transparency = 0.02 end
+		-- Lamps, wheels and trucks have one plain colour, and no picture.
+		if p.rgb or p.mat == "wheel" or p.mat == "truck" then local coat = part:FindFirstChildOfClass("SurfaceAppearance"); if coat then coat:Destroy() end part.TextureID = ""; part.Color = if p.rgb then Color3.fromRGB(p.rgb[1], p.rgb[2], p.rgb[3]) else Color3.new(1, 1, 1) end
 		part:SetAttribute("Bone", p.bone)
 		if p.lid and p.lid > 0 then part:SetAttribute("Lid", p.lid); part.Transparency = 1 end
 		if p.plant then part:SetAttribute("Plant", true) end
@@ -86,11 +89,11 @@ local function plant(park: Instance, info: any)
 	end
 end
 
---- Loads one of the two sets ("park", "skater"). Tries a few times; says on ReplicatedStorage how it went.
-function Models.load(what: string, parent: Instance)
+--- Loads one set: a map, "boards" or "skater". Tries a few times; says on ReplicatedStorage how it went.
+function Models.load(what: string, parent: Instance, name: string, note: string)
 	local info = packs[what]
 	local folder = Instance.new("Folder")
-	folder.Name = if what == "park" then "Park" else "Skater"
+	folder.Name = name
 	local fine = info ~= nil and #info.packs > 0
 	for _, pack in if info then info.packs else {} do
 		local done = false
@@ -102,9 +105,9 @@ function Models.load(what: string, parent: Instance)
 		end
 		fine = fine and done
 	end
-	if what == "park" and fine then plant(folder, info) end
+	if fine then plant(folder, info) end
 	folder.Parent = parent
-	ReplicatedStorage:SetAttribute(folder.Name, if fine then "here" else "missing")
+	ReplicatedStorage:SetAttribute(note, if fine then "here" else "missing")
 end
 
 return Models
