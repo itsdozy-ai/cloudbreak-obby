@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Shapes = require(ReplicatedStorage.Shared.Shapes)
 local Track = require(script.Parent.Track)
 
 local Obstacles = {}
@@ -32,6 +33,29 @@ local LANE = Config.Chase.Lane
 local M = Enum.Material
 
 type Add = (x: number, y: number, z: number, sx: number, sy: number, sz: number, color: Color3, extra: { [string]: any }?) -> Part
+
+-- Two lengths of tape that sag a little in the middle.
+local function ribbons(add: Add)
+	for _, up in { 3.55, 4.6 } do
+		for _, side in { -1, 1 } do
+			local ribbon = add(side * 3, up - 0.12, 0, 6.02, 0.42, 0.03, rgb(226, 184, 36), { Name = "Ribbon", Turn = CFrame.Angles(0, 0, side * 0.04), Material = M.Plastic })
+			local face = Instance.new("SurfaceGui")
+			face.Face = Enum.NormalId.Back -- the side you run at
+			face.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+			face.PixelsPerStud = 50
+			face.LightInfluence = 0.5
+			local words = Instance.new("TextLabel")
+			words.Size = UDim2.fromScale(1, 1)
+			words.BackgroundTransparency = 1
+			words.Text = "POLICE LINE  DO NOT CROSS"
+			words.TextColor3 = rgb(18, 18, 20)
+			words.TextSize = 19
+			words.FontFace = Font.fromEnum(Enum.Font.GothamBlack)
+			words.Parent = face
+			face.Parent = ribbon
+		end
+	end
+end
 
 -- Each builder is given a frame on the ground facing the way you run.
 local Builders: { [string]: (add: Add) -> () } = {
@@ -204,26 +228,7 @@ local Builders: { [string]: (add: Add) -> () } = {
 				add(x, up, 0, 0.24, 0.32, 0.32, rgb(232, 232, 228), { Shape = Enum.PartType.Cylinder, Turn = CFrame.Angles(0, 0, math.pi / 2) })
 			end
 		end
-		-- Two ribbons that sag a little in the middle.
-		for _, up in { 3.55, 4.6 } do
-			for _, side in { -1, 1 } do
-				local ribbon = add(side * 3, up - 0.12, 0, 6.02, 0.42, 0.03, rgb(226, 184, 36), { Turn = CFrame.Angles(0, 0, side * 0.04), Material = M.Plastic })
-				local face = Instance.new("SurfaceGui")
-				face.Face = Enum.NormalId.Back -- the side you run at
-				face.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-				face.PixelsPerStud = 50
-				face.LightInfluence = 0.5
-				local words = Instance.new("TextLabel")
-				words.Size = UDim2.fromScale(1, 1)
-				words.BackgroundTransparency = 1
-				words.Text = "POLICE LINE  DO NOT CROSS"
-				words.TextColor3 = rgb(18, 18, 20)
-				words.TextSize = 19
-				words.FontFace = Font.fromEnum(Enum.Font.GothamBlack)
-				words.Parent = face
-				face.Parent = ribbon
-			end
-		end
+		ribbons(add)
 	end,
 	GateArm = function(add)
 		local yellow, steel = rgb(196, 158, 44), rgb(150, 152, 156)
@@ -344,24 +349,56 @@ local Builders: { [string]: (add: Add) -> () } = {
 -- The detailed models that stand in for these, once the server has them.
 local LOOKS = {
 	Cooler = { "Cooler" }, Bench = { "Bench" }, Log = { "Log" }, Goose = { "Goose" }, Trash = { "Trash" }, Recycling = { "Recycling" },
+	Barrier = { "Barrier" }, Boxes = { "Boxes" }, BallRack = { "BallRack" }, Mower = { "Mower" }, Branch = { "Limb" }, Tape = { "TapePosts" }, GateArm = { "GatePost" },
+	Tires = { "Tires" }, Bags = { "Bags" }, Cones = { "Cones" }, Wheelbarrow = { "Wheelbarrow" },
+	TireStack = { "TireStack" }, Drum = { "Drum" }, Birdbath = { "Birdbath" }, Grill = { "Grill" }, Cart = { "Cart" },
 	Car = { "HatchRed", "HatchSilver", "SedanGray", "SedanWhite", "SuvBlack" },
 } :: { [string]: { string } }
 
 -- What to do about each one, how high it is, and how far it reaches either way.
 local KIND = {
 	Cooler = { "low", 1.7, 1.2 }, Bench = { "low", 1.7, 1.2 }, Log = { "low", 1.9, 1.2 }, Barrier = { "low", 2.4, 1 }, Boxes = { "low", 2, 1.2 }, BallRack = { "low", 2, 1 }, Goose = { "low", 2.4, 1.6 },
+	Tires = { "low", 2, 1.2 }, Bags = { "low", 2.2, 1.4 }, Cones = { "low", 2.1, 1.3 }, Wheelbarrow = { "low", 2.2, 1.7 },
+	TireStack = { "wall", 3.3, 1.2 }, Drum = { "wall", 3.5, 1.2 }, Birdbath = { "wall", 3.1, 1.5 }, Grill = { "wall", 3.1, 1 }, Cart = { "wall", 3.1, 1.7 },
 	Branch = { "high", 3.4, 1.2 }, Tape = { "high", 3.1, 0.8 }, GateArm = { "high", 3.3, 0.8 },
 	Trash = { "wall", 4, 1.6 }, Recycling = { "wall", 4, 1.6 }, Mower = { "wall", 3.4, 2.3 }, Statue = { "wall", 3.8, 1.9 }, Car = { "wall", 4, 6.6 }, Cruiser = { "wall", 5, 4.2 },
 } :: { [string]: { any } }
 
 -- What turns up in each part of the run. `until_` is a share of the way.
 local ZONES = {
-	{ until_ = 0.36, low = { "Cooler", "Goose", "Bench" }, across = { "Log" }, high = { "Branch", "Tape" }, wall = { "Trash", "Statue", "Mower" } }, -- round the lake
-	{ until_ = 0.47, low = { "Boxes", "Cooler" }, across = { "Barrier" }, high = { "GateArm", "Tape" }, wall = { "Car", "Trash", "Recycling" } }, -- up the street
-	{ until_ = 0.6, low = { "BallRack", "Boxes", "Cooler" }, across = { "Barrier" }, high = { "Tape" }, wall = { "Trash", "Recycling" } }, -- the courts
-	{ until_ = 0.86, low = { "Boxes", "Goose", "Cooler" }, across = { "Barrier" }, high = { "GateArm", "Tape" }, wall = { "Car", "Recycling", "Mower" } }, -- between the lakes
-	{ until_ = 1, low = { "Boxes", "Bench" }, across = { "Barrier" }, high = { "GateArm", "Tape" }, wall = { "Car", "Trash" } }, -- the front entrance
+	{ until_ = 0.36, low = { "Cooler", "Goose", "Bench", "Tires", "Bags" }, across = { "Log" }, high = { "Branch", "Tape" }, wall = { "Trash", "Birdbath", "Mower", "Grill" } }, -- round the lake
+	{ until_ = 0.47, low = { "Boxes", "Bags", "Tires" }, across = { "Barrier" }, high = { "GateArm", "Tape" }, wall = { "Car", "Trash", "Recycling", "Drum" } }, -- up the street
+	{ until_ = 0.6, low = { "BallRack", "Cooler", "Wheelbarrow", "Bags" }, across = { "Barrier" }, high = { "Tape" }, wall = { "Trash", "Recycling", "Cart", "Grill" } }, -- the courts
+	{ until_ = 0.86, low = { "Cones", "Goose", "Tires", "Wheelbarrow" }, across = { "Barrier" }, high = { "GateArm", "Tape" }, wall = { "Car", "TireStack", "Drum", "Mower" } }, -- between the lakes
+	{ until_ = 1, low = { "Boxes", "Bench", "Cones", "Bags" }, across = { "Barrier" }, high = { "GateArm", "Tape" }, wall = { "Car", "Trash", "Drum", "Cart" } }, -- the front entrance
 }
+
+local function maker(model: Model, base: CFrame): Add
+	return function(px, py, pz, sx, sy, sz, color, extra)
+		local part = Instance.new("Part")
+		part.Size = Vector3.new(sx, sy, sz)
+		part.Color = color
+		part.Material = M.SmoothPlastic
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+		local turn = CFrame.new()
+		for key, value in (extra or {}) :: { [string]: any } do
+			if key == "Turn" then
+				turn = value
+			else
+				(part :: any)[key] = value
+			end
+		end
+		part.CFrame = base * CFrame.new(px, py, pz) * turn
+		part.Parent = model
+		return part
+	end
+end
+
+-- Whether there is something to show for it yet: its model, or a plain one of parts.
+local function stocked(name: string): boolean
+	local ready = ReplicatedStorage:FindFirstChild("Models")
+	return Builders[name] ~= nil or (ready ~= nil and LOOKS[name] ~= nil and ready:FindFirstChild(LOOKS[name][1]) ~= nil)
+end
 
 local function build(name: string, at: number, x: number, parent: Instance): (Model, CFrame)
 	local base = Track.at(Track.run, at, x)
@@ -392,28 +429,24 @@ local function build(name: string, at: number, x: number, parent: Instance): (Mo
 				copy.Parent = model
 			end
 		end
+		-- Unseen solids that follow the model closely are what you can bump into.
+		for _, solid in Shapes[look.Name] or {} do
+			local part = Instance.new("Part")
+			part.Name = "Solid"
+			part.Shape = (Enum.PartType :: any)[solid[1]]
+			part.Size, part.CFrame = solid[2], base * solid[3]
+			part.Transparency, part.CastShadow = 1, false
+			part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
+			part.Parent = model
+		end
+		if name == "Tape" then
+			ribbons(maker(model, base))
+		end
 		model.WorldPivot = base
 		model.Parent = parent
 		return model, base
 	end
-	Builders[name](function(px, py, pz, sx, sy, sz, color, extra)
-		local part = Instance.new("Part")
-		part.Size = Vector3.new(sx, sy, sz)
-		part.Color = color
-		part.Material = M.SmoothPlastic
-		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false
-		local turn = CFrame.new()
-		for key, value in (extra or {}) :: { [string]: any } do
-			if key == "Turn" then
-				turn = value
-			else
-				(part :: any)[key] = value
-			end
-		end
-		part.CFrame = base * CFrame.new(px, py, pz) * turn
-		part.Parent = model
-		return part
-	end)
+	Builders[name](maker(model, base))
 	model.WorldPivot = base -- at its feet, not its middle
 	model.Parent = parent
 	return model, base
@@ -423,10 +456,11 @@ end
 -- ground do not count.
 local function solids(name: string, model: Model, base: CFrame): { Solid }
 	local found: { Solid } = {}
+	local traced = model:FindFirstChild("Solid") ~= nil
 	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") and part.Transparency < 1 then
+		if part:IsA("BasePart") and (if traced then part.Name == "Solid" or part.Name == "Ribbon" else part.Transparency < 1) then
 			local size = part.Size
-			local soft = name == "Branch" and part.Material ~= M.Wood
+			local soft = name == "Branch" and not traced and part.Material ~= M.Wood
 			local up = part.CFrame:VectorToObjectSpace(Vector3.yAxis)
 			local top = base:PointToObjectSpace(part.CFrame.Position).Y + (math.abs(up.X) * size.X + math.abs(up.Y) * size.Y + math.abs(up.Z) * size.Z) / 2
 			if not soft and top > 0.6 and math.max(size.X, size.Y, size.Z) > 0.3 then
@@ -479,7 +513,13 @@ function Obstacles.touches(o: Obstacle, feet: Vector3, tall: number): boolean
 end
 
 local function choose(from: { string }): string
-	return from[math.random(#from)]
+	local there = {}
+	for _, name in from do
+		if stocked(name) then
+			table.insert(there, name)
+		end
+	end
+	return there[math.random(#there)]
 end
 
 local BEFORE, AFTER = 32, 54 -- kept clear on the way into a corner and out of it

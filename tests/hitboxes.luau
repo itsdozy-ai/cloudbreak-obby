@@ -1,10 +1,11 @@
 -- Lays out many runs and checks each one with numbers alone: there is always a way
 -- through, nothing stands close to a corner, and nothing is hit where nothing is.
 --
---     lune run tests/hitboxes.luau <place file> <how many runs>
+--     lune run tests/hitboxes.luau <place file> <how many runs> [<folder with the model packs>]
 local process, roblox = require("@lune/process"), require("@lune/roblox")
 local E = require("./fake-engine")(process.args[1], {})
 local Vector3 = roblox.Vector3
+if process.args[3] then E.assets = require("./packs")(process.args[3]) end
 E.startServer(); E.step(1); E.join(1, "A"); E.step(0.5); E.startClient(); E.step(3)
 for _ = 1, 40 do if E.game:GetService("ReplicatedStorage"):GetAttribute("ModelsReady") then break end E.step(0.5) end
 local Obstacles, Track = E.client("Obstacles"), E.client("Track")

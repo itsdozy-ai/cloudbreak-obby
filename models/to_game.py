@@ -10,17 +10,18 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ORDER = ["kyree", "damari", "mike", "raman", "officera", "officerb", "officerc", "neighbor", "driver", "cars", "town"]
+ORDER = ["kyree", "damari", "mike", "raman", "officera", "officerb", "officerc", "neighbor", "driver", "cars", "props", "town"]
 KEEP = ("Id", "Group", "Name", "Middle", "Size", "Shift", "Block", "Color", "Material", "Joint", "Face", "Fist", "Eye", "Sit", "Stand", "Spins", "Shell", "Swings", "Beam", "Reflectance", "Transparency")
 
 book = os.path.join(HERE, "ids.json")
 ids = json.load(open(book)) if os.path.exists(book) else {}
-out = []
+out, taken = [], set()
 for name in ORDER:
     if name not in ids and "all" not in sys.argv[2:]:
         continue
     base = os.path.join(sys.argv[1], name)
-    pack = {"Id": ids.get(name, {}).get("Id", 1), "Name": name, "Pieces": [{k: p[k] for k in KEEP if k in p} for p in json.load(open(base + ".json"))]}
+    pack = {"Id": ids.get(name, {}).get("Id", 1), "Name": name, "Pieces": [{k: p[k] for k in KEEP if k in p} for p in json.load(open(base + ".json")) if p["Group"] not in taken]}
+    taken |= {p["Group"] for p in pack["Pieces"]}  # a better one in an earlier pack wins
     if os.path.exists(base + ".joints.json"):
         pack["Joints"] = json.load(open(base + ".joints.json"))
     out.append(pack)

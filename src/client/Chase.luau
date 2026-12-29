@@ -215,6 +215,9 @@ end
 local WHY = {
 	Cruiser = "You ran into a cop car", Car = "You ran into a parked car", Goose = "The goose got you", Branch = "A branch got you", Tape = "You ran into the tape",
 	GateArm = "The gate got you", Mower = "You ran into a mower", Statue = "You ran into a birdbath", Trash = "You ran into a trash can", Recycling = "You ran into a recycling bin",
+	Barrier = "The barrier got you", Boxes = "You tripped on somebody's boxes", BallRack = "You ran into the ball rack", Cooler = "You tripped on a cooler", Log = "You tripped on a log", Bench = "You tripped on a bench",
+	Tires = "You tripped on some tires", Bags = "You tripped on trash bags", Cones = "You tripped on a cone", Wheelbarrow = "You tripped on a wheelbarrow",
+	TireStack = "You ran into a stack of tires", Drum = "You ran into a barrel", Birdbath = "You ran into a birdbath", Grill = "You ran into a grill", Cart = "You ran into a shopping cart",
 } :: { [string]: string }
 
 local TEACH = {

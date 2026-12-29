@@ -5,26 +5,7 @@ local fs, serde, roblox, process = require("@lune/fs"), require("@lune/serde"), 
 local PLACE, OUT, PACKS = process.args[1], process.args[2], process.args[3]
 local E = require("./fake-engine")(PLACE, {})
 local CFrame, Vector3 = roblox.CFrame, roblox.Vector3
-local infos = {}
-for id, name in { "kyree", "damari", "mike", "raman", "officera", "officerb", "officerc", "neighbor", "driver", "cars", "town" } do
-	infos[id] = serde.decode("json", fs.readFile(PACKS .. "/" .. name .. ".json"))
-end
-E.assets = function(id)
-	local info = infos[id]
-	local tree = roblox.Instance.new("Model")
-	local turn = CFrame.Angles(0, math.pi / 2 * id, 0) * CFrame.Angles(math.pi / 2 * (id % 3), 0, 0)
-	for _, p in info do
-		if not p.Block then
-			local part = roblox.Instance.new("MeshPart")
-			part.Name = p.Id
-			part.Size = Vector3.new(table.unpack(p.Size)) * 0.37
-			part.CFrame = CFrame.new(5, 9, 2) * turn * CFrame.new((Vector3.new(table.unpack(p.Middle)) + Vector3.new(table.unpack(p.Shift))) * 0.37)
-			part:SetAttribute("Mesh", p.Id)
-			part.Parent = tree
-		end
-	end
-	return tree
-end
+E.assets = require("./packs")(PACKS)
 local client = E.game:GetService("StarterPlayer").StarterPlayerScripts.Client
 client.Chase.Source = client.Chase.Source:gsub("local function trip%(reason: string%)\n", "local function trip(reason: string)\n	if (_G :: any).glide then return end\n")
 client.Drive.Source = client.Drive.Source:gsub("local function hurt%(line: string, why: { string }%)\n", "local function hurt(line: string, why: { string })\n	if (_G :: any).glide then return end\n")
