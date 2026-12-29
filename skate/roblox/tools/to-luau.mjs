@@ -231,6 +231,10 @@ class Maker {
     const f = this.t(), up = U ? this.effect(U) : ''; return `do ${i ? (d ? this.s(i) : this.effect(i)) : ''}\nlocal ${f} = false\nwhile true do\nif ${f} then ${up} end\n${f} = true\n${T ? `if not ${this.cond(T)} then break end\n` : ''}do ${this.body(n.body)} end\nend end`;
   }
   file_(src) {
+    // Real skaters' names stay out of the Roblox game: their pages, their goals, and who made up which trick.
+    if (this.file === 'rules/skaters.js') src = 'export const NOTE = "", SKATERS = [], HAWK = null;';
+    if (this.file === 'rules/challenges.js') src = src.replace(/^const L = \(id, who[^\n]*\n/m, '').replace(/^\/\/ Tributes[^\n]*\n/m, '').replace(/^L\('[^\n]*\n/gm, '');
+    if (this.file === 'rules/tricks.js') src = src.replace(/"(by|year|source|note|about|first)":("(?:[^"\\]|\\.)*"|\d+|null),?/g, '').replace(/,}/g, '}');
     this.src = src; const a = acorn.parse(src, { ecmaVersion: 2023, sourceType: 'module' }), head = ['--!native', '--!optimize 2', '-- Made by tools/to-luau.mjs from js/' + this.file + '. Change that file, not this one.', `local J = require(${this.need('js')})`], ex = [];
     const ring = ringOf(this.file), declared = new Set(), own = p => { if (!p) return; if (p.type === 'Identifier') declared.add(p.name); else if (p.type === 'ArrayPattern') p.elements.forEach(own); else if (p.type === 'ObjectPattern') p.properties.forEach(q => own(q.value || q.argument)); else own(p.left || p.argument); };
     const walk = n => { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) return n.forEach(walk); if (n.type === 'VariableDeclarator') own(n.id); if (n.params) n.params.forEach(own); if (n.type === 'FunctionDeclaration') own(n.id); for (const k in n) if (n[k] && typeof n[k] === 'object') walk(n[k]); }; if (ring.length) walk(a.body);
