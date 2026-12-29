@@ -62,6 +62,7 @@ function Models.assemble(tree: Instance, name: string, info: any, into: Instance
 		if p.rgb or p.mat == "wheel" or p.mat == "truck" then local coat = part:FindFirstChildOfClass("SurfaceAppearance"); if coat then coat:Destroy() end part.TextureID = ""; part.Color = if p.rgb then Color3.fromRGB(p.rgb[1], p.rgb[2], p.rgb[3]) else Color3.new(1, 1, 1) end
 		part:SetAttribute("Bone", p.bone)
 		if p.lid and p.lid > 0 then part:SetAttribute("Lid", p.lid); part.Transparency = 1 end
+		if p.smile then part:SetAttribute("Smile", p.smile); if p.smile > 0 then part.Transparency = 1 end end
 		if p.plant then part:SetAttribute("Plant", true) end
 		part.Parent = into
 	end

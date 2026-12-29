@@ -31,7 +31,7 @@ export function createSkater(E, got) {
   const { data } = got, size = new Uint32Array(data, 0, 1)[0], info = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, size))), at = 4 + size;
   const pic = (i, o = {}) => E.texture(i, { srgb: true, mip: true, aniso: 4, ...o });
   const skin = pic(got.skin), looks = {
-    skin: { kind: 'skin', map: skin, color: DEPTH }, lid1: { kind: 'skin', map: skin, color: DEPTH }, lid2: { kind: 'skin', map: skin, color: DEPTH }, arm: { kind: 'skin', color: DEPTH },
+    skin: { kind: 'skin', map: skin, color: DEPTH }, lid1: { kind: 'skin', map: skin, color: DEPTH }, lid2: { kind: 'skin', map: skin, color: DEPTH }, smile: { kind: 'skin', map: skin, color: DEPTH }, arm: { kind: 'skin', color: DEPTH },
     hair: { kind: 'hair', map: pic(got.hair), alphaTest: 0.42, rough: 0.8, sheen: 0.22, scatter: 0.35, color: [0.62, 0.62, 0.66] },
     tee: { map: pic(got.tee), color: [0.74, 0.76, 0.84], rough: 0.95, specular: 0.025, sheen: 0.04, doubleSided: true }, denim: { map: pic(got.denim, { repeat: true }), rough: 0.9, sheen: 0.1, doubleSided: true },
     shoe: { rough: 0.78 }, phones: { rough: 0.38, specular: 0.05 }, silver: { rough: 0.22, metal: 1 }, gold: { rough: 0.2, metal: 1 },
@@ -39,11 +39,12 @@ export function createSkater(E, got) {
   const bones = new Float32Array(16 * COUNT), nodes = {}, solid = [];
   for (const p of info.parts) {
     const F = (o, n, T = Float32Array) => new T(data, at + o, n), n = p.count;
-    const raw = { pos: F(p.pos, n * 3), nor: F(p.nor, n * 3), uv: F(p.uv, n * 2), color: F(p.color, n * 4, Uint8Array), joints: F(p.joints, n * 4, Uint8Array), weights: F(p.weights, n * 4, Uint8Array), index: F(p.index, p.triangles * 3, Uint32Array) }, mesh = E.mesh(raw), casts = !/lid|silver|gold|hair/.test(p.material); if (casts) solid.push(raw);
-    nodes[p.material] = E.add(mesh, E.material({ vertexColor: true, ...looks[p.material] }), { bones, moves: true, castShadow: false });
+    const raw = { pos: F(p.pos, n * 3), nor: F(p.nor, n * 3), uv: F(p.uv, n * 2), color: F(p.color, n * 4, Uint8Array), joints: F(p.joints, n * 4, Uint8Array), weights: F(p.weights, n * 4, Uint8Array), index: F(p.index, p.triangles * 3, Uint32Array) }, mesh = E.mesh(raw), casts = !/lid|silver|gold|hair|smile[123]/.test(p.material); if (casts) solid.push(raw);
+    nodes[p.material] = E.add(mesh, E.material({ vertexColor: true, ...looks[p.material.replace(/smile\d/, 'smile')] }), { bones, moves: true, castShadow: false });
   }
   nodes.shadow = E.add(E.mesh(coarse(solid)), E.material({ doubleSided: true }), { bones, moves: true, shadowOnly: true });
-  nodes.lid1.visible = nodes.lid2.visible = false;
+  const smiles = [0, 1, 2, 3].map(i => nodes['smile' + i]).filter(Boolean); let grin = 0; const mouth = () => smiles.forEach((n, i) => { n.visible = i === grin; });
+  nodes.lid1.visible = nodes.lid2.visible = false; mouth();
   const board = createBoard(E), chance = rng(5); let blink = 2, wheel = 0;
 
   return {
@@ -58,6 +59,8 @@ export function createSkater(E, got) {
       const c = shut > 0.6 ? 2 : shut > 0.3 ? 1 : blink > 0 ? 0 : blink > -0.045 ? 1 : blink > -0.115 ? 2 : 1;
       nodes.lid1.visible = c === 1; nodes.lid2.visible = c === 2;
     },
-    show(on) { for (const n of Object.values(nodes)) n.visible = on; for (const n of board.nodes) n.visible = on; if (on) nodes.lid1.visible = nodes.lid2.visible = false; },
+    show(on) { for (const n of Object.values(nodes)) n.visible = on; for (const n of board.nodes) n.visible = on; if (on) { nodes.lid1.visible = nodes.lid2.visible = false; mouth(); } },
+    /** 0: his usual face, 1: a full smile. */
+    smile(k) { const g = Math.min(smiles.length - 1, Math.round(k * 3)); if (g !== grin) { grin = Math.max(0, g); mouth(); } },
   };
 }

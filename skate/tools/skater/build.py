@@ -9,7 +9,7 @@ import sys
 import cv2
 import numpy as np
 
-import body, cloth, detail, gear, hair, head, save
+import body, cloth, detail, gear, hair, head, save, smile
 from shapes import smooth
 
 S = sys.argv[1]; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets'); os.makedirs(OUT, exist_ok=True); B = body.B
@@ -20,9 +20,9 @@ def add(name, material, m, w=None, bone=None):
     col = m.get('color', np.ones((n, 3))); sh = m.pop('shade', np.ones(n)); m['color'] = np.c_[np.broadcast_to(col, (n, 3)), sh]; m['w'] = w; m.setdefault('uv', np.zeros((n, 2))); m = cloth.tidy(m); parts.append(dict(name=name, material=material, **m))
 
 skin = cv2.imread(S + '/skin.png'); tone = np.median(skin[830:900, 300:700].reshape(-1, 3), 0)[::-1] / 255; print('skin tone', tone.round(3)); skin = detail.finish(skin); cv2.imwrite(S + '/skin2.png', skin); tone = detail.arms(np.array([tone]))[0]
-P = g['P'].reshape(-1, 3); N = np.nan_to_num(g['N'], nan=0).reshape(-1, 3); N[:nu] = [0, 1, 0]; uv = np.stack(np.meshgrid((np.arange(nu) * 1023 / (nu - 1) + .5) / 1024, (np.arange(nv) * 1023 / (nv - 1) + .5) / 1024), -1).reshape(-1, 2)
+P = g['P'].reshape(-1, 3); N = np.nan_to_num(g['N'], nan=0).reshape(-1, 3); N[:nu] = [0, 1, 0]; g['N'] = N.reshape(g['P'].shape); uv = np.stack(np.meshgrid((np.arange(nu) * 1023 / (nu - 1) + .5) / 1024, (np.arange(nv) * 1023 / (nv - 1) + .5) / 1024), -1).reshape(-1, 2)
 d = lambda p: np.where(p[..., 1] > 0, head.skull(p), 1); sh = body.shade(d, P, N, .06); sh = sh * (1 - .35 * smooth(P[:, 1], 1.575, 1.548) * smooth(P[:, 2], .0, .05)); keep = save.grid_index(nv, nu).reshape(-1, 3);
-add('head', 'skin', dict(pos=P, nor=N, uv=uv, index=keep, shade=sh), body.weights('head', P))
+for name, q, n, a, tri in smile.parts(g, lm, uv, keep, sh): add('head' if name == 'skin' else name, name, dict(pos=q.reshape(-1, 3), nor=n.reshape(-1, 3), uv=uv, index=tri, shade=a), body.weights('head', P))
 # Eyelids for blinking: a patch over each eye wearing the skin from just above it. One half way down, one closed.
 key = lambda p: np.stack([np.arctan2(p[..., 0], p[..., 2] - head.AX) * head.SCALE, p[..., 1]], -1)
 for name, down in (('lid1', .55), ('lid2', 1.0)):
@@ -74,8 +74,8 @@ for mat, ps in merged.items():
 line = json.dumps(dict(tone=tone.round(4).tolist(), parts=heads)).encode(); line += b' ' * (-(len(line) + 4) % 4); open(OUT + '/skater.bin', 'wb').write(np.uint32(len(line)).tobytes() + line + blob)
 print({h['material']: h['triangles'] for h in heads}, 'total', sum(h['triangles'] for h in heads), 'bytes', len(blob)); [print(f, os.path.getsize(OUT + '/' + f)) for f in sorted(os.listdir(OUT))]
 if len(sys.argv) > 2:
-    cv2.imwrite(S + '/tee.png', cloth.tee()); cv2.imwrite(S + '/denim.png', cloth.denim()); cv2.imwrite(S + '/hair.png', atlas); tex = dict(skin='skin2.png', lid1='none', lid2='skin2.png', hair='hair.png', tee='tee.png', denim='denim.png'); look = []
+    cv2.imwrite(S + '/tee.png', cloth.tee()); cv2.imwrite(S + '/denim.png', cloth.denim()); cv2.imwrite(S + '/hair.png', atlas); tex = dict(skin='skin2.png', lid1='none', **{f'smile{k}': 'skin2.png' for k in range(4)}, hair='hair.png', tee='tee.png', denim='denim.png'); look = []
     for m, ps in merged.items():
-        if m == 'lid1': continue
+        if m in ('lid1', 'lid2') or m.startswith('smile') and m != 'smile' + os.environ.get('SMILE', '0'): continue
         for p in ps: q = dict(pos=p['pos'], nor=p['nor'], uv=p['uv'], index=p['index'], shine=dict(silver=5, gold=4, phones=1).get(m, .3)); q.update(dict(texture=tex[m]) if m in tex else dict(color=np.mean(p['color'][:, :3], 0).tolist())); q.update(dict(cut=.45) if m == 'hair' else {}); look.append(q)
     save.parts(S, 'all', look)

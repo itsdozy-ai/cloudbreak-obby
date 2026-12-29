@@ -1,0 +1,33 @@
+-- Mashes everything at random on the built place and looks for errors: lune run tests/monkey.luau SK8TE.rbxl <seed> <minutes of play> [owner]
+local process, fs, serde, roblox = require("@lune/process"), require("@lune/fs"), require("@lune/serde"), require("@lune/roblox")
+local seed, minutes, owner = tonumber(process.args[2]) or 1, tonumber(process.args[3]) or 4, process.args[4] == "owner"; math.randomseed(seed)
+-- The models are here at once: one plain block for each piece.
+local info = serde.decode("json", fs.readFile("src/server/Packs.json"))
+local function assets(id) for _, w in info do for _, p in w.packs do if p.Id == id then local m = roblox.Instance.new("Model"); for _, q in w.pieces do if q.Pack == p.name then local part = roblox.Instance.new("MeshPart"); part.Name = q.Id; part.Size = roblox.Vector3.new(q.Size[1], q.Size[2], q.Size[3]); part.CFrame = roblox.CFrame.new(q.Middle[1], q.Middle[2], q.Middle[3]); part.Parent = m end end return m end end end end
+local E = require("./engine")(process.args[1], { assets = assets, owner = owner, saved = { p7 = serde.encode("json", { points = math.random(0, 400000) }) } }); E.server(); E.join(); E.client(); E.step(8)
+local RS, ws, gui = E.game:GetService("ReplicatedStorage"), E.game:GetService("Workspace"), E.gui.Skate; local Menu = gui.Menu
+local R, log, bad = math.random, {}, 0; local function note(s) table.insert(log, string.format("%.1f %s", E.now - 100, s)); if #log > 14 then table.remove(log, 1) end end
+local KEYS = { "Space", "E", "J", "K", "L", "I", "W", "A", "S", "D", "Q", "R", "F", "T", "V", "X", "C", "Tab", "LeftShift", "M", "ButtonA", "ButtonB", "ButtonX", "ButtonY", "ButtonL1", "ButtonR1", "ButtonL2", "ButtonR2", "ButtonStart", "ButtonSelect", "DPadUp", "DPadDown", "DPadLeft", "DPadRight", "ButtonR3", "ButtonL3" }
+local down, fingers, friends = {}, {}, {}
+local function buttons() local l = {}; for _, d in (if Menu.Visible then Menu else gui):GetDescendants() do if d:IsA("GuiButton") and d.Visible then table.insert(l, d) end end return l end
+local ACTS = {
+  key = function() local k = KEYS[R(#KEYS)]; down[k] = not down[k] or nil; note((if down[k] then "press " else "let go ") .. k); E.key(k, down[k] == true) end,
+  finger = function() local id = R(5); local x, y = R(0, 844), R(0, 390); if not fingers[id] then fingers[id] = true; note("finger " .. id .. " " .. x .. " " .. y); E.finger(id, "TouchStarted", x, y) elseif R() < 0.6 then E.finger(id, "TouchMoved", x, y) else fingers[id] = nil; E.finger(id, "TouchEnded", x, y) end end,
+  roll = function() note("rolls"); fingers[6] = true; E.finger(6, "TouchStarted", 100, 280); E.finger(6, "TouchMoved", 100 + R(-30, 30), 200) end,
+  flick = function() local p = nil; for _, d in gui:GetDescendants() do if d.Name == "flickPad" then p = d.Position end end if not p then return end local x, y, a, b = p.X.Offset, p.Y.Offset, R() * 6.28, R() * 6.28; note(string.format("flick %.1f %.1f", a, b)); E.finger(7, "TouchStarted", x, y); E.finger(7, "TouchMoved", x + 34 * math.cos(a), y + 34 * math.sin(a)); E.step(R() * 0.4); E.finger(7, "TouchMoved", x + 34 * math.cos(b), y + 34 * math.sin(b)); E.step(0.03); E.finger(7, "TouchEnded", x, y) end,
+  tap = function() local l = buttons(); if #l == 0 then return end local b = l[R(#l)]; note("button " .. b.Name .. " " .. string.sub(string.gsub(b.Text or "", "<[^>]+>", ""), 1, 30)); E.press(b) end,
+  menu = function() note("menu"); E.press(gui.Score:FindFirstChildOfClass("TextButton")) end,
+  called = function() local m = ({ "school", "roofs", "ditch", "park", "nowhere" })[R(5)]; note("called to " .. m); E.signal(RS.Boss, "OnClientEvent"):Fire("bring", "Friend", m, R(-60, 60), R(0, 6), R(-60, 60), R() * 6) end,
+  friend = function() local last = E.sent[#E.sent]; if not last then return end local id = R(8, 11); note("friend " .. id); friends[id] = true; E.signal(RS.Others, "OnClientEvent"):Fire(id, last[2]) end,
+  rubbish = function() local b = buffer.create(R(0, 200)); for i = 0, buffer.len(b) - 1 do buffer.writeu8(b, i, R(0, 255)) end note("rubbish"); E.signal(RS.Others, "OnClientEvent"):Fire(R(8, 11), b); E.signal(RS.Pose, "OnServerEvent"):Fire(E.player, ({ b, "x", 5, {}, false })[R(5)]); E.signal(RS.Save, "OnServerEvent"):Fire(E.player, ({ string.rep("x", 9), 5, {}, "{}", "null" })[R(5)]); E.signal(RS.Boss, "OnServerEvent"):Fire(E.player, ({ "bring", 5, false })[R(3)], ({ "park", 5, "zz" })[R(3)], 0 / 0, R(), 1e30, "q") end,
+  leaves = function() for k in down do E.key(k, false) end down = {}; for f in fingers do E.finger(f, "TouchEnded", 0, 0) end fingers = {}; note("lets everything go") end,
+}
+local CHANCE = { key = 30, finger = 16, roll = 8, flick = 14, tap = 12, menu = 5, called = 0.5, friend = 3, rubbish = 1, leaves = 5 }; local sum = 0; for _, c in CHANCE do sum += c end
+local seen, far, t0, most = #E.warnings, 0, os.clock(), 0
+local function look() for i = seen + 1, #E.warnings do bad += 1; print("WARNING at " .. string.format("%.1f", E.now - 100) .. ": " .. string.sub(E.warnings[i], 1, 500)); for _, l in log do print("     " .. l) end end seen = #E.warnings
+  local body = ws:FindFirstChild("Skater"); if not body then bad += 1; print("the skater is gone"); return end most = math.max(most, #ws:GetDescendants()); local p = body:GetChildren()[1].CFrame.Position; if not (math.abs(p.X) < 900 and math.abs(p.Z) < 900 and p.Y > -200 and p.Y < 900) then far += 1; if far == 1 then print("far away: " .. tostring(p)); for _, l in log do print("     " .. l) end end end end
+local ok, problem = pcall(function() while E.now < 108 + minutes * 60 do local r = R() * sum; for n, c in CHANCE do r -= c; if r <= 0 then ACTS[n](); break end end E.step(R() * 0.7); look(); if bad > 4 or os.clock() - t0 > 55 then break end end end)
+if not ok then bad += 1; print("BROKE: " .. string.sub(tostring(problem), 1, 900)); for _, l in log do print("     " .. l) end end
+-- After all that: does it still skate?
+if ok then ACTS.leaves(); if Menu.Visible then E.press(Menu:FindFirstChildOfClass("Frame"):FindFirstChildOfClass("TextButton")) end E.step(3); local at = ws.Skater:GetChildren()[1].CFrame.Position; ACTS.roll(); E.step(4); local moved = (ws.Skater:GetChildren()[1].CFrame.Position - at).Magnitude; if moved < 8 then bad += 1; print(string.format("does not roll any more: %.1f studs", moved)); for _, l in log do print("     " .. l) end end look() end
+print(string.format("seed %d%s: %.1f minutes played, %d things in the world at most, %s", seed, if owner then " (owner)" else "", (E.now - 108) / 60, most, if bad + far == 0 then "all good" else bad .. " problems, far away " .. far)); process.exit(if bad + far == 0 then 0 else 1)

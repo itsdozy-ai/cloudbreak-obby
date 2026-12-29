@@ -32,7 +32,7 @@ local function plain(folder)
 end
 local function fine(folder, source)
 	local list, at = {}, {}; for i = 0, COUNT - 1 do at[BONES[i]] = i end
-	for _, item in source:GetChildren() do if item:IsA("BasePart") then local p = item:Clone(); local bone = p:GetAttribute("Bone"); p.Parent = folder; table.insert(list, { part = p, bone = if at[bone] ~= nil then at[bone] else bone, at = item.CFrame, lid = p:GetAttribute("Lid") }) end end
+	for _, item in source:GetChildren() do if item:IsA("BasePart") then local p = item:Clone(); local bone = p:GetAttribute("Bone"); p.Parent = folder; table.insert(list, { part = p, bone = if at[bone] ~= nil then at[bone] else bone, at = item.CFrame, lid = p:GetAttribute("Lid"), smile = p:GetAttribute("Smile") }) end end
 	return list
 end
 
@@ -93,6 +93,9 @@ function Body.new(name)
 	end
 	--- The streak shows only when he is going somewhere.
 	function me.streak(on) local t = light and light.trail; if t and t.Enabled ~= on then t.Enabled = on end end
+	--- 0: his usual face, 1: a full smile.
+	local grin = 0
+	function me.smile(k) local g = math.clamp(math.round(k * 3), 0, 3); if g ~= grin then grin = g; for _, e in person do if e.smile then e.part.Transparency = if e.smile == g then 0 else 1 end end end end
 	me.ride("dozy")
 	--- pose: as in the logic (metres). wheel: how far the wheels have rolled. eyes: 1 when shut.
 	function me.set(pose, wheel, eyes)
