@@ -21,11 +21,14 @@ local function light(look)
   local air, grade = Lighting:FindFirstChildOfClass("Atmosphere"), Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
   if air then air.Density, air.Haze, air.Glare, air.Color, air.Decay = look.air.Density, look.air.Haze, look.air.Glare, rgb(look.air.Color), rgb(look.air.Decay) end if grade then grade.Contrast, grade.Saturation, grade.TintColor = look.grade.Contrast, look.grade.Saturation, rgb(look.grade.TintColor) end
 end
---- Puts a map up and takes the last one down. Waits for the models, but not for ever; without them the ground itself is drawn.
+--- Puts a map up and takes the last one down. Waits for the models, but not for ever; without them the ground itself is drawn, until they come. Gives back whether there is anything to see.
 function Place.show(id, park, pause)
-  local store, from = ReplicatedStorage:WaitForChild("Maps", 10), os.clock(); while not ReplicatedStorage:GetAttribute("Map_" .. id) and os.clock() - from < 45 do task.wait(0.1) end
+  local store, note, from = ReplicatedStorage:WaitForChild("Maps", 10), "Map_" .. id, os.clock(); while not ReplicatedStorage:GetAttribute(note) and os.clock() - from < 45 do task.wait(0.1) end
   if shown then shown.Parent = store end if lamps then lamps:Destroy(); lamps = nil end light(park.look)
-  local folder = store and store:FindFirstChild(id); if ReplicatedStorage:GetAttribute("Map_" .. id) ~= "here" or not folder then if not sketches[id] then sketches[id] = require(script.Parent.Sketch)(park, K, pause) end folder = sketches[id] end
+  local folder = store and store:FindFirstChild(id); if ReplicatedStorage:GetAttribute(note) ~= "here" or not folder then
+    if not sketches[id] then sketches[id] = require(script.Parent.Sketch)(park, K, pause) end folder = sketches[id]
+    ReplicatedStorage:GetAttributeChangedSignal(note):Once(function() if Place.at == id and shown == sketches[id] then Place.show(id, park, pause) end end)
+  end
   shown, Place.at = folder, id; folder.Parent = Workspace
   if #park.lights > 0 or park.lights[0] then
     lamps = Instance.new("Folder"); lamps.Name = "Lamps"
@@ -34,5 +37,6 @@ function Place.show(id, park, pause)
   end
   -- Pictures and shapes first, so that nothing pops up while skating.
   local done = false; task.spawn(function() pcall(function() ContentProvider:PreloadAsync({ folder }) end); done = true end); from = os.clock(); while not done and os.clock() - from < 12 do task.wait(0.05) end
+  return #folder:GetChildren() > 0
 end
 return Place

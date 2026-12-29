@@ -14,7 +14,7 @@ local Controls = {}
 function Controls.new(gui, onPause)
   local held, queue, moves = {}, {}, {}
   local stick, pad, look, keyDir, flick, flickT = Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero, 0, 0
-  local me = { menu = false, invert = false, kind = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "touch" else "keys", buttons = {} }
+  local me = { menu = false, invert = false, kind = if UserInputService.KeyboardEnabled then "keys" elseif UserInputService.TouchEnabled then "touch" elseif UserInputService.GamepadEnabled then "pad" else "keys", buttons = {} }
   local function dirOf(x, y, dead) if math.sqrt(x * x + y * y) < dead then return 0 end return (math.floor(math.atan2(x, y) / (math.pi / 4) + 0.5) + 8) % 8 + 1 end
   local function press(name, who, on)
     if name == "pause" then if on then onPause() end return end
@@ -99,19 +99,29 @@ function Controls.new(gui, onPause)
 
   -- ---------------------------------------------------------------- keys, mouse and controllers
   local function add() local x, y = 0, 0; for _, m in moves do x += m[1]; y += m[2] end keyDir = Vector2.new(math.clamp(x, -1, 1), math.clamp(y, -1, 1)); if keyDir.Magnitude > 1 then keyDir = keyDir.Unit end end
+  pcall(function() GuiService.AutoSelectGuiEnabled = false end) -- the Select button starts again here, it does not walk through the screen's buttons
+  local looking = false
+  -- Roblox tells how far the mouse went only while it is held in place.
+  local function hold() UserInputService.MouseBehavior = if mouse or looking then Enum.MouseBehavior.LockCurrentPosition else Enum.MouseBehavior.Default end
   UserInputService.InputBegan:Connect(function(input, taken)
-    local pads = string.find(input.UserInputType.Name, "Gamepad") ~= nil; if pads then kind("pad") elseif input.UserInputType == Enum.UserInputType.Keyboard then kind("keys") end
-    if taken and not KEYS[input.KeyCode] or UserInputService:GetFocusedTextBox() then return end
-    if input.UserInputType == Enum.UserInputType.MouseButton1 and me.flick and not me.menu then mouse = Vector2.zero; return end
+    local pads, typed = string.find(input.UserInputType.Name, "Gamepad") ~= nil, input.UserInputType == Enum.UserInputType.Keyboard
+    if taken and (typed or not KEYS[input.KeyCode]) or UserInputService:GetFocusedTextBox() then return end -- also what is typed in the chat
+    if pads then kind("pad") elseif typed then kind("keys") end
+    if pads and me.menu then -- up and down walk through the menu, B leaves it; a page that was drawn anew has lost the chosen button
+      local at = GuiService.SelectedObject; if input.KeyCode == C.ButtonB then onPause() elseif not (at and at:IsDescendantOf(gui)) then local menu = gui:FindFirstChild("Menu"); for _, b in if menu then menu:GetDescendants() else {} do if b:IsA("GuiButton") then GuiService.SelectedObject = b; break end end end return
+    end
+    if input.UserInputType == Enum.UserInputType.MouseButton1 and me.flick and not me.menu then mouse = Vector2.zero; hold(); return end
+    if input.UserInputType == Enum.UserInputType.MouseButton2 and not me.menu then looking = true; hold(); return end
     if MOVES[input.KeyCode] then moves[input.KeyCode] = MOVES[input.KeyCode]; add() elseif KEYS[input.KeyCode] and not (me.menu and KEYS[input.KeyCode] ~= "pause") then press(KEYS[input.KeyCode], input.KeyCode, true) end
   end)
-  UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 and mouse then gesture.step(mouse, false, 0); mouse = nil elseif MOVES[input.KeyCode] then moves[input.KeyCode] = nil; add() elseif KEYS[input.KeyCode] and KEYS[input.KeyCode] ~= "pause" then press(KEYS[input.KeyCode], input.KeyCode, false) end end)
-  UserInputService.InputChanged:Connect(function(input, taken)
+  UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 and mouse then gesture.step(mouse, false, 0); mouse = nil; hold() elseif input.UserInputType == Enum.UserInputType.MouseButton2 then looking = false; hold() elseif MOVES[input.KeyCode] then moves[input.KeyCode] = nil; add() elseif KEYS[input.KeyCode] and KEYS[input.KeyCode] ~= "pause" then press(KEYS[input.KeyCode], input.KeyCode, false) end end)
+  UserInputService.InputChanged:Connect(function(input)
+    if (input.KeyCode == C.Thumbstick1 or input.KeyCode == C.Thumbstick2) and input.Position.Magnitude > 0.5 then kind("pad") end
     if input.KeyCode == C.Thumbstick1 then pad = Vector2.new(input.Position.X, input.Position.Y) elseif input.KeyCode == C.Thumbstick2 then me.right = Vector2.new(input.Position.X, input.Position.Y); if me.flick and not me.menu then gesture.step(me.right, true, 0) end -- each move of the stick, also between two frames
     elseif input.UserInputType == Enum.UserInputType.MouseMovement and mouse then local v = mouse + Vector2.new(input.Delta.X, -input.Delta.Y) / 55; mouse = if v.Magnitude > 1 then v.Unit else v; gesture.step(mouse, true, 0)
-    elseif input.UserInputType == Enum.UserInputType.MouseMovement and not taken and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then look += Vector2.new(input.Delta.X, input.Delta.Y) end
+    elseif input.UserInputType == Enum.UserInputType.MouseMovement and looking then look += Vector2.new(input.Delta.X, input.Delta.Y) end
   end)
-  function me.drop() gesture.reset(); mouse, trickPad, later = nil, Vector2.zero, 0; quiet("ollie", "flick"); quiet("ollie", "swipe"); show("flickPad", false); dot.Position = UDim2.fromScale(0.5, 0.5); for n, h in held do if next(h) ~= nil then table.clear(h); table.insert(queue, { n, false }) end end table.clear(moves); add(); for i, f in fingers do if f.name then show(f.name, false) end fingers[i] = nil end me.thumb = nil; stick, look = Vector2.zero, Vector2.zero; ring.Position, knob.Position = UDim2.fromOffset(rest.X, rest.Y), UDim2.fromScale(0.5, 0.5) end
+  function me.drop() gesture.reset(); mouse, trickPad, later, looking = nil, Vector2.zero, 0, false; hold(); quiet("ollie", "flick"); quiet("ollie", "swipe"); show("flickPad", false); dot.Position = UDim2.fromScale(0.5, 0.5); for n, h in held do if next(h) ~= nil then table.clear(h); table.insert(queue, { n, false }) end end table.clear(moves); add(); for i, f in fingers do if f.name then show(f.name, false) end fingers[i] = nil end me.thumb = nil; stick, look = Vector2.zero, Vector2.zero; ring.Position, knob.Position = UDim2.fromOffset(rest.X, rest.Y), UDim2.fromScale(0.5, 0.5) end
   UserInputService.WindowFocusReleased:Connect(function() me.drop() end)
   GuiService.MenuOpened:Connect(function() me.drop() end)
 

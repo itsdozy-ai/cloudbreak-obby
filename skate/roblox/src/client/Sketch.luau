@@ -7,10 +7,12 @@ return function(park, K, pause)
   local folder = Instance.new("Folder"); folder.Name = "Sketch"
   for name, sets in by do for _, list in sets do
     local ok, problem = pcall(function()
-      local mesh, seen = AssetService:CreateEditableMesh(), {}
-      local function v(i) local id = seen[i]; if not id then id = mesh:AddVertex(Vector3.new(s.pos[i * 3], s.pos[i * 3 + 1], s.pos[i * 3 + 2]) * K); seen[i] = id end return id end
+      -- Its middle is put at 0, and the part where the middle was: then it makes no difference whether Roblox moves the middle of a mesh.
+      local low, high = Vector3.one * math.huge, Vector3.one * -math.huge; for _, t in list do for k = 0, 2 do local i = s.index[t * 3 + k] * 3; local p = Vector3.new(s.pos[i], s.pos[i + 1], s.pos[i + 2]) * K; low, high = low:Min(p), high:Max(p) end end
+      local mesh, seen, middle = AssetService:CreateEditableMesh(), {}, (low + high) / 2
+      local function v(i) local id = seen[i]; if not id then id = mesh:AddVertex(Vector3.new(s.pos[i * 3], s.pos[i * 3 + 1], s.pos[i * 3 + 2]) * K - middle); seen[i] = id end return id end
       for n, t in list do local a, b, c = v(s.index[t * 3]), v(s.index[t * 3 + 1]), v(s.index[t * 3 + 2]); if a ~= b and b ~= c and a ~= c then mesh:AddTriangle(a, b, c) end if n % 400 == 0 then pause() end end
-      local part = AssetService:CreateMeshPartAsync(Content.fromObject(mesh)); local look = LOOK[name] or LOOK.concrete
+      local part = AssetService:CreateMeshPartAsync(Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box }); part.CFrame = CFrame.new(middle); local look = LOOK[name] or LOOK.concrete
       part.Name, part.Color, part.Material = name, Color3.fromRGB(look[1], look[2], look[3]), (Enum.Material :: any)[look[4]]; part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch = true, false, false, false; part.Parent = folder
     end)
     if not ok then warn("Sketch:", problem) end

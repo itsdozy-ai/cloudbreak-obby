@@ -10,13 +10,14 @@ local Workspace = game:GetService("Workspace")
 local player = Players.LocalPlayer
 local K = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Scale"))
 
-local gui = Instance.new("ScreenGui"); gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.ScreenInsets = "Skate", false, true, Enum.ScreenInsets.DeviceSafeInsets; gui.Parent = player:WaitForChild("PlayerGui")
+local gui = Instance.new("ScreenGui"); gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.ScreenInsets, gui.ZIndexBehavior = "Skate", false, true, Enum.ScreenInsets.DeviceSafeInsets, Enum.ZIndexBehavior.Sibling; gui.Parent = player:WaitForChild("PlayerGui")
 local FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy)
-local cover = Instance.new("TextLabel"); cover.Size, cover.BackgroundColor3, cover.TextColor3, cover.TextSize, cover.ZIndex = UDim2.fromScale(1, 1), Color3.fromRGB(24, 22, 30), Color3.fromRGB(242, 181, 68), 34, 50; cover.FontFace, cover.RichText = FONT, true; cover.Parent = gui
+local cover = Instance.new("TextLabel"); cover.Size, cover.BackgroundColor3, cover.TextColor3, cover.TextSize, cover.ZIndex = UDim2.fromScale(1, 1), Color3.fromRGB(24, 22, 30), Color3.fromRGB(242, 181, 68), 34, 50; cover.FontFace, cover.RichText, cover.Active = FONT, true, true; cover.Parent = gui -- Active: nothing under it can be pressed
 local function tell(t) cover.Text = 'SK8TE<br/><font size="16" color="#fff4dc">' .. t .. "</font>" end tell("Lacing up")
 for _, t in { Enum.CoreGuiType.Backpack, Enum.CoreGuiType.Health, Enum.CoreGuiType.EmotesMenu, Enum.CoreGuiType.PlayerList } do pcall(function() StarterGui:SetCoreGuiEnabled(t, false) end) end
 
 pcall(function() game:GetService("GuiService").TouchControlsEnabled = false end)
+if not game:IsLoaded() then game.Loaded:Wait() end
 
 -- ---------------------------------------------------------------- getting ready, a little at a time
 local J = require(ReplicatedStorage.Logic:WaitForChild("js"))
@@ -28,8 +29,10 @@ function J.stringify(t) return HttpService:JSONEncode(out(t)) end
 function J.parse(s) return back(HttpService:JSONDecode(s)) end
 tell("Fetching your progress")
 local kept = { settings = { assists = "easy", flick = true, stance = "regular", camera = "normal", invert = false, sound = true, music = true, map = "park", taught = false }, rules = nil, points = 0, deck = "dozy" }
-local owner = false -- the server says who owns the game
-do local ok, text, own = pcall(function() return ReplicatedStorage:WaitForChild("Load", 20):InvokeServer() end); owner = ok and own == true; if ok and type(text) == "string" then local fine, t = pcall(function() return HttpService:JSONDecode(text) end); if fine and type(t) == "table" then for k in kept.settings do if type(t.settings) == "table" and type(t.settings[k]) == type(kept.settings[k]) then kept.settings[k] = t.settings[k] end end kept.rules = if type(t.rules) == "string" then t.rules else nil; if type(t.points) == "number" then kept.points = t.points end if type(t.deck) == "string" then kept.deck = t.deck end end end end
+local got, owner, sure, asked = nil, false, false, false -- the server says who owns the game, and whether it could look
+local function ask() asked = false; task.spawn(function() local ok, text, own, all = pcall(function() return ReplicatedStorage:WaitForChild("Load", 20):InvokeServer() end); local fine, t = pcall(function() return HttpService:JSONDecode(text) end); got = if ok and fine and type(t) == "table" then t else nil; owner, sure, asked = owner or ok and own == true, ok and all == true, true end) end
+ask(); local since = os.clock(); while not asked and os.clock() - since < 15 do task.wait() end local late, t = not sure, got
+if t then for k in kept.settings do if type(t.settings) == "table" and type(t.settings[k]) == type(kept.settings[k]) then kept.settings[k] = t.settings[k] end end kept.rules = if type(t.rules) == "string" then t.rules else nil; if type(t.points) == "number" then kept.points = t.points end if type(t.deck) == "string" then kept.deck = t.deck end end
 local function keep() ReplicatedStorage.Save:FireServer(HttpService:JSONEncode(kept)) end
 local store = { getItem = function() return kept.rules or "null" end, setItem = function(_, text) kept.rules = text; keep() end }
 tell("Waxing the ledges"); pause()
@@ -41,10 +44,10 @@ local Body, Controls, Screen, Sounds, Locker = require(script.Body), require(scr
 local settings, screen = kept.settings, nil
 local locker, busy, map = Locker.new(kept, owner), true, settings.map
 local powers = { never = false, fly = false, high = false, moon = false, fast = false, special = false, slow = 1 }
-local controls = Controls.new(gui, function() if screen then screen.toggle() end end)
-controls.state = function() return S.mode == "air", S.pop or 1 end
+local controls = Controls.new(gui, function() if screen and not busy then screen.toggle() end end)
+controls.state = function() return S.mode == "air", -(S.pop or -1) end -- S.pop is -1 for the tail
 local sounds = Sounds.new(G)
-local function set(name, value) if name == "assists" then G.sim.set({ assists = value }) elseif name == "stance" then G.sim.set({ stance = value }) elseif name == "camera" then G.cam.set(value) elseif name == "invert" then controls.invert = value elseif name == "flick" then controls.setFlick(value) elseif name == "sound" then sounds.on = value elseif name == "music" then sounds.setMusic(value) end end
+local function set(name, value) if name == "assists" then G.sim.set({ assists = value }) elseif name == "stance" then G.sim.set({ stance = value }) elseif name == "camera" then G.cam.set(value) elseif name == "invert" then controls.invert = value elseif name == "flick" then controls.setFlick(value and not powers.fly) elseif name == "sound" then sounds.on = value elseif name == "music" then sounds.setMusic(value) end end
 for k, v in settings do set(k, v) end
 local function spawn_(i) G.sim.respawn(i); G.cam.reset(S) end
 local me, others = Body.new("Skater"), {}; me.ride(locker.deck().id)
@@ -53,8 +56,9 @@ local act = { settings = settings, spawn = spawn_, set = function(n, v) set(n, v
 if owner then
   act.powers = powers
   function act.power(name, value)
+    if name == "fly" and value and (S.mode == "bail" or S.mode == "getup") then G.sim.place(S.pos, G.sim.m.yaw or 0) end -- up from the ground first
     powers[name] = value; if name == "special" then G.rules.always = value elseif name ~= "slow" then G.sim.power({ [name] = value }) end
-    if name == "fly" then controls.setFlick(if value then false else settings.flick) end -- flying needs the OLLIE button
+    if name == "fly" then controls.setFlick(settings.flick and not value) end -- flying needs the OLLIE button
   end
   function act.bring() local p = S.pos; ReplicatedStorage.Boss:FireServer("bring", map, p[0], p[1], p[2], G.sim.m.yaw or 0) end
   function act.visit(p) local o = others[p.UserId]; if not o or not o.at then screen.say("No sign of " .. p.DisplayName .. " yet", nil, 1.5); return false end task.spawn(visit, Place.list[o.at.map].id, o.at.p); return true end
@@ -102,8 +106,8 @@ local function frame(dt)
   if not screen.open then
     local size = camera.ViewportSize; G.cam.aspect = size.X / math.max(1, size.Y); G.frame(dt * powers.slow, I); me.set(G.pose, G.wheel, G.eyes); me.streak(S.board == "feet" and math.abs(S.speed or 0) > 2.5 or S.mode == "air" or S.mode == "grind"); screen.update(dt); sounds.update(dt)
     if S.mode == "grind" and math.abs(S.speed or 0) > 1 then sparkT += dt; if sparkT > 0.04 then sparkT = 0; local t = S.grind and S.grind.edge and S.grind.edge.type; burst(if t == "rail" or t == "coping" then spark else dust, S.pos, 2) end end
-    sent += dt; if sent > 1 / 15 and #Players:GetPlayers() > 1 then sent = 0; local _, a = Place.find(map); local _, d = locker.deck(); ReplicatedStorage.Pose:FireServer(Body.pack(G.pose, G.wheel, a, d)) end
   else sounds.quiet(dt) end
+  sent += dt; if sent > (if screen.open then 2 else 1 / 15) and #Players:GetPlayers() > 1 then sent = 0; local _, a = Place.find(map); local _, d = locker.deck(); ReplicatedStorage.Pose:FireServer(Body.pack(G.pose, G.wheel, a, d)) end -- in the menu he stands still, but is not gone
   local v = G.view
   if v then
     local eye, at, up = Vector3.new(v.eye[0], v.eye[1], v.eye[2]) * K, Vector3.new(v.at[0], v.at[1], v.at[2]) * K, Vector3.new(v.up[0], v.up[1], v.up[2])
@@ -113,22 +117,36 @@ local function frame(dt)
   for _, l in letters do l.part.CFrame = CFrame.new(Vector3.new(l.letter.pos[0], l.letter.pos[1] + math.sin(time_ * 2) * 0.08, l.letter.pos[2]) * K); l.part.BillboardGui.Enabled = not l.letter.got end
 end
 -- ---------------------------------------------------------------- from one map to another
-local function curtain(title, text) cover.BackgroundTransparency, cover.TextTransparency, cover.Visible = 0, 0, true; cover.Text = title .. '<br/><font size="16" color="#fff4dc">' .. text .. "</font>" end
-local function open_() for i = 1, 12 do cover.BackgroundTransparency, cover.TextTransparency = i / 12, i / 12; task.wait(0.03) end cover.Visible = false end
-function travel(id, p, yaw)
-  if busy or not Place.find(id) then return end busy = true; local m = Place.find(id); curtain(m.name, m.about); controls.drop(); sounds.quiet(1); task.wait(); from = os.clock()
+local drawn, later = 0, nil -- later: where he was called to while on the way
+local function curtain(title, text) drawn += 1; cover.BackgroundTransparency, cover.TextTransparency, cover.Visible, cover.Active = 0, 0, true, true; cover.Text = title .. '<br/><font size="16" color="#fff4dc">' .. text .. "</font>" end
+local function open_() local mine = drawn; cover.Active = false; for i = 1, 12 do cover.BackgroundTransparency, cover.TextTransparency = i / 12, i / 12; task.wait(0.03); if drawn ~= mine then return end end cover.Visible = false end
+--- He is there, or was called on to somewhere else meanwhile.
+local function arrive() busy = false; local l = later; later = nil; if l and l[1] ~= map and Place.find(l[1]) then return travel(l[1], l[2], l[3]) elseif l then visit(l[1], l[2], l[3]) end open_() end
+--- back: on the way back from a map that did not load.
+function travel(id, p, yaw, back)
+  if busy or not Place.find(id) then return end busy = true; local m, was, up = Place.find(id), map, false; curtain(m.name, m.about); controls.drop(); sounds.quiet(1); task.wait(); from = os.clock()
   for who, o in others do if o.body then o.body.gone() end others[who] = { at = o.at, seen = o.seen } end
-  local ok, problem = pcall(function() local new = Place.read(id, pause); table.clear(park); for k, v in new do park[k] = v end park.solid.pause = nil; G.setPark(park); map, settings.map = id, id; spell(); Place.show(id, park, pause) end)
+  local ok, problem = pcall(function() local new = Place.read(id, pause); table.clear(park); for k, v in new do park[k] = v end park.solid.pause = nil; G.setPark(park); map, settings.map = id, id; spell(); up = Place.show(id, park, pause) end)
   if not ok then warn("Skate:", problem) end
-  if p then G.sim.place(p, yaw or 0); G.cam.reset(S) else spawn_(park.start) end keep(); busy = false; open_()
+  if not up then screen.say(m.name .. " did not load", nil, 3); if not back and was ~= id then busy = false; return travel(was, nil, nil, true) end end
+  if p then G.sim.place(p, yaw or 0); G.cam.reset(S) else spawn_(park.start) end keep(); arrive()
 end
-function visit(id, p, yaw) if id ~= map then travel(id, p, yaw) elseif not busy then G.sim.place(p, yaw or 0); G.cam.reset(S) end end
+function visit(id, p, yaw) if busy then later = { id, p, yaw } elseif id ~= map then travel(id, p, yaw) else G.sim.place(p, yaw or 0); G.cam.reset(S) end end
 ReplicatedStorage:WaitForChild("Boss").OnClientEvent:Connect(function(what, who, id, x, y, z, yaw) if what == "bring" then if screen.open then screen.close() end screen.say(who .. " called everybody over", nil, 2.5); visit(id, { [0] = x + math.random() * 3 - 1.5, y + 0.3, z + math.random() * 3 - 1.5 }, yaw) end end)
 
-busy = false; frame(1 / 60)
 RunService:BindToRenderStep("Skate", Enum.RenderPriority.Camera.Value, function(dt)
   local ok, problem = pcall(frame, math.clamp(dt, 1 / 480, 0.1))
   if ok then wrong = 0 else wrong += 1; if wrong <= 3 then warn("Skate:", problem) end if wrong == 3 then pcall(spawn_, park.start) end end
 end)
 
-tell("Building the park"); Place.show(map, park, pause); open_(); sounds.start()
+tell("Building the park"); do local ok, up = pcall(Place.show, map, park, pause); if not ok then warn("Skate:", up) end if not (ok and up) then screen.say("The park did not load. Please join again", nil, 5) end end
+sounds.start(); arrive()
+-- The progress that could not be fetched: asked for again, and put together with what was won meanwhile.
+if late then
+  screen.say("Your progress is still on its way", nil, 4); while not sure do if asked then task.wait(20); ask() end task.wait(1) end
+  local t = got; if t then
+    for k, v in if type(t.settings) == "table" then t.settings else {} do if k ~= "map" and type(v) == type(settings[k]) then settings[k] = v; set(k, v) end end
+    if type(t.points) == "number" then locker.add(t.points) end if type(t.deck) == "string" and kept.deck == "dozy" then locker.choose(t.deck); me.ride(locker.deck().id) end
+    if type(t.rules) == "string" then kept.rules = t.rules; G.rules.load(); G.rules.save() end keep(); screen.say("Your progress is here", nil, 3)
+  end
+end

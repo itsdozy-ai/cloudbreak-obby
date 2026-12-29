@@ -90,25 +90,25 @@ local function plant(park: Instance, info: any)
 	end
 end
 
---- Loads one set: a map, "boards" or "skater". Tries a few times; says on ReplicatedStorage how it went.
+--- Loads one set: a map, "boards" or "skater", all its uploads side by side. Says on ReplicatedStorage how it went: "missing" after a few tries, "here" as soon as everything is.
 function Models.load(what: string, parent: Instance, name: string, note: string)
-	local info = packs[what]
-	local folder = Instance.new("Folder")
-	folder.Name = name
-	local fine = info ~= nil and #info.packs > 0
-	for _, pack in if info then info.packs else {} do
-		local done = false
-		for attempt = 1, 4 do
-			local ok, problem = pcall(function() Models.assemble(InsertService:LoadAsset(pack.Id), pack.name, info, folder) end)
-			if ok then done = true; break end
-			warn("The", pack.name, "models did not load:", problem)
-			task.wait(attempt * 2)
-		end
-		fine = fine and done
+	local info = packs[what]; local left = if info then #info.packs else 0
+	local folder = Instance.new("Folder"); folder.Name = name
+	if left == 0 then ReplicatedStorage:SetAttribute(note, "missing"); return end
+	for _, pack in info.packs do
+		task.spawn(function()
+			for attempt = 1, 20 do
+				local ok, problem = pcall(function() Models.assemble(InsertService:LoadAsset(pack.Id), pack.name, info, folder) end)
+				if ok then
+					left -= 1; if left > 0 then return end
+					plant(folder, info); folder.Parent = parent; ReplicatedStorage:SetAttribute(note, "here"); return
+				end
+				warn("The", pack.name, "models did not load:", problem)
+				if attempt == 4 then ReplicatedStorage:SetAttribute(note, "missing") end -- nobody waits any longer, but they may still come
+				task.wait(if attempt < 4 then attempt * 2 else 60)
+			end
+		end)
 	end
-	if fine then plant(folder, info) end
-	folder.Parent = parent
-	ReplicatedStorage:SetAttribute(note, if fine then "here" else "missing")
 end
 
 return Models

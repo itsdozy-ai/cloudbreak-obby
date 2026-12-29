@@ -65,7 +65,7 @@ function Sounds.new(G)
     local all = math.sqrt(S.vel[0] ^ 2 + S.vel[1] ^ 2 + S.vel[2] ^ 2); loop("wind", smooth(2, 14, all) * 0.24 + (if S.air then smooth(0.7, 3.2, S.air.height or 0) * 0.16 else 0), 0.8 + all * 0.03, dt); loop("trees", 0.05, 1, dt); loop("city", 0.055, 1, dt)
   end
   --- The board falls silent while a menu is open.
-  function me.quiet(dt) for n in loops do loop(n, if n == "trees" then 0.05 elseif n == "city" then 0.055 else 0, 1, dt) end end
+  function me.quiet(dt) for n in loops do loop(n, if not me.on then 0 elseif n == "trees" then 0.05 elseif n == "city" then 0.055 else 0, 1, dt) end end
   return me
 end
 return Sounds

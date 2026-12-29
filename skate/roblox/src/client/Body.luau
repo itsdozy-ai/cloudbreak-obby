@@ -74,7 +74,7 @@ end
 function Body.new(name)
 	local folder = Instance.new("Folder"); folder.Name = name; folder.Parent = Workspace
 	local person, wood, all, detailed, parts, places, turned, shut, blink = plain(folder), {}, {}, false, {}, {}, 0, 0, 0
-	local design, real, light = nil, false, nil
+	local design, real, light, at0 = nil, false, nil, nil
 	local function sort() table.clear(all); for _, l in { person, wood } do for _, e in l do table.insert(all, e) end end if light then table.insert(all, light) end table.clear(parts); for i, e in all do parts[i] = e.part end table.clear(places) end
 	local me = { folder = folder }
 	local bones, boards = table.create(COUNT), {}
@@ -105,6 +105,7 @@ function Body.new(name)
 		for i, w in WHEELS do local c = Vector3.new(w[1], 0.027, w[2]) * K; boards["board" .. i] = board * CFrame.new(c) * CFrame.Angles(turned, 0, 0) * CFrame.new(-c) end
 		for i, e in all do places[i] = (if type(e.bone) == "number" then bones[e.bone] else boards[e.bone]) * e.at end
 		Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
+		if light and light.trail and at0 and (board.Position - at0).Magnitude > 3 * K then light.trail:Clear() end at0 = board.Position -- no streak across the park after a jump to another place
 		-- Eyelids: shut in a hard knock, and a blink now and then. Lid 1 is half way down, lid 2 all the way.
 		local now = os.clock(); if now > blink + 0.2 then blink = now + 1.5 + math.random() * 4 end
 		local since = now - blink; local lid = if eyes > 0.5 or since > 0.05 and since < 0.13 then 2 elseif since >= 0 and since <= 0.18 then 1 else 0
@@ -122,11 +123,13 @@ function Body.pack(pose, wheel, map, deck)
 	local function put(at, p, q) for i = 0, 2 do buffer.writei16(b, at + i * 2, math.clamp(math.round((p[i] - h[i]) * 500), -32767, 32767)) end for i = 0, 3 do buffer.writei16(b, at + 6 + i * 2, math.clamp(math.round(q[i] * 32767), -32767, 32767)) end end
 	for i = 0, COUNT - 1 do put(12 + i * 14, pose.p[i], pose.q[i]) end put(12 + COUNT * 14, pose.board.p, pose.board.q); buffer.writef32(b, SIZE, wheel); return b
 end
+--- Gives back nothing for a pose that is not one: it comes from somebody else's machine.
 function Body.unpack(b)
 	if buffer.len(b) ~= SIZE + 6 then return nil end
-	local h = { buffer.readf32(b, 0), buffer.readf32(b, 4), buffer.readf32(b, 8) }
-	local function get(at) local p, q = {}, {}; for i = 0, 2 do p[i] = h[i + 1] + buffer.readi16(b, at + i * 2) / 500 end for i = 0, 3 do q[i] = buffer.readi16(b, at + 6 + i * 2) / 32767 end return p, q end
-	local pose = { p = {}, q = {}, board = {} }; for i = 0, COUNT - 1 do pose.p[i], pose.q[i] = get(12 + i * 14) end pose.board.p, pose.board.q = get(12 + COUNT * 14); return pose, buffer.readf32(b, SIZE), buffer.readu8(b, SIZE + 4), buffer.readu8(b, SIZE + 5)
+	local h, wheel, fine = { buffer.readf32(b, 0), buffer.readf32(b, 4), buffer.readf32(b, 8) }, buffer.readf32(b, SIZE), true
+	for i = 1, 3 do if not (math.abs(h[i]) < 2000) then return nil end end if not (math.abs(wheel) < 1e5) then return nil end -- also when it is not a number
+	local function get(at) local p, q = {}, {}; for i = 0, 2 do p[i] = h[i + 1] + buffer.readi16(b, at + i * 2) / 500 end for i = 0, 3 do q[i] = buffer.readi16(b, at + 6 + i * 2) / 32767 end if q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3] < 0.5 then fine = false end return p, q end
+	local pose = { p = {}, q = {}, board = {} }; for i = 0, COUNT - 1 do pose.p[i], pose.q[i] = get(12 + i * 14) end pose.board.p, pose.board.q = get(12 + COUNT * 14); if not fine then return nil end return pose, wheel, buffer.readu8(b, SIZE + 4), buffer.readu8(b, SIZE + 5)
 end
 --- Moves a pose a part of the way to another.
 function Body.near(a, b, k)
