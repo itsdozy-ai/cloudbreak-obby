@@ -17,10 +17,14 @@ local function decode(parts: { string }, size: number): buffer
 end
 local U = { decode = decode }
 --- part: gives the text of one named piece.
-function U.solid(info, part)
-  local function get(name, key) local l = {}; for i = 1, info[key].parts do l[i] = part(name .. i) end return decode(l, info[key].bytes) end
-  local pos, nor, index, mat = get("Pos", "pos"), get("Nor", "nor"), get("Index", "index"), get("Mat", "mat")
-  local function list(b, n, read, step, k) local t = table.create(n, 0); t[n] = nil; for i = 0, n - 1 do t[i] = read(b, i * step) * k end return t end
-  return { pos = list(pos, info.points * 3, buffer.readf32, 4, 1), nor = list(nor, info.points * 3, buffer.readi16, 2, 1 / 32767), index = list(index, info.triangles * 3, buffer.readu16, 2, 1), mat = list(mat, info.triangles, buffer.readu8, 1, 1), mats = info.mats }
+function U.solid(info, part, pause)
+  local function get(at, key, name) local l = {}; for i = 1, at[key].parts do l[i] = part(name .. i) end if pause then pause() end return decode(l, at[key].bytes) end
+  local function list(b, n, read, step, k) local t = table.create(n, 0); t[n] = nil; for i = 0, n - 1 do t[i] = read(b, i * step) * k end if pause then pause() end return t end
+  local f32, tree = buffer.readf32, info.tree
+  return {
+    pos = list(get(info, "pos", "Pos"), info.points * 3, f32, 4, 1), nor = list(get(info, "nor", "Nor"), info.points * 3, buffer.readi16, 2, 1 / 32767),
+    index = list(get(info, "index", "Index"), info.triangles * 3, buffer.readu16, 2, 1), mat = list(get(info, "mat", "Mat"), info.triangles, buffer.readu8, 1, 1), mats = info.mats, pause = pause,
+    tree = { order = list(get(tree, "order", "Order"), tree.used, buffer.readu32, 4, 1), box = list(get(tree, "box", "Box"), tree.nodes * 6, f32, 4, 1), first = list(get(tree, "first", "First"), tree.nodes, buffer.readu32, 4, 1), many = list(get(tree, "many", "Many"), tree.nodes, buffer.readu8, 1, 1) },
+  }
 end
 return U

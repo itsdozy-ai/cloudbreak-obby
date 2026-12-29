@@ -14,8 +14,10 @@ export function createWorld(solid, edges = []) {
   const cx = new Float32Array(count), cy = new Float32Array(count), cz = new Float32Array(count);
   const lo = new Float32Array(count * 3), hi = new Float32Array(count * 3);
   let used = 0;
-  const order = new Uint32Array(count);
+  let order = new Uint32Array(count);
+  const ready = solid.tree || null, pause = solid.pause || null; // a tree made beforehand, and a way to take a breath while loading
   for (let i = 0; i < count; i++) {
+    if (pause && i % 1500 === 0) pause(i / count);
     const a = index[i * 3] * 3, b = index[i * 3 + 1] * 3, c = index[i * 3 + 2] * 3, k = i * 9;
     for (let j = 0; j < 3; j++) {
       const p = pos[a + j], q = pos[b + j], r = pos[c + j];
@@ -34,8 +36,9 @@ export function createWorld(solid, edges = []) {
   }
 
   // --- the tree
-  const maxNodes = Math.max(1, used * 2);
-  const box = new Float32Array(maxNodes * 6), first = new Int32Array(maxNodes), many = new Int32Array(maxNodes);
+  const maxNodes = ready ? 1 : Math.max(1, used * 2);
+  const box = ready ? ready.box : new Float32Array(maxNodes * 6), first = ready ? ready.first : new Int32Array(maxNodes), many = ready ? ready.many : new Int32Array(maxNodes);
+  if (ready) order = ready.order;
   let nodes = 1;
   const mid = [cx, cy, cz];
   const binLo = new Float64Array(BINS * 3), binHi = new Float64Array(BINS * 3), binN = new Int32Array(BINS), rightA = new Float64Array(BINS);
@@ -45,7 +48,7 @@ export function createWorld(solid, edges = []) {
     for (let i = s; i < e; i++) { const t = order[i] * 3; a = Math.min(a, lo[t]); b = Math.min(b, lo[t + 1]); c = Math.min(c, lo[t + 2]); x = Math.max(x, hi[t]); y = Math.max(y, hi[t + 1]); z = Math.max(z, hi[t + 2]); }
     const k = n * 6, g = 1e-4; box[k] = a - g; box[k + 1] = b - g; box[k + 2] = c - g; box[k + 3] = x + g; box[k + 4] = y + g; box[k + 5] = z + g;
   }
-  const todo = [[0, 0, used]];
+  const todo = ready ? [] : [[0, 0, used]];
   while (todo.length) {
     const [n, s, e] = todo.pop();
     fit(n, s, e);
@@ -228,7 +231,7 @@ export function createWorld(solid, edges = []) {
     return [...best.values()].sort((a, b) => a.d - b.d);
   }
 
-  return { ray, cast, hit, sphere, edgesNear, edges: list, edgeAt, triangles: used, nodes,
+  return { ray, cast, hit, sphere, edgesNear, edges: list, edgeAt, triangles: used, nodes, tree: () => ({ order: order.slice(0, used), box: box.slice(0, nodes * 6), first: first.slice(0, nodes), many: many.slice(0, nodes) }),
     bounds: used ? [box[0], box[1], box[2], box[3], box[4], box[5]] : [0, 0, 0, 0, 0, 0] };
 }
 

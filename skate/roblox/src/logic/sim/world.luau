@@ -352,7 +352,11 @@ lo = J.zeros((count * 3))
 hi = J.zeros((count * 3))
 used = 0
 order = J.zeros(count)
-for i = 0, J.under(count) do local a = (index[(i * 3)] * 3)
+local ready = (if J.T(solid.tree) then solid.tree else nil)
+local pause = (if J.T(solid.pause) then solid.pause else nil)
+for i = 0, J.under(count) do if ((pause and pause ~= 0 and pause ~= "") and (math.fmod(i, 1500) == 0)) then pause((i / count))
+end
+local a = (index[(i * 3)] * 3)
 local b = (index[((i * 3) + 1)] * 3)
 local c = (index[((i * 3) + 2)] * 3)
 local k = (i * 9)
@@ -386,10 +390,12 @@ cy[i] = ((lo[((i * 3) + 1)] + hi[((i * 3) + 1)]) / 2)
 cz[i] = ((lo[((i * 3) + 2)] + hi[((i * 3) + 2)]) / 2)
 order[(function() local _t12 = used; used = _t12 + 1; return _t12 end)()] = i
 end
-local maxNodes = math.max(1, (used * 2))
-box = J.zeros((maxNodes * 6))
-first = J.zeros(maxNodes)
-many = J.zeros(maxNodes)
+local maxNodes = (if (ready and ready ~= 0 and ready ~= "") then 1 else math.max(1, (used * 2)))
+box = (if (ready and ready ~= 0 and ready ~= "") then ready.box else J.zeros((maxNodes * 6)))
+first = (if (ready and ready ~= 0 and ready ~= "") then ready.first else J.zeros(maxNodes))
+many = (if (ready and ready ~= 0 and ready ~= "") then ready.many else J.zeros(maxNodes))
+if (ready and ready ~= 0 and ready ~= "") then order = ready.order
+end
 local nodes = 1
 local mid = {[0] = cx, cy, cz}
 local binLo = J.zeros((BINS * 3))
@@ -397,7 +403,7 @@ local binHi = J.zeros((BINS * 3))
 local binN = J.zeros(BINS)
 local rightA = J.zeros(BINS)
 area = function(a, b, c) return (if (a < 0) then 0 else (((a * b) + (b * c)) + (c * a))) end
-local todo = {[0] = {[0] = 0, 0, used}}
+local todo = (if (ready and ready ~= 0 and ready ~= "") then {} else {[0] = {[0] = 0, 0, used}})
 while J.T(J.len(todo)) do local i, j, c
 local _t13 = J.m_pop(todo)
 local n, s, e = _t13[0], _t13[1], _t13[2]
@@ -511,7 +517,7 @@ end end end
 end end end
 end end
 end
-return {ray = ray, cast = cast, hit = hit, sphere = sphere, edgesNear = edgesNear, edges = list, edgeAt = edgeAt, triangles = used, nodes = nodes, bounds = (if (used and used ~= 0 and used ~= "") then {[0] = box[0], box[1], box[2], box[3], box[4], box[5]} else {[0] = 0, 0, 0, 0, 0, 0})} end
+return {ray = ray, cast = cast, hit = hit, sphere = sphere, edgesNear = edgesNear, edges = list, edgeAt = edgeAt, triangles = used, nodes = nodes, tree = function() return {order = J.m_slice(order, 0, used), box = J.m_slice(box, 0, (nodes * 6)), first = J.m_slice(first, 0, nodes), many = J.m_slice(many, 0, nodes)} end, bounds = (if (used and used ~= 0 and used ~= "") then {[0] = box[0], box[1], box[2], box[3], box[4], box[5]} else {[0] = 0, 0, 0, 0, 0, 0})} end
 measure = function(e) if (not J.T(e.pts) or (J.len(e.pts) < 2)) then return nil
 end
 local pts = e.pts
