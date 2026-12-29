@@ -351,6 +351,7 @@ return function(Homes)
 			end
 		end
 	end
+	require("./train")(all)
 	require("./safehouse")(all, spot(Road.House[1], Road.House[2]) * CFrame.new(0, -0.4, 0) * CFrame.Angles(0, math.pi / 2, 0), Homes)
 	print(planted .. " trees along the road out of town")
 	return all

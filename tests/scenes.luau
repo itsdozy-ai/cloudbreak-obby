@@ -27,6 +27,7 @@ E.assets = function(id)
 end
 local client = E.game:GetService("StarterPlayer").StarterPlayerScripts.Client
 client.Chase.Source = client.Chase.Source:gsub("local function trip%(reason: string%)\n", "local function trip(reason: string)\n	if (_G :: any).glide then return end\n")
+client.Drive.Source = client.Drive.Source:gsub("local function hurt%(line: string, why: { string }%)\n", "local function hurt(line: string, why: { string })\n	if (_G :: any).glide then return end\n")
 local function unseen(p)
 	local ok, v = pcall(function() return p.LocalTransparencyModifier end)
 	return ok and v or 0
@@ -107,13 +108,19 @@ for _ = 1, 40 do if E.game:GetService("ReplicatedStorage"):GetAttribute("ModelsR
 E.step(2)
 print("models ready", E.game:GetService("ReplicatedStorage"):GetAttribute("ModelsReady"), "warnings", #E.warnings)
 local mode = process.args[4]
+local function clue() return E.workspace.Stage:FindFirstChild("Drive") end
 local function finish()
 	print("warnings", #E.warnings)
 	for i = 1, math.min(8, #E.warnings) do print(E.warnings[i]) end
 end
 if mode == "slip" or mode == "slip2" then E.client("Table").play = function() return "leave" end end
 if mode == "bust" then E.client("Table").play = function() return "interrupted" end end
-if mode == "slip" or mode == "slip2" then _G.glide = true end
+if mode == "slip" or mode == "slip2" or mode == "drive" then _G.glide = true end
+if mode == "drive" or mode == "crash" then
+	E.client("Table").play = function() return "leave" end
+	E.client("Chase").eye = function() return E.camera.CFrame end
+	E.client("Chase").go = function() return { ok = true, reason = "", time = 61, cards = 17 } end
+end
 click(find(mode == "slip2" and "Mike" or "Kyree"))
 -- The drive in and the walk to the gazebo, one still every second and a half.
 if mode == "open" then
@@ -145,6 +152,23 @@ if mode == "slip" or mode == "slip2" then
 	finish()
 	return
 end
+-- From the door shutting to the couch at the safe house, or ("crash") to being boxed in.
+if mode == "drive" or mode == "crash" then
+	for _ = 1, 400 do E.step(0.1) if E.played[#E.played] == "Peel" then break end end
+	for i = 1, 4 do E.step(1.1); dump("leave" .. i) end
+	E.press(roblox.Enum.KeyCode.X)
+	for _ = 1, 100 do E.step(0.1) if clue() then break end end
+	for i = 1, mode == "drive" and 24 or 40 do
+		E.step(i < 6 and 0.7 or 2.2); dump("road" .. i)
+		if E.played[#E.played] == "Horn" or find("Mission failed").Visible then break end
+	end
+	if mode == "crash" then E.step(1); dump("boxed"); finish() return end
+	for i = 1, 60 do E.step(0.45); dump("train" .. i) if not clue() then break end if find("Big").Visible and i > 12 then break end end
+	E.step(2); dump("away"); E.step(3)
+	for i = 1, 34 do E.step(1.6); dump("home" .. i) if find("Mission successful").Visible then break end end
+	finish()
+	return
+end
 if mode == "bust" then
 	bust()
 	finish()
@@ -162,13 +186,14 @@ E.press(roblox.Enum.KeyCode.ButtonY); E.step(1.5)
 for i = 1, 12 do dump("run" .. i); E.step(i == 1 and 1 or 5.6) end
 for _ = 1, 80 do if E.workspace.Stage:FindFirstChild("Ride") then break end E.step(0.25) end
 for i = 1, 3 do E.step(0.8); dump("ride" .. i) end
-for _ = 1, 60 do if find("Big").Visible then break end E.step(0.1) end
+E.step(2); E.press(roblox.Enum.KeyCode.X) -- the rest of the talking in the car
+for _ = 1, 400 do if find("Big").Visible then break end E.step(0.25) end
 E.step(1.2); dump("mission"); E.step(4)
-for _ = 1, 100 do E.step(0.1) if #E.played > 0 and E.played[#E.played] == "Dap" then break end end
+for _ = 1, 300 do E.step(0.1) if #E.played > 0 and E.played[#E.played] == "Dap" then break end end
 dump("dap")
 for _ = 1, 100 do E.step(0.1) if E.played[#E.played] == "Cheer" then break end end
 E.step(0.35); dump("cheer")
-for _ = 1, 80 do E.step(0.25) if find("Mission successful").Visible then break end end
+for _ = 1, 240 do E.step(0.25) if find("Mission successful").Visible then break end end
 click(button("Mission successful", "Run it again")); _G.glide = false
 for _ = 1, 200 do E.step(0.25) if find("Big").Visible then break end end
 E.step(1); dump("caught")

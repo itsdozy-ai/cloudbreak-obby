@@ -223,7 +223,7 @@ return function(parent, frame, Homes)
 	put("Shelf", 0, 0.7, -1, 7.2, 0.2, 3.6, Kit.shade(wood, 0.85), q({ material = M.Wood }))
 	for _, x in { -3.6, 3.6 } do for _, z in { -2.8, 0.8 } do disc("Leg", x, 0.85, z, 1.6, 0.44, Kit.shade(wood, 0.8), { material = M.Wood }) end end
 	put("Pizza", -2, 2, -1, 3, 0.24, 3, rgb(206, 186, 150), q({ material = M.Cardboard, turn = CFrame.Angles(0, 0.2, 0) }))
-	put("PizzaLid", -2.2, 3.4, 0.7, 3, 3, 0.12, rgb(196, 174, 138), q({ material = M.Cardboard, turn = CFrame.Angles(0.35, 0.2, 0) }))
+	put("PizzaLid", -2.2, 2.5, 1.7, 3, 3, 0.12, rgb(196, 174, 138), q({ material = M.Cardboard, turn = CFrame.Angles(0, 0.2, 0) * CFrame.Angles(1.25, 0, 0) }))
 	disc("Crust", -2, 2.18, -1, 0.14, 2.6, rgb(196, 142, 78))
 	disc("Cheese", -2, 2.24, -1, 0.1, 2.3, rgb(236, 190, 92))
 	for i = 0, 7 do disc("Topping", -2 + math.cos(i * 0.9) * (0.4 + i % 3 * 0.28), 2.3, -1 + math.sin(i * 0.9) * (0.4 + i % 3 * 0.28), 0.06, 0.38, rgb(168, 52, 40)) end
@@ -259,5 +259,17 @@ return function(parent, frame, Homes)
 	local glow = put("Screen", 0, 4, -14, 1, 1, 0.2, rgb(120, 160, 220), q())
 	glow.Transparency = 1
 	Kit.light(glow, rgb(132, 168, 226), 30, 1.1)
+	-- All of it was laid out large; this brings it down to the size of the people.
+	local SMALL = 0.62
+	for _, p in room:GetDescendants() do
+		if p:IsA("BasePart") then
+			local own = base:ToObjectSpace(p.CFrame)
+			p.Size *= SMALL
+			p.CFrame = base * CFrame.new(own.Position * SMALL) * own.Rotation
+		elseif p:IsA("PointLight") then
+			p.Range *= 0.8
+			p.Brightness *= 1.25
+		end
+	end
 	return house
 end

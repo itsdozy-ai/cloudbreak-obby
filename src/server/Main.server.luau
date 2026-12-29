@@ -15,7 +15,7 @@ local Wardrobe = require(script.Parent.Wardrobe)
 local WALKERS = "Walkers"
 local SETTINGS = { Music = "music", Voices = "voices", Vibration = "vibration" }
 
-type Session = { profile: Profiles.Profile, spawning: boolean, lastHero: number, runSince: number?, escapes: IntValue }
+type Session = { profile: Profiles.Profile, spawning: boolean, lastHero: number, runSince: number?, ran: number?, ranAt: number, escapes: IntValue }
 
 local sessions: { [Player]: Session } = {}
 local landReady = false
@@ -35,7 +35,7 @@ local function remote(name: string): RemoteEvent
 	return event
 end
 local setHero, setSetting = remote("SetHero"), remote("SetSetting")
-local runStarted, escaped = remote("RunStarted"), remote("Escaped")
+local runStarted, escaped, home = remote("RunStarted"), remote("Escaped"), remote("Home")
 remotes.Parent = ReplicatedStorage
 
 local function onCharacter(character: Model)
@@ -98,7 +98,7 @@ local function onPlayer(player: Player)
 	escapes.Value = profile.escapes
 	escapes.Parent = leaderstats
 	leaderstats.Parent = player
-	sessions[player] = { profile = profile, spawning = false, lastHero = -10, runSince = nil, escapes = escapes }
+	sessions[player] = { profile = profile, spawning = false, lastHero = -10, runSince = nil, ran = nil, ranAt = 0, escapes = escapes }
 	for name, field in SETTINGS do
 		player:SetAttribute(name, (profile :: any)[field])
 	end
@@ -145,9 +145,19 @@ escaped.OnServerEvent:Connect(function(player, seconds)
 	if took < Config.Chase.Quickest then
 		return -- nobody gets there that fast
 	end
+	session.ran, session.ranAt = math.max(seconds, took - 5), os.clock()
+end)
+
+-- It counts once they are over the tracks and away.
+home.OnServerEvent:Connect(function(player)
+	local session = sessions[player]
+	if not session or not session.ran or os.clock() - session.ranAt < Config.Chase.Quickest then
+		return
+	end
 	local profile = session.profile
 	profile.escapes += 1
-	profile.best = math.min(profile.best or math.huge, math.max(seconds, took - 5))
+	profile.best = math.min(profile.best or math.huge, session.ran)
+	session.ran = nil
 	session.escapes.Value = profile.escapes
 	player:SetAttribute("Escapes", profile.escapes)
 	Profiles.save(player.UserId, profile)

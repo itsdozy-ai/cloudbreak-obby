@@ -12,7 +12,8 @@ local Feedback = {}
 
 local volumes = { Select = 0.3, Pop = 0.35, Jump = 0.4, Win = 0.6, Oof = 0.35, Trip = 0.7, Swish = 0.25, Card = 0.6, Shuffle = 0.7,
 	Switch = 0.9, Click = 0.9, Siren = 0.45, Radio = 0.35, Honk = 0.4, Door = 0.6, Peel = 0.6, Dap = 0.9, Cheer = 0.4,
-	Crinkle = 0.5, Crunch = 0.5, Slip = 0.45, Flop = 0.6 }
+	Crinkle = 0.5, Crunch = 0.5, Slip = 0.45, Flop = 0.6,
+	Splat = 0.8, Swerve = 0.6, Crash = 0.4, Thud = 0.5, Horn = 0.6, Garage = 0.4 }
 -- Sounds that repeat quickly get several copies, so they overlap instead of
 -- cutting each other off. Seconds is how much of the recording to use.
 local rapid: { [string]: { copies: number, seconds: number } } = {
@@ -22,12 +23,16 @@ local rapid: { [string]: { copies: number, seconds: number } } = {
 	Honk = { copies = 2, seconds = 1 },
 	Crinkle = { copies = 2, seconds = 0.7 },
 	Crunch = { copies = 3, seconds = 0.6 },
+	Thud = { copies = 4, seconds = 0.8 },
+	Garage = { copies = 1, seconds = 2.3 },
 }
 local rumbles = {
 	Select = Enum.HapticEffectType.UIClick,
 	Pop = Enum.HapticEffectType.UINotification,
 	Jump = Enum.HapticEffectType.UIClick,
 	Trip = Enum.HapticEffectType.GameplayCollision,
+	Crash = Enum.HapticEffectType.GameplayCollision,
+	Thud = Enum.HapticEffectType.UINotification,
 	Dap = Enum.HapticEffectType.UINotification,
 	Win = Enum.HapticEffectType.GameplayExplosion,
 }

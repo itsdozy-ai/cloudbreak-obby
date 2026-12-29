@@ -59,11 +59,20 @@ Config.Sounds = {
 	Crunch = "rbxassetid://9113734636",
 	Slip = "rbxassetid://9119198150",
 	Flop = "rbxassetid://9113470020",
+	Splat = "rbxassetid://9113663566",
+	Swerve = "rbxassetid://9120079044",
+	Crash = "rbxassetid://9116547012",
+	Thud = "rbxassetid://9120388733",
+	Horn = "rbxassetid://9114075649",
+	Garage = "rbxassetid://9113910249",
 }
 Config.Loops = {
 	Crickets = "rbxassetid://9112764573",
 	Steps = "rbxasset://sounds/action_footsteps_plastic.mp3",
 	Heart = "rbxassetid://1839090417",
+	Engine = "rbxassetid://9112736090",
+	Sirens = "rbxassetid://9112871822",
+	Rails = "rbxassetid://9112769003",
 }
 
 return Config

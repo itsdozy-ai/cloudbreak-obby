@@ -15,6 +15,7 @@ local Feedback = require(script.Parent.Feedback)
 local Figure = require(script.Parent.Figure)
 local Hud = require(script.Parent.Hud)
 local Music = require(script.Parent.Music)
+local Drive = require(script.Parent.Drive)
 local Opening = require(script.Parent.Opening)
 local Panel = require(script.Parent.Panel)
 local Snack = require(script.Parent.Snack)
@@ -22,11 +23,10 @@ local Spades = require(script.Parent.Table)
 local Talk = require(script.Parent.Talk)
 local Track = require(script.Parent.Track)
 local Ui = require(script.Parent.Ui)
-local Voice = require(script.Parent.Voice)
 
 local Story = {}
 
-local GREEN, RED = Color3.fromRGB(126, 206, 122), Color3.fromRGB(214, 58, 52)
+local RED = Color3.fromRGB(214, 58, 52)
 
 local stage: Folder -- everything made for the scenes
 local remotes: any
@@ -133,7 +133,9 @@ local function officers(): { any }
 end
 
 local function vehicle(name: string): Model
-	local model = (ReplicatedStorage:WaitForChild("Rides"):WaitForChild(name) :: Model):Clone()
+	-- One of ours, or else one of the detailed cars, or if those are not in, any car.
+	local rides, models = ReplicatedStorage:WaitForChild("Rides"), ReplicatedStorage:FindFirstChild("Models")
+	local model = (rides:FindFirstChild(name) or (models and models:FindFirstChild(name)) or rides:WaitForChild("Cruiser") :: Model):Clone()
 	-- Remember where each part sits, so the whole thing can be moved as one.
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -204,8 +206,8 @@ local kit: any = {
 		lens = wide
 		view = where
 	end,
-	flash = function(i: number, car: Model)
-		flashing[i] = { red = car:FindFirstChild("Red") :: BasePart, blue = car:FindFirstChild("Blue") :: BasePart }
+	flash = function(i: number, car: Model?)
+		flashing[i] = if not car then nil else { red = car:FindFirstChild("Red") :: BasePart, blue = car:FindFirstChild("Blue") :: BasePart }
 	end,
 	-- A soft light from beside the camera, so faces show in the dark. nil puts it out.
 	fill = function(at: Vector3?, range: number?, power: number?)
@@ -534,12 +536,12 @@ local function dap(a: any, b: any)
 	a.reaching, b.reaching = nil, nil
 	a.move, b.move = "sit", "sit"
 end
+kit.dap = dap
 
-local function ride(result: Chase.Result, you: any, cops: { any })
+local function ride(you: any, cops: { any }): boolean
 	-- The van is waiting at the front entrance with its door open.
 	Hud.lights(0)
 	Talk.ready(Lines.GetIn)
-	Talk.ready(Lines.Safe)
 	local start = Track.at(Track.drive, 0)
 	start = CFrame.new(start.X, Track.ground(start.X, start.Z, start.Y), start.Z) * start.Rotation
 	local van = vehicle("Ride")
@@ -606,89 +608,28 @@ local function ride(result: Chase.Result, you: any, cops: { any })
 	drive(van, start)
 	Feedback.play("Peel")
 
-	-- And off it goes. From here the van keeps driving behind the talking.
-	local side, rows, floor = fact("Side") :: number, fact("Rows") :: Vector2, fact("Floor") :: number
-	local seats = { { friends[1], -side, rows.X, math.pi }, { friends[2], side, rows.X, math.pi }, { friends[3], -side, rows.Y, 0 }, { you, side, rows.Y, 0 } }
-	local moving = true
-	local here = start
-	task.spawn(function()
-		local s, speed = 0, 0
-		local before = os.clock()
-		while moving do
-			local delta = os.clock() - before
-			before = os.clock()
-			speed = math.min(25, speed + delta * 12)
-			s = math.min(Track.drive.total - 1, s + speed * delta)
-			local at = Track.at(Track.drive, s)
-			here = CFrame.new(at.X, Track.ground(at.X, at.Z, at.Y) + 0.1, at.Z) * at.Rotation
-			drive(van, here, s / 1.5)
-			driver.at = here * wheel
-			for _, one in seats do
-				one[1].at = here * CFrame.new(one[2], floor, one[3]) * CFrame.Angles(0, one[4], 0)
-			end
-			task.wait()
+	-- And off it goes, with the cops after it. You steer.
+	Drive.leave(kit, van, driver, crew, cops)
+	local got = Drive.chase()
+	while not got do
+		local again = ask(losePanel, "back") == "again"
+		cut()
+		if not again then
+			break
 		end
-	end)
-	for _, one in seats do
-		one[1].move = "sit"
-		one[1].low = fact("Low") == true
+		got = Drive.chase()
 	end
-	for i, cop in cops do
-		cop.at = start * CFrame.new(3 + ({ 0, 4, -4 })[i], 0, 14 + i * 3)
-		cop.move = "tired"
+	if got then
+		remotes.Home:FireServer()
+		Drive.home()
+		Drive.finish()
+	else
+		shot(CFrame.new(0, 900, 0), nil, nil, 70) -- dark until the next thing is ready
+		Drive.finish()
 	end
-	viewSince = os.clock()
-	lens = 60
-	local post = (start * CFrame.new(9, 6.4, 31)).Position
-	view = function()
-		return look(post, here.Position + Vector3.new(0, 7.5, 0)) -- keeps the van under the words
-	end
-	Feedback.play("Win")
-	Hud.big("MISSION SUCCESSFUL", string.format("Got away in %d seconds with %d cards", math.floor(result.time), result.cards), GREEN)
-	task.wait(3.6)
-	Hud.big(nil)
-
-	-- Inside: the near wall comes off so we can see everybody.
-	cut()
-	peel(van, true)
-	viewSince = os.clock()
-	local real = fact("Hinge") ~= nil
-	lens = if real then 66 else 52
-	view = function(t)
-		local drift = math.sin(t * 0.3)
-		if real then
-			-- Right by the open side, so all you see is the inside of the car.
-			return look((here * CFrame.new(5.5 - math.min(0.5, t * 0.05), 4.7, 3 + drift * 0.25)).Position, (here * CFrame.new(-0.6, 3.85, 3)).Position)
-		end
-		return look((here * CFrame.new(11.6 - math.min(1.4, t * 0.12), 6.1, 3.1 + drift * 0.5)).Position, (here * CFrame.new(0, 4.4, 3.1)).Position)
-	end
-	reveal()
-	Talk.scene(Lines.Safe)
-	for _, name in { Talk.you, table.unpack(Talk.others) } do
-		Voice.prepare(name, Lines.Yay, true)
-	end
-	dap(friends[1], friends[3])
-	dap(friends[2], you)
-	task.spawn(dap, friends[1], friends[3])
-	dap(friends[2], you)
-	task.wait(0.15)
-	for _, one in seats do
-		one[1].move = "cheer"
-		one[1].talkUntil = os.clock() + 2.4
-	end
-	Feedback.play("Cheer")
-	Hud.say("Everybody", Lines.Yay, Ui.Gold, 2.4)
-	Voice.chorus({ Talk.you, table.unpack(Talk.others) }, Lines.Yay)
-	task.wait(2.8)
-	for _, one in seats do
-		one[1].move = "sit"
-	end
-	Talk.scene(Lines.After)
-	moving = false
-	dismiss(driver)
+	return got
 end
 
--- The run itself, again and again until you get away or walk off.
 local function run(cops: { any }?)
 	local again = true
 	while again do
@@ -719,10 +660,10 @@ local function run(cops: { any }?)
 			cut()
 			Chase.clear()
 			reveal()
-			ride(result, you, cops)
-			finishedOnce = true
+			local got = ride(you, cops)
+			finishedOnce = finishedOnce or got
 			winPanel.detail.Text = string.format("Got away in %d seconds with %d cards.", math.floor(result.time), result.cards)
-			again = ask(winPanel, "back") == "again"
+			again = got and ask(winPanel, "back") == "again"
 		else
 			caught(result, you, cops)
 			Hud.big(nil)

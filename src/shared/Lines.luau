@@ -132,6 +132,35 @@ Lines.GetIn = {
 	{ "Driver", "Swoop for four? Why are y'all sweating?" },
 	{ "1", "Drive! Drive! Drive!" },
 } :: { Line }
+-- In the car, with the cops getting into theirs.
+Lines.Flee = {
+	{ "Mike", "They're getting in their cars! They're still coming!" },
+	{ "Raman", "We can't go home. They know where we stay!" },
+	{ "Damari", "My cousin's house! Nobody knows about it. That's the safe house." },
+	{ "Driver", "Safe house? I thought this was a regular pickup!" },
+	{ "Kyree", "Just drive! I'll tip you, I promise!" },
+} :: { Line }
+-- On the road out of town.
+Lines.Road = {
+	First = { "Wait. Are they throwing DONUTS at us?" },
+	Toss = { "Red donut! Move!", "Here comes another one!", "Swerve! Swerve!", "It's following us! Go the other way!" },
+	Dodge = { "Missed us!", "Ooh, that was close!", "Yo, you can drive!" },
+	Splat = { "It's strawberry! It's everywhere!", "Aw man, there's icing in my hair!", "They hit us with a donut, bro!" },
+	Bump = { "Watch the road!", "My neck!", "Sorry about that, sir!" },
+	Works = { "Right lane's closed! Get over!" },
+} :: { [string]: { string } }
+Lines.Train = {
+	{ "Mike", "Train. TRAIN!" },
+	{ "Driver", "I can make it!" },
+} :: { Line }
+Lines.Beat = {
+	{ "Officer", "Aw, come on! How long is this train?" },
+	{ "Officer", "And we threw all the donuts." },
+} :: { Line }
+Lines.Busted = {
+	{ "Officer", "Nobody outruns a jelly donut." },
+	{ "Officer", "License, registration, and a napkin, please." },
+} :: { Line }
 Lines.Safe = {
 	{ "2", "Oh my goodness. We made it." },
 	{ "3", "Dap me up! Dap me up!" },
@@ -140,6 +169,21 @@ Lines.Yay = "Yaaaay!"
 Lines.After = {
 	{ "1", "Same time tomorrow?" },
 	{ "Driver", "I am giving y'all five stars." },
+} :: { Line }
+Lines.Hide = {
+	{ "Damari", "Right here! Pull in the garage, quick!" },
+	{ "Raman", "Shut the door! Shut the door!" },
+} :: { Line }
+Lines.Patrol = {
+	{ "Officer", "I know they came this way." },
+	{ "Officer", "Forget it. Let's go get more donuts." },
+} :: { Line }
+-- On the couch at the safe house.
+Lines.Home = {
+	{ "Mike", "So whose deal was it?" },
+	{ "Raman", "We threw the cards at the cops, bro." },
+	{ "Damari", "Y'all can stay as long as you want. Just don't eat my cousin's cereal." },
+	{ "Kyree", "Best game night ever." },
 } :: { Line }
 Lines.Caught = {
 	{ "Officer", "Alright, that's enough cardio for one night." },

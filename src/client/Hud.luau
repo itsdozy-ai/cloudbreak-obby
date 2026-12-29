@@ -22,6 +22,7 @@ local objective: any, objectiveText: any
 local toast: any
 local big: any, bigText: any, smallText: any, bigBar: any
 local meter: any, meterFill: any, meterMe: any, meterCops: any, cards: any
+local meterGoal: any
 local hint: any, hintText: any
 local prompt: any, promptText: any
 local fade: any
@@ -98,7 +99,8 @@ function Hud.start(playerGui: Instance)
 	meterMe = marker("Me", "You", Ui.Gold)
 	meterCops = marker("Cops", "Cops", Color3.fromRGB(130, 170, 255))
 	meterCops.AnchorPoint = Vector2.new(0.5, 1) -- above the bar, clear of your own marker
-	marker("Goal", "The ride", Config.Others.Driver.Color).Position = UDim2.new(1, 0, 1, 4)
+	meterGoal = marker("Goal", "The ride", Config.Others.Driver.Color)
+	meterGoal.Position = UDim2.new(1, 0, 1, 4)
 	cards = Ui.text({ Name = "Cards", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, 64, 0.5, 0), Size = UDim2.fromOffset(220, 34), TextSize = 27, TextXAlignment = Enum.TextXAlignment.Left, Parent = meter })
 
 	-- The card you just picked up, for a moment, top right.
@@ -218,13 +220,15 @@ function Hud.card(card: number, kind: string?)
 	grabbedUntil = os.clock() + (if kind then 1.8 else 0.9)
 end
 
-function Hud.meter(share: number?, behind: number?, count: number?)
+-- How far you have got. Without a `goal` it is the run, to the ride, with your cards.
+function Hud.meter(share: number?, behind: number?, count: number?, goal: string?, note: string?)
 	meter.Visible = share ~= nil
 	if share then
 		meterFill.Size = UDim2.fromScale(math.clamp(share, 0.03, 1), 1)
 		meterMe.Position = UDim2.new(share, 0, 1, 4)
 		meterCops.Position = UDim2.new(math.max(0, share - (behind or 0)), 0, 0, -4)
-		cards.Text = string.format("%d of 52 cards", count or 0)
+		cards.Text = note or string.format("%d of 52 cards", count or 0)
+		meterGoal.Text = goal or "The ride"
 	end
 end
 
