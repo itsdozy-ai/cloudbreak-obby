@@ -3,6 +3,7 @@
 -- mission messages, the chase meter and the hints for each control.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -25,6 +26,8 @@ local hint: any, hintText: any
 local prompt: any, promptText: any
 local fade: any
 local grabbed: any, grabbedText: any
+local skip: any
+local skipped: (() -> ())? = nil
 local grabbedUntil = 0
 local flashes: { any } = {}
 local captionUntil, toastUntil, hintUntil, promptUntil = 0, 0, 0, 0
@@ -103,6 +106,13 @@ function Hud.start(playerGui: Instance)
 	grabbedText = Ui.text({ Name = "Which", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 1, 6), Size = UDim2.fromOffset(240, 28), TextSize = 22, TextXAlignment = Enum.TextXAlignment.Right, Parent = grabbed })
 	outline(2).Parent = grabbedText
 
+	skip = Ui.create("TextButton", { Name = "Skip", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(150, 46), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.35, Text = "Skip", TextSize = 23, TextColor3 = Ui.Pale, FontFace = Ui.Body, Selectable = false, Visible = false, Parent = root }, { Ui.corner(6) })
+	skip.Activated:Connect(function()
+		if skipped then
+			skipped()
+		end
+	end)
+
 	hint = Ui.create("Frame", { Name = "Hint", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromOffset(560, 92), BackgroundColor3 = Ui.Gold, Visible = false, Parent = root }, { Ui.corner(8) })
 	hintText = Ui.text({ Name = "Do", Size = UDim2.fromScale(1, 1), TextSize = 52, TextColor3 = Ui.Ink, FontFace = Ui.Loud, Parent = hint })
 	prompt = Ui.create("Frame", { Name = "Prompt", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -166), Size = UDim2.fromOffset(900, 46), BackgroundTransparency = 1, Visible = false, Parent = root })
@@ -138,6 +148,23 @@ function Hud.song(text: string)
 	toast.Text = text
 	toastUntil = os.clock() + 5
 	tween(toast, 0.4, { TextTransparency = 0.15 })
+end
+
+-- A button for leaving a scene early: B on a controller, X on a keyboard, or a tap.
+function Hud.skip(done: (() -> ())?)
+	skipped = done
+	skip.Visible = done ~= nil
+	if not done then
+		ContextActionService:UnbindAction("SkipScene")
+		return
+	end
+	skip.Text = if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then "B: Skip" elseif UserInputService.PreferredInput == Enum.PreferredInput.Touch then "Skip" else "X: Skip"
+	ContextActionService:BindAction("SkipScene", function(_, state)
+		if state == Enum.UserInputState.Begin and skipped then
+			skipped()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.KeyCode.ButtonB, Enum.KeyCode.X)
 end
 
 -- One huge message across the screen, with a smaller line under it.

@@ -4,6 +4,7 @@
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local Lines = require(ReplicatedStorage.Shared.Lines)
@@ -14,6 +15,7 @@ local Feedback = require(script.Parent.Feedback)
 local Figure = require(script.Parent.Figure)
 local Hud = require(script.Parent.Hud)
 local Music = require(script.Parent.Music)
+local Opening = require(script.Parent.Opening)
 local Panel = require(script.Parent.Panel)
 local Snack = require(script.Parent.Snack)
 local Spades = require(script.Parent.Table)
@@ -172,6 +174,22 @@ local function door(van: Model, open: number)
 	end
 end
 
+-- Takes the near side off a car so the camera can look in, or puts it back.
+local function peel(van: Model, off: boolean)
+	for _, part in van:GetChildren() do
+		if part:IsA("BasePart") and part:GetAttribute("Shell") then
+			local solid = part:GetAttribute("Solid") :: number? or part.Transparency
+			part:SetAttribute("Solid", solid)
+			part.Transparency = if off then 1 else solid
+			for _, child in part:GetChildren() do
+				if child:IsA("SurfaceGui") then
+					child.Enabled = not off
+				end
+			end
+		end
+	end
+end
+
 local function level(x: number, z: number, near: number): Vector3
 	return Vector3.new(x, Track.ground(x, z, near), z)
 end
@@ -179,7 +197,7 @@ end
 -- What the bigger scenes, each in a module of its own, need from here.
 local hero: any = nil -- you, sitting with the others
 local kit: any = {
-	shot = shot, cut = cut, reveal = reveal, bring = bring, dismiss = dismiss, officers = officers, vehicle = vehicle, drive = drive, door = door,
+	shot = shot, cut = cut, reveal = reveal, bring = bring, dismiss = dismiss, officers = officers, vehicle = vehicle, drive = drive, door = door, peel = peel,
 	-- A camera that works out where it is every frame.
 	watch = function(where: (t: number) -> CFrame, wide: number)
 		viewSince = os.clock()
@@ -632,16 +650,7 @@ local function ride(result: Chase.Result, you: any, cops: { any })
 
 	-- Inside: the near wall comes off so we can see everybody.
 	cut()
-	for _, part in van:GetChildren() do
-		if part:IsA("BasePart") and part:GetAttribute("Shell") then
-			part.Transparency = 1
-			for _, child in part:GetChildren() do
-				if child:IsA("SurfaceGui") then
-					child.Enabled = false
-				end
-			end
-		end
-	end
+	peel(van, true)
 	viewSince = os.clock()
 	local real = fact("Hinge") ~= nil
 	lens = if real then 66 else 52
@@ -736,19 +745,65 @@ local function run(cops: { any }?)
 end
 
 ---------------------------------------------------------------- running it all
+-- The drive in and the walk down to the lake. Everybody is in their seats afterwards.
+local function arrive()
+	busy = true
+	Body.leave()
+	for _, friend in friends do
+		dismiss(friend)
+	end
+	friends = {}
+	leaveSeat()
+	Opening.play(kit)
+	seatFriends()
+	seatYou()
+end
+
 local function night()
+	-- The lake at night, until you have picked who you are.
+	busy = true
+	Body.leave()
+	Opening.park(kit)
+	shot(look((gazebo * CFrame.new(-30, 12, 44)).Position, (gazebo * CFrame.new(0, 5, 0)).Position), look((gazebo * CFrame.new(26, 10, 46)).Position, (gazebo * CFrame.new(0, 5, 0)).Position), 60, 50)
+	while type(Players.LocalPlayer:GetAttribute("Hero")) ~= "string" do
+		task.wait(0.1)
+	end
+	Figure.ready(12)
+	cut()
+	arrive()
+	local seated = true
 	while true do
-		busy = false
-		local choice = hang()
-		busy = true
+		local choice: string
+		if seated then
+			atTable()
+			reveal()
+			choice = if finishedOnce then ask(sitPanel, "cancel") else "story"
+			if choice == "cancel" then
+				cut()
+				leaveSeat()
+				reveal()
+			end
+		end
+		if not seated or choice == "cancel" then
+			busy = false
+			choice = hang()
+			busy = true
+			if choice == "story" and finishedOnce then
+				cut()
+				arrive()
+			end
+		end
+		seated = false
 		cut()
 		if choice == "run" then
+			leaveSeat()
 			run()
 		else
 			seatYou()
 			atTable()
 			reveal()
 			if choice == "story" then
+				Talk.scene(Lines.Sat)
 				snack()
 			end
 			local ended = Spades.play(if choice == "story" then 3 else nil, if choice == "story" then "Skip to the run" else "Get up")

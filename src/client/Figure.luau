@@ -389,7 +389,7 @@ end
 -- enough that people look at whoever is talking.
 local GRIPS = { run = "LR", jog = "LR", chase = "LR", cards = "L", play = "L", phone = "R", beam = "R", stalk = "R", cheer = "LR", drive = "LR" } :: { [string]: string }
 local MOODS = { shock = "Shock", trip = "Shock", slip = "Shock", toss = "Shock", slide = "Ee", stalk = "Mad", caught = "Shock", cheer = "Ee", chase = "Mad" } :: { [string]: string }
-local CALM = { idle = 1, sit = 1, cards = 0.75, beam = 0.8, phone = 0.3, drive = 0.2 } :: { [string]: number }
+local CALM = { walk = 0.7, idle = 1, sit = 1, cards = 0.75, beam = 0.8, phone = 0.3, drive = 0.2 } :: { [string]: number }
 local SEATED = { sit = true, cards = true, play = true, drive = true, cheer = true, reach = true } :: { [string]: boolean }
 -- How long each takes to melt into from another move; the rest take a fifth of a second.
 local MELT = { jump = 0.1, slip = 0.1, toss = 0.08 } :: { [string]: number }

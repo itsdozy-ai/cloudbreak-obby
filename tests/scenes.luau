@@ -106,16 +106,29 @@ for i = 1, math.min(6, #E.warnings) do print(E.warnings[i]) end
 for _ = 1, 40 do if E.game:GetService("ReplicatedStorage"):GetAttribute("ModelsReady") then break end E.step(0.5) end
 E.step(2)
 print("models ready", E.game:GetService("ReplicatedStorage"):GetAttribute("ModelsReady"), "warnings", #E.warnings)
-click(find("Kyree")); E.step(3)
-do -- the player walking about, as they would see it
-	local root = E.root()
-	print("walkers", #E.workspace.Walkers:GetChildren(), root and root.CFrame.Position)
-	E.camera.CFrame = CFrame.lookAt(root.CFrame.Position + Vector3.new(9, 4, 9), root.CFrame.Position)
-	E.camera.Focus = root.CFrame
-	E.step(0.1); dump("walk")
+local mode = process.args[4]
+local function finish()
+	print("warnings", #E.warnings)
+	for i = 1, math.min(8, #E.warnings) do print(E.warnings[i]) end
 end
+if mode == "slip" or mode == "slip2" then E.client("Table").play = function() return "leave" end end
+if mode == "bust" then E.client("Table").play = function() return "interrupted" end end
+if mode == "slip" or mode == "slip2" then _G.glide = true end
+click(find(mode == "slip2" and "Mike" or "Kyree"))
+-- The drive in and the walk to the gazebo, one still every second and a half.
+if mode == "open" then
+	E.step(0.6)
+	for i = 1, 60 do
+		dump("open" .. i)
+		E.step(1.5)
+		if not find("Skip").Visible then break end
+	end
+	E.step(1); dump("sat")
+	finish()
+	return
+end
+E.step(4); E.press(roblox.Enum.KeyCode.X); E.step(0.6)
 local prompt
-for _, d in E.workspace.Stage:GetDescendants() do if d:IsA("ProximityPrompt") then prompt = d end end
 -- Only the police turning up: one still a second.
 local function bust()
 	for _ = 1, 240 do E.step(0.25) if E.workspace.Stage:FindFirstChild("Cruiser") then break end end
@@ -125,25 +138,19 @@ local function bust()
 	end
 end
 -- Only Kyree going down on the hill, as him or (with "slip2") as somebody else.
-if process.args[4] == "slip" or process.args[4] == "slip2" then
-	if process.args[4] == "slip2" then E.client("Story").recast("Mike") E.step(1) end
-	E.client("Table").play = function() return "leave" end
-	_G.glide = true
-	E.event(prompt, "Triggered"):Fire()
+if mode == "slip" or mode == "slip2" then
 	for _ = 1, 900 do E.step(0.05) if E.played[#E.played] == "Slip" then break end end
 	for i = 1, 16 do dump("slip" .. i); E.step(0.19) end
 	E.step(1.5); dump("slip17")
-	print("warnings", #E.warnings) for i = 1, math.min(8, #E.warnings) do print(E.warnings[i]) end
+	finish()
 	return
 end
-if process.args[4] == "bust" then
-	E.client("Table").play = function() return "interrupted" end
-	E.event(prompt, "Triggered"):Fire()
+if mode == "bust" then
 	bust()
-	print("warnings", #E.warnings) for i = 1, math.min(8, #E.warnings) do print(E.warnings[i]) end
+	finish()
 	return
 end
-E.event(prompt, "Triggered"):Fire(); E.step(5); dump("snack1"); E.step(3.6); dump("snack2")
+E.step(4); dump("snack1"); E.step(3.6); dump("snack2")
 for _ = 1, 60 do if find("Spades").Visible then break end E.step(0.5) end
 E.step(1.5); dump("deal")
 for _ = 1, 80 do if find("Bids").Visible then break end E.step(0.5) end
@@ -167,6 +174,13 @@ for _ = 1, 200 do E.step(0.25) if find("Big").Visible then break end end
 E.step(1); dump("caught")
 for _ = 1, 80 do E.step(0.25) if find("Mission failed").Visible then break end end
 click(button("Mission failed", "Back to the gazebo")); E.step(2)
+do -- the player walking about, as they would see it
+	local root = E.root()
+	E.camera.CFrame = CFrame.lookAt(root.CFrame.Position + Vector3.new(9, 4, 9), root.CFrame.Position)
+	E.camera.Focus = root.CFrame
+	E.step(0.1); dump("walk")
+end
+for _, d in E.workspace.Stage:GetDescendants() do if d:IsA("ProximityPrompt") then prompt = d end end
 E.client("Table").play = function() return "interrupted" end
 E.event(prompt, "Triggered"):Fire(); E.step(0.5)
 click(button("Pull up a seat", "Play the whole story"))

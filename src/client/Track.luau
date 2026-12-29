@@ -38,6 +38,24 @@ local function line(list: { { number } }): Line
 	return { points = points, along = along, total = along[#along], heights = {} }
 end
 
+-- A smooth line through some places on the ground, given as x and z, with a point
+-- about every two studs.
+function Track.through(places: { Vector2 }, near: number): Line
+	local list = {}
+	for i = 1, #places - 1 do
+		local a, b = places[i], places[i + 1]
+		local before, after = places[i - 1] or a * 2 - b, places[i + 2] or b * 2 - a
+		local steps = math.max(1, math.floor((b - a).Magnitude / 2))
+		for k = 0, if i == #places - 1 then steps else steps - 1 do
+			local t = k / steps
+			local p = (a * 2 + (b - before) * t + (before * 2 - a * 5 + b * 4 - after) * t * t + (a * 3 - before - b * 3 + after) * t * t * t) / 2
+			near = Track.ground(p.X, p.Y, near)
+			table.insert(list, { p.X, near, p.Y })
+		end
+	end
+	return line(list)
+end
+
 Track.run = line(Route.Run)
 Track.drive = line(Route.Drive)
 

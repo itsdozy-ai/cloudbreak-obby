@@ -9,6 +9,29 @@ export type Line = { string }
 
 local Lines = {}
 
+-- The opening: the four of them in the car, then on foot. "Front" and "Back" say which
+-- half of the car the camera is on.
+Lines.Cruise = {
+	{ "Kyree", "Man, I been looking forward to this all week.", "Front" },
+	{ "Damari", "Cards, snacks and the lake? That's a perfect night, bro.", "Back" },
+	{ "Mike", "I'm just happy to get out the house. Turn that up, that's my song!", "Back" },
+	{ "Raman", "Nobody touch my radio. And get your feet off my seats!", "Front" },
+	{ "Kyree", "Raman, your gas light is on.", "Front" },
+	{ "Raman", "It's been on since Tuesday. Relax, I'll get us a Swoop home.", "Front" },
+} :: { Line }
+Lines.Parked = {
+	{ "Raman", "Look at that. Perfect parking." },
+	{ "Mike", "Bro, you took up two spots." },
+} :: { Line }
+Lines.Walk = {
+	{ { "Damari", "It feels good out here tonight." }, { "Kyree", "For real. No phones, no stress. Just us, some cards, and good talks." } },
+	{ { "Mike", "Loser carries the cooler home." }, { "Raman", "If that goose shows up again, I'm leaving." } },
+	{ { "Kyree", "There it is! Best gazebo in Centreville!" } },
+} :: { { Line } }
+-- Why nobody runs for the car they came in.
+Lines.Gas = { "Raman, get to your car!", "It's got no gas! I called a Swoop, it's at the front gate! Go!" }
+Lines.Sat = { { "Mike", "Ahh, finally. Who's dealing?" } } :: { Line }
+
 -- Walking up to the gazebo.
 Lines.Arrive = {
 	{ "1", "There go {you}! Took you long enough." },

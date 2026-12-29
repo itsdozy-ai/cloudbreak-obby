@@ -387,6 +387,7 @@ local function crowd(delta: number, speed: number)
 	end
 end
 
+local told = false -- about the car with no gas
 local ZONES = { { 0, "Lake" }, { 0.36, "Street" }, { 0.46, "Court" }, { 0.64, "Bridge" }, { 0.9, "Gate" } } :: { { any } }
 local function chatter()
 	local now = os.clock()
@@ -642,7 +643,12 @@ function Chase.go(): Result
 		end
 		return keys
 	end)()))
-	Talk.chat(tostring(math.random(3)), Talk.pick(Lines.Run.Start), 1, true)
+	if not told then
+		told = true
+		task.spawn(Talk.scene, { { if Talk.you == "Damari" then "Mike" else "Damari", Lines.Gas[1] }, { "Raman", Lines.Gas[2] } })
+	else
+		Talk.chat(tostring(math.random(3)), Talk.pick(Lines.Run.Start), 1, true)
+	end
 	return finished.Event:Wait()
 end
 
