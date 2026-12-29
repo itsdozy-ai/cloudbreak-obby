@@ -82,7 +82,7 @@ end end
 factOf = function(it) local ids = N.counts(it)
 local a = (if J.T(it.air) then it.air else nil)
 local f = {type = it.kind, name = it.name, ids = ids, def = (if J.T(it.def) then it.def else nil), t = (if J.T(it.t) then it.t else 0), ["in"] = (if J.T(it["in"]) then it["in"] else nil), out = (if J.T(it.out) then it.out else nil), edge = (if J.T(it.edge) then it.edge else nil), side = (if J.T(it.sideName) then it.sideName else ""), signature = (not not (J.T(it.def) and J.T(it.def.signature)))}
-if (a and a ~= 0 and a ~= "") then J.assign(f, {popped = (a.popped ~= false), vert = a.vert, spin = turns(a.body), height = a.peak, drop = a.drop, dist = a.dist, stairs = (if J.T(a.stairs) then a.stairs else 0), stance = a.stance, foot = a.foot, tricks = J.m_map(J.m_filter(a.tricks, function(t) return (not J.T(isGrab(t.def))) end), function(t) return t.def end), grabs = J.m_map(J.m_filter(a.tricks, function(t) return isGrab(t.def) end), function(t) return t.def end), quality = a.quality, held = function(id) return J.m_reduce(a.tricks, function(s, t) return (if (t.def.id == id) then (s + (if J.T(t.hold) then t.hold else 0)) else s) end, 0) end, signature = J.m_some(a.tricks, function(t) return (if J.T(t.def.signature) then t.def.signature else t.fromSpecial) end)})
+if (a and a ~= 0 and a ~= "") then J.assign(f, J.all({popped = (a.popped ~= false), vert = a.vert, spin = turns(a.body), height = a.peak, drop = a.drop, dist = a.dist, stairs = (if J.T(a.stairs) then a.stairs else 0), stance = a.stance, foot = a.foot, tricks = J.m_map(J.m_filter(a.tricks, function(t) return (not J.T(isGrab(t.def))) end), function(t) return t.def end), grabs = J.m_map(J.m_filter(a.tricks, function(t) return isGrab(t.def) end), function(t) return t.def end), quality = a.quality, held = function(id) return J.m_reduce(a.tricks, function(s, t) return (if (t.def.id == id) then (s + (if J.T(t.hold) then t.hold else 0)) else s) end, 0) end, signature = J.m_some(a.tricks, function(t) return (if J.T(t.def.signature) then t.def.signature else t.fromSpecial) end)}, {"vert", "spin", "height", "drop", "dist", "stairs", "stance", "foot", "tricks", "grabs", "quality"}))
 end
 return f end
 add = function(it) it.name = N.name(it)
@@ -229,11 +229,11 @@ if not (def and def ~= 0 and def ~= "") then return
 end
 local o = (if (open and open ~= 0 and open ~= "") then open else (if (endT < 0.25) then last else nil))
 if (((((o and o ~= 0 and o ~= "") and ((kind == "stance") or (kind == "manual"))) and (o.kind == kind)) and (o.t < 0.32)) and not (air and air ~= 0 and air ~= "")) then open = nil
-for _, l in J.each({[0] = line, fresh}) do local i = J.m_indexOf(l, o)
+for _, l in J.each({[0] = line, fresh, n = 2}) do local i = J.m_indexOf(l, o)
 if (i >= 0) then J.m_splice(l, i, 1)
 end
 end
-if J.T(o["in"]) then more = J.assign({}, more, {["in"] = o["in"], stance = o.stance})
+if J.T(o["in"]) then more = J.assign({}, more, J.all({["in"] = o["in"], stance = o.stance}, {"in", "stance"}))
 end
 elseif (open and open ~= 0 and open ~= "") then finish()
 end
@@ -604,13 +604,13 @@ end
 for _, id in J.each((if J.T(J.isArray(d.landed)) then d.landed else {})) do if J.T(byId[id]) then J.m_add(landed, id)
 end
 end
-if ((J.T(d.best) and (d.best.points > 0)) and J.T(J.isArray(d.best.names))) then bestLine = {points = J.num(d.best.points), names = J.m_map(d.best.names, String)}
+if ((J.T(d.best) and (d.best.points > 0)) and J.T(J.isArray(d.best.names))) then bestLine = {points = J.num(d.best.points), names = J.m_map(d.best.names, J.str)}
 hud.best = bestLine.points
 end
 for _, g in J.each(goals) do local p = (if J.T(d.goals) then d.goals[g.id] else d.goals)
 if (p == -1) then g.done = true
 g.progress = g.goal
-elseif (p > 0) then g.progress = math.min(p, g.goal)
+elseif ((if (p and p ~= 0 and p ~= "") then p else 0) > 0) then g.progress = math.min(p, g.goal)
 end
 end
 spots = (if J.T(J.isArray(d.letters)) then d.letters else {})

@@ -38,7 +38,7 @@ local bodies = J.m_map(PARTS, function(n, i) local o = (if J.T(mass[n]) then mas
 return {mass = o.mass, along = o.along, across = o.across, axis = (if J.m_endsWith(n, "R") then mir(o.axis) else o.axis), reach = math.max(J.unpack(J.join(J.list(J.m_map(J.m_filter(balls, function(b) return (b.body == i) end), function(b) return (v3.len(b.at) + b.r) end)))))} end)
 local joint = function(child, parent, pivot, axis, o) axis = v3.norm(axis)
 local centre = v3.norm((if J.T(o.centre) then o.centre else axis))
-local u = v3.norm(J.m_flat(v3, o.u, centre))
+local u = v3.norm(v3.flat(o.u, centre))
 local w = v3.cross(centre, u)
 local ref = quat.mul(quat.axis(centre, ((if J.T(o.turn) then o.turn else 0) * DEG)), quat.between(axis, centre))
 return {name = child, child = P[child], parent = P[parent], anchor = v3.sub(pivot, MID[P[parent]]), out = v3.sub(pivot, MID[P[child]]), axis = axis, centre = centre, u = u, w = w, ref = ref, lim = J.m_map(o.lim, function(d) return (d * DEG) end), box = (not not J.T(o.box)), most = o.most} end
@@ -47,7 +47,7 @@ list = {[0] = joint("spine", "hips", REST[B.spine], up, {u = {[0] = 1, 0, 0}, li
 for _, s in J.each({[0] = "L", "R"}) do local arm, fore, hand, thigh, shin, foot
 local k = (if (s == "L") then 1 else -1)
 local m = function(p) return {[0] = (p[0] * k), p[1], p[2]} end
-local b = function(n) return REST[B[(n + s)]] end
+local b = function(n) return REST[B[(J.str(n) .. J.str(s))]] end
 local way = function(a, c) return v3.sub(b(c), b(a)) end
 local lim = function(l) return (if (k > 0) then l else {[0] = l[0], l[1], -(l[3]), -(l[2]), -(l[5]), -(l[4])}) end
 arm = way("arm", "fore")
@@ -80,7 +80,7 @@ for _, s in J.each({[0] = "L", "R"}) do local o = (if (s == "L") then "R" else "
 for _, t in J.each({[0] = "chest", "spine", "hips", "head"}) do J.m_push(no, {[0] = ("fore" .. J.str(s)), t}, {[0] = ("hand" .. J.str(s)), t})
 end
 J.m_push(no, {[0] = ("arm" .. J.str(s)), "spine"}, {[0] = ("arm" .. J.str(s)), "chest"}, {[0] = ("arm" .. J.str(s)), "head"}, {[0] = ("thigh" .. J.str(s)), "chest"}, {[0] = ("thigh" .. J.str(s)), "head"}, {[0] = ("shin" .. J.str(s)), "head"}, {[0] = ("shin" .. J.str(s)), "chest"}, {[0] = ("foot" .. J.str(s)), "hips"})
-for _, t in J.each({[0] = s, o}) do J.m_push(no, {[0] = ("fore" .. J.str(s)), ("thigh" .. J.str(t))}, {[0] = ("hand" .. J.str(s)), ("thigh" .. J.str(t))}, {[0] = ("fore" .. J.str(s)), ("shin" .. J.str(t))}, {[0] = ("hand" .. J.str(s)), ("shin" .. J.str(t))})
+for _, t in J.each({[0] = s, o, n = 2}) do J.m_push(no, {[0] = ("fore" .. J.str(s)), ("thigh" .. J.str(t))}, {[0] = ("hand" .. J.str(s)), ("thigh" .. J.str(t))}, {[0] = ("fore" .. J.str(s)), ("shin" .. J.str(t))}, {[0] = ("hand" .. J.str(s)), ("shin" .. J.str(t))})
 end
 J.m_push(no, {[0] = ("shin" .. J.str(s)), ("thigh" .. J.str(o))}, {[0] = ("foot" .. J.str(s)), ("shin" .. J.str(o))})
 end

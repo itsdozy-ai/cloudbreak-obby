@@ -7,8 +7,8 @@ local quat = _t1.quat
 local _t2 = require(script.Parent.Parent.core.rig)
 local REST = _t2.REST
 local B = _t2.B
-local newControls, flip, mirror, spot, set
-newControls = function() return {hips = spot(REST[0]), chest = {[0] = 0, 0, 0, 1}, head = {[0] = 0, 0, 0, 1}, board = spot({[0] = 0, 0, 0}), whole = spot({[0] = 0, 0, 0}), foot = J.m_map({[0] = B.footL, B.footR}, function(i) return J.assign({}, limb(REST[i]), {knee = 0, toe = 0, way = {}}) end), hand = J.m_map({[0] = B.handL, B.handR}, function(i) return J.assign({}, limb(REST[i]), {elbow = 0, twist = 30, flex = 0, curl = 25, turn = 0, plant = 0, way = {keep = true}}) end)} end
+local newControls, flip, mirror, spot, limb, set
+newControls = function() return {hips = spot(REST[0]), chest = {[0] = 0, 0, 0, 1}, head = {[0] = 0, 0, 0, 1}, board = spot({[0] = 0, 0, 0}), whole = spot({[0] = 0, 0, 0}), foot = J.m_map({[0] = B.footL, B.footR, n = 2}, function(i) return J.assign({}, limb(REST[i]), {knee = 0, toe = 0, way = {}}) end), hand = J.m_map({[0] = B.handL, B.handR, n = 2}, function(i) return J.assign({}, limb(REST[i]), {elbow = 0, twist = 30, flex = 0, curl = 25, turn = 0, plant = 0, way = {keep = true}}) end)} end
 flip = function(s, x, z) if J.T(s.p) then s.p[0] = (s.p[0] * x)
 s.p[2] = (s.p[2] * z)
 end
@@ -31,7 +31,7 @@ local w = C.whole.q
 C.whole.p[0] = (C.whole.p[0] * x)
 C.whole.p[2] = (C.whole.p[2] * z)
 set(w, (w[0] * z), ((w[1] * x) * z), (w[2] * x), w[3])
-for _, s in J.each({[0] = C.foot, C.hand}) do for _, l in J.each(s) do flip(l.free, x, z)
+for _, s in J.each({[0] = C.foot, C.hand, n = 2}) do for _, l in J.each(s) do flip(l.free, x, z)
 flip(l.held, x, z)
 end
 if ((x * z) < 0) then J.m_reverse(s)
@@ -42,7 +42,7 @@ end
 end
 return C end
 spot = function(p) return {p = J.join(J.list(p)), q = {[0] = 0, 0, 0, 1}} end
-local limb = function(p) return {free = spot(p), held = spot({[0] = 0, 0.2, 0}), on = 0, w = 0} end
+limb = function(p) return {free = spot(p), held = spot({[0] = 0, 0.2, 0}), on = 0, w = 0} end
 set = function(q, a, b, c, d) q[0] = a
 q[1] = b
 q[2] = c

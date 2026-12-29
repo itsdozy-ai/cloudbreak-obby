@@ -56,8 +56,8 @@ anchors = function() for j = 0, J.under(J.len(joints)) do local n = joints[j]
 local b = BONE[n.child]
 local a = PARENT[b]
 local p
-if (PART[a] >= 0) then p = v3.sub(J.m_add(v3, REST[a], offset(b)), MID[n.parent])
-else p = v3.sub(J.m_add(v3, J.m_add(v3, REST[PARENT[a]], offset(a)), quat.rot(rel[a], offset(b))), MID[n.parent])
+if (PART[a] >= 0) then p = v3.sub(v3.add(REST[a], offset(b)), MID[n.parent])
+else p = v3.sub(v3.add(v3.add(REST[PARENT[a]], offset(a)), quat.rot(rel[a], offset(b))), MID[n.parent])
 end
 J.m_set(S.anchors, p, (j * 3))
 end end
@@ -109,7 +109,7 @@ S.reset()
 J.m_set(S.grip, grips)
 for i = 0, J.under(J.len(PARTS)) do local b = BONE[i]
 local q = quat.norm(pose.q[b])
-local x = J.m_add(v3, pose.p[b], quat.rot(q, v3.sub(MID[i], REST[b])))
+local x = v3.add(pose.p[b], quat.rot(q, v3.sub(MID[i], REST[b])))
 J.m_set(S.Q, q, (i * 4))
 J.m_set(S.X, x, (i * 3))
 end
@@ -132,13 +132,13 @@ middle()
 local dt = (if J.T(o.dt) then o.dt else (1 / 60))
 local was = (if (J.T(o.prev) and (o.prev ~= pose)) then J.m_map(PARTS, function(_, i) local b = BONE[i]
 local q = quat.norm(o.prev.q[b])
-return {q = q, x = J.m_add(v3, o.prev.p[b], quat.rot(q, v3.sub(MID[i], REST[b])))} end) else nil)
+return {q = q, x = v3.add(o.prev.p[b], quat.rot(q, v3.sub(MID[i], REST[b])))} end) else nil)
 local all = {[0] = 0, 0, 0}
 if (was and was ~= 0 and was ~= "") then J.m_forEach(was, function(e, i) all = v3.mad(all, v3.sub(xOf(i), e.x), ((MASS[i] / HEAVY) / dt)) end)
 end
-local flat = J.m_flat(v3, v, {[0] = 0, 1, 0})
+local flat = v3.flat(v, {[0] = 0, 1, 0})
 local fl = v3.len(flat)
-local way = (if (fl > 0.5) then v3.mul(flat, (1 / fl)) else v3.norm(J.m_flat(v3, quat.rot(pose.q[0], {[0] = 0, 0, 1}), {[0] = 0, 1, 0})))
+local way = (if (fl > 0.5) then v3.mul(flat, (1 / fl)) else v3.norm(v3.flat(quat.rot(pose.q[0], {[0] = 0, 0, 1}), {[0] = 0, 1, 0})))
 local tip = v3.mul(v3.norm(v3.cross({[0] = 0, 1, 0}, way)), (why.trip * clamp((0.75 + (fl / 14)), 0.75, 1.2)))
 for i = 0, J.under(J.len(PARTS)) do local r = v3.sub(xOf(i), mid)
 local own
@@ -154,8 +154,8 @@ end
 else own = v3.cross(w, r)
 sw = w
 end
-local sp = J.m_add(v3, J.m_add(v3, v, own), v3.cross(tip, r))
-sw = J.m_add(v3, sw, tip)
+local sp = v3.add(v3.add(v, own), v3.cross(tip, r))
+sw = v3.add(sw, tip)
 local low = (if J.m_startsWith(PARTS[i], "foot") then 1 else (if J.m_startsWith(PARTS[i], "shin") then 0.7 else (if J.m_startsWith(PARTS[i], "thigh") then 0.3 else 0)))
 if (low and low ~= 0 and low ~= "") then sp = v3.mad(sp, way, (why.legs * low))
 end
@@ -246,8 +246,8 @@ if (((((q[0] * l[0]) + (q[1] * l[1])) + (q[2] * l[2])) + (q[3] * l[3])) < 0) the
 end
 last[b] = q
 out.q[b] = q
-if (a < 0) then out.p[b] = J.m_add(v3, xOf(P.hips), quat.rot(q, v3.sub(REST[b], MID[P.hips])))
-else out.p[b] = J.m_add(v3, out.p[a], quat.rot(out.q[a], offset(b)))
+if (a < 0) then out.p[b] = v3.add(xOf(P.hips), quat.rot(q, v3.sub(REST[b], MID[P.hips])))
+else out.p[b] = v3.add(out.p[a], quat.rot(out.q[a], offset(b)))
 end
 end
 R.root = out.p[0]

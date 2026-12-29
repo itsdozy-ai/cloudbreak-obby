@@ -29,10 +29,7 @@ local onBoard = _t4.onBoard
 local REST_ON = _t4.REST_ON
 local _t5 = require(script.Parent.Parent.anim.grabs)
 local hold = _t5.hold
-local _t6 = require(script.Parent.Parent.anim.grinds)
-local press = _t6.press
-local casperFeet = _t6.casperFeet
-local edgeFeet = _t6.edgeFeet
+local _t6 = require(script.Parent.Parent.links)("anim/grinds")
 local planted, handstand, lie, onTail, seatAt, flick, copingFoot, swing, dog, holding, STAND, set, onBoardFlat, hopUp, HOLDS, holdPose
 planted = function(P, K, t, _t7) local _t8 = _t7.hand; if _t8 == nil then _t8 = 1 end
 local hand = _t8
@@ -78,13 +75,13 @@ over(C, q, palm, at)
 local back = quat.inv(q)
 for _, i in J.each((if (both and both ~= 0 and both ~= "") then {[0] = 0, 1} else {[0] = hand})) do local h = C.hand[i]
 h.free.p = {[0] = (if (both and both ~= 0 and both ~= "") then ((if (i and i ~= 0 and i ~= "") then 1 else -1) * 0.2) else 0), 0.045, 0.02}
-h.free.p = (if (both and both ~= 0 and both ~= "") then J.m_add(v3, at, quat.rot(quat.y((turn * RAD)), {[0] = 0, 0, ((if (i and i ~= 0 and i ~= "") then 0.21 else -0.21))})) else J.m_slice(at))
+h.free.p = (if (both and both ~= 0 and both ~= "") then v3.add(at, quat.rot(quat.y((turn * RAD)), {[0] = 0, 0, ((if (i and i ~= 0 and i ~= "") then 0.21 else -0.21))})) else J.m_slice(at))
 h.free.q = handTurn(quat.rot(quat.y((turn * RAD)), {[0] = -0.4, -0.25, ((if (i and i ~= 0 and i ~= "") then 0.6 else -0.6))}), {[0] = 0, -1, 0}, (not (i and i ~= 0 and i ~= "")))
 h.turn = 1
 h.plant = 1
 h.curl = 30
 h.on = 0
-h.free.p = J.m_add(v3, palm, quat.rot(back, v3.sub(h.free.p, at)))
+h.free.p = v3.add(palm, quat.rot(back, v3.sub(h.free.p, at)))
 h.free.q = quat.mul(back, h.free.q)
 end end) end
 handstand = function(P, K, t, _t17) local _t18 = _t17.hands; if _t18 == nil then _t18 = {[0] = 0.3, -0.3} end
@@ -107,7 +104,7 @@ local y = quat.y((-86 * RAD))
 local hq = quat.mul(quat.mul(quat.x((sway * RAD)), y), quat.x(a))
 local cq = quat.mul(y, quat.x((lerp(95, 176, up) * RAD)))
 local hz = J.m_filter(hands, function(h) return (h ~= nil) end)
-local mid = J.m_add(v3, onBoard(C, {[0] = 0, 0.105, (J.m_reduce(hz, function(s, h) return (s + h) end, 0) / J.len(hz))}), {[0] = 0, arms, 0})
+local mid = v3.add(onBoard(C, {[0] = 0, 0.105, (J.m_reduce(hz, function(s, h) return (s + h) end, 0) / J.len(hz))}), {[0] = 0, arms, 0})
 local ch = v3.sub(mid, quat.rot(cq, {[0] = 0, 0.185, -0.005}))
 local sq = quat.slerp(hq, cq, 0.5)
 local sp = v3.sub(ch, quat.rot(sq, {[0] = 0, 0.17, -0.01}))
@@ -116,7 +113,7 @@ C.hips.q = hq
 C.chest = cq
 C.head = quat.mul(y, quat.x((lerp(70, 140, up) * RAD)))
 J.m_forEach(hands, function(z, i) local h = C.hand[i]
-if (z == nil) then h.free.p = J.m_add(v3, ch, quat.rot(cq, {[0] = ((if (i and i ~= 0 and i ~= "") then -1 else 1) * 0.6), 0.2, 0}))
+if (z == nil) then h.free.p = v3.add(ch, quat.rot(cq, {[0] = ((if (i and i ~= 0 and i ~= "") then -1 else 1) * 0.6), 0.2, 0}))
 return
 end
 h.held.p = {[0] = 0.01, (deckTop(z) + 0.045), z}
@@ -128,7 +125,7 @@ for _, i in J.each({[0] = 0, 1}) do local f = C.foot[i]
 local L = (if J.T(legs[i]) then legs[i] else {})
 local s = (if (i and i ~= 0 and i ~= "") then -1 else 1)
 local q = quat.mul(hq, facing(0, (if J.T(L.fwd) then L.fwd else 0), 0))
-f.free.p = J.m_add(v3, C.hips.p, quat.rot(q, {[0] = ((s * 0.1) + ((if J.T(L.out) then L.out else 0) * s)), -((if J.T(L.len) then L.len else 0.86)), (if J.T(L.z) then L.z else 0)}))
+f.free.p = v3.add(C.hips.p, quat.rot(q, {[0] = ((s * 0.1) + ((if J.T(L.out) then L.out else 0) * s)), -((if J.T(L.len) then L.len else 0.86)), (if J.T(L.z) then L.z else 0)}))
 f.free.p = v3.lerp({[0] = 0.05, 0.15, ((if (i and i ~= 0 and i ~= "") then -0.2 else 0.2))}, f.free.p, smooth(0.05, 0.6, t))
 f.free.q = quat.mul(q, quat.x(((if L.point ~= nil then L.point else 50) * RAD)))
 f.on = 0
@@ -168,7 +165,7 @@ set(P, {hipYaw = -176, chYaw = -172, lkYaw = -176, hipH = 0.8, hipFwd = 12, chFw
 local q = {[0] = 0, 0, 0}
 seatAt(P, c, 0, a, roll, {[0] = 0, hop, 0})
 P.hipH = (P.hipH + ((0.26 - 0.105) + hop))
-K.post(function(C) local tr = J.m_add(v3, quat.rot(quat.inv(quat.z(0)), {[0] = 0, 0, 0}), onBoardFlat(C, roll, {[0] = 0, 0.04, -(DECK.truck)}))
+K.post(function(C) local tr = v3.add(quat.rot(quat.inv(quat.z(0)), {[0] = 0, 0, 0}), onBoardFlat(C, roll, {[0] = 0, 0.04, -(DECK.truck)}))
 local b = C.foot[1]
 local f = C.foot[0]
 b.free.p = {[0] = -0.055, (tr[1] + 0.105), (tr[2] + 0.055)}
@@ -179,7 +176,7 @@ elseif (front == "clamp") then f.free.p = {[0] = 0.05, (tr[1] + 0.2), (tr[2] - 0
 f.free.q = facing(-100, 12, 0)
 elseif (front == "free") then f.free.p = {[0] = 0.26, (tr[1] + 0.34), (tr[2] + 0.36)}
 f.free.q = facing(150, 40, 0)
-else f.free.p = J.m_add(v3, {[0] = 0, tr[1], tr[2]}, front)
+else f.free.p = v3.add({[0] = 0, tr[1], tr[2]}, front)
 f.free.q = facing(160, 20, 0)
 end
 if (holdNose and holdNose ~= 0 and holdNose ~= "") then local n = onBoardFlat(C, roll, {[0] = 0, 0.16, 0.405})
@@ -296,13 +293,13 @@ P.pivY = 0
 P.lkYaw = clamp(P.lkYaw, (P.chYaw - 74), (P.chYaw + 74)) end
 local DECKLEAN = {hipH = 0.6, hipFwd = 22, chFwd = 26}
 onBoardFlat = function(C, roll, p) local q = quat.mul(C.board.q, quat.z((-roll * RAD)))
-return J.m_add(v3, C.board.p, J.m_add(v3, quat.rot(C.board.q, {[0] = 0, 0.07, 0}), quat.rot(q, v3.sub(p, {[0] = 0, 0.07, 0})))) end
+return v3.add(C.board.p, v3.add(quat.rot(C.board.q, {[0] = 0, 0.07, 0}), quat.rot(q, v3.sub(p, {[0] = 0, 0.07, 0})))) end
 local casper = function(P, K) set(P, {hipH = 0.74, hipFwd = 14, chFwd = 20, hipZ = 0, bfZ = -0.3, ffZ = 0.1})
 seat(P, REST_ON.tailtip, 0, 24, 180, {w = 0.22, pull = 0.25})
-casperFeet(P, K) end
+_t6.casperFeet(P, K) end
 local primo = function(P, K) set(P, {hipH = 0.72, hipFwd = 14, chFwd = 18, ffZ = 0.17, bfZ = -0.17})
 seat(P, {[0] = -0.105, 0.09, 0}, 0, 0, 90, {w = 0.5, pull = 0.1})
-edgeFeet(P, K) end
+_t6.edgeFeet(P, K) end
 hopUp = function(t, a, b) return (if ((t > a) and (t < b)) then (((4 * (t - a)) * (b - t)) / ((b - a) * (b - a))) else 0) end
 HOLDS = {manual = function(P, K) wheelie(P, K, true)
 balancing(P, K, "z") end, ["nose-manual"] = function(P, K) wheelie(P, K, false)
@@ -410,12 +407,12 @@ balancing(P, K, "x") end, ["feeble-stall"] = function(P, K) lipped(P, K, "back-t
 balancing(P, K, "x") end, nosepick = function(P, K) lipped(P, K, "front-truck", 0, -24, {hipH = 0.52, hipFwd = 36, chFwd = 50, chYaw = -62, ffZ = 0.22, bfZ = -0.23, fUp = 0.12, fOut = 0.38}, {w = 0.72, pull = 0.6})
 hold(K, 1, "toe", 0)
 balancing(P, K, "x") end, ["sally-rock"] = function(P, K, t) lipped(P, K, {[0] = 0, 0.093, 0.05}, (K.lipSign * 40), (5 - (14 * math.sin((math.min(1, (t / 0.6)) * math.pi)))), J.assign({}, DECKLEAN), {pull = 0.4}) end, layback = function(P, K, t) lipped(P, K, "back-truck", (K.lipSign * 90), 16, {hipH = 0.4, hipFwd = -4, chFwd = -18, chSide = 20, bfZ = -0.32, fUp = 0.12}, {turn = (K.lipSign * lerp(60, 130, smooth(0, 0.8, t))), w = 0.2})
-press(K, 1, {[0] = 0.02, 0, -0.1})
-K.post(function(C) C.hand[1].free.p = J.m_add(v3, quat.rot(quat.y((P.twist * RAD)), {[0] = 0.42, 0, -0.55}), {[0] = 0, 0.03, 0})
+_t6.press(K, 1, {[0] = 0.02, 0, -0.1})
+K.post(function(C) C.hand[1].free.p = v3.add(quat.rot(quat.y((P.twist * RAD)), {[0] = 0.42, 0, -0.55}), {[0] = 0, 0.03, 0})
 C.hand[1].free.p[1] = (if (C.hand[1].free.p[2] > 0) then 0.035 else -0.12) end) end, ["bertlemann-turn"] = function(P, K, t) lipped(P, K, {[0] = 0, 0, 0}, 0, 0, {hipH = 0.32, hipFwd = 40, chFwd = 52, fUp = 0.04, bfHeel = 10}, {turn = K.turned(t, 0.1, 0.8)})
 K.post(function(C) local h = C.hand[1]
 local q = quat.y((P.twist * RAD))
-h.free.p = J.m_add(v3, quat.rot(q, {[0] = -0.5, 0, -0.05}), {[0] = 0, 0.04, 0})
+h.free.p = v3.add(quat.rot(q, {[0] = -0.5, 0, -0.05}), {[0] = 0, 0.04, 0})
 h.free.q = handTurn(quat.rot(q, {[0] = -1, 0, -0.3}), {[0] = 0, -1, 0}, false)
 h.turn = 1
 h.plant = 1 end) end, ["crail-stall"] = function(P, K) lipped(P, K, {[0] = 0, 0.12, -0.345}, (K.lipSign * 180), 9, {hipH = 0.52, hipFwd = 38, chFwd = 62, chYaw = -40, bfZ = -0.335, ffZ = 0.14, fUp = 0.18, fOut = 0.36, fFwd = -0.06}, {w = 0.25, pull = 0.6})
@@ -424,4 +421,9 @@ balancing(P, K, "z") end, invert = function(P, K, t) return planted(P, K, t, {tu
 local SAME = {["fakie-manual"] = "manual", ["anti-casper"] = "casper", ["backside-g-turn"] = "g-turn", ["double-fingerflip"] = "fingerflip", ["varial-fingerflip"] = "fingerflip", ["360-fingerflip"] = "fingerflip", ["frontside-rock-and-roll"] = "rock-and-roll", ["ho-ho-plant"] = "gymnast-plant", mcegg = "eggplant", elguerial = "invert", unit = "invert", ["jolly-mambo"] = "miller-flip", ["phillips-66"] = "invert", ["fakie-rock"] = "rock-to-fakie"}
 holdPose = function(def) local id = (if J.T(def.move.pose) then def.move.pose else def.id)
 return (if J.T(HOLDS[id]) then id else (if J.T(SAME[id]) then SAME[id] else (if J.T(HOLDS[def.id]) then def.id else (if J.T(SAME[def.id]) then SAME[def.id] else nil)))) end
-return {lie = lie, HOLDS = HOLDS, holdPose = holdPose, holding = holding}
+local out = require(script.Parent.Parent.links)("anim/holds")
+out.lie = lie
+out.HOLDS = HOLDS
+out.holdPose = holdPose
+out.holding = holding
+return out

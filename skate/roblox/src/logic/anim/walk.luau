@@ -108,7 +108,7 @@ end end
 carry = function(P, K) J.assign(P, {bOut = 0.1, bUp = -0.46, bFwd = 0.06, bElb = 0.1})
 K.post(function(C) local sw = ((4 * math.sin((((TAU * K.M.walk.phase) * 1) + 0.6))) * smooth(0.2, 1, math.abs(J.either((if K.S.walk then K.S.walk.speed else nil), 0))))
 local cy = quat.slerp(C.hips.q, C.chest, 0.6)
-local at = J.m_add(v3, C.hips.p, quat.rot(cy, {[0] = -0.265, 0.045, 0.06}))
+local at = v3.add(C.hips.p, quat.rot(cy, {[0] = -0.265, 0.045, 0.06}))
 local q = quat.mul(cy, boardTurn((4 + (sw * 0.4)), (9 + sw), -80))
 C.board.q = q
 C.board.p = v3.sub(at, quat.rot(q, {[0] = 0, 0.09, 0}))
@@ -130,7 +130,7 @@ K.post(function(C) local tail = {[0] = -0.1, 0.147, 0.1}
 local a = ((lerp(0, 82, up) * (1 - 0)) + (4 * math.sin((math.pi * up))))
 local q = quat.mul(quat.y(0), quat.x((-a * RAD)))
 local lift = (0.3 * smooth(0.22, 0.42, t))
-local p = J.m_add(v3, {[0] = tail[0], (lerp(0, 0, up) + lift), tail[2]}, v3.sub({[0] = 0, 0, 0}, quat.rot(q, {[0] = 0, lerp(0, 0.147, up), -0.405})))
+local p = v3.add({[0] = tail[0], (lerp(0, 0, up) + lift), tail[2]}, v3.sub({[0] = 0, 0, 0}, quat.rot(q, {[0] = 0, lerp(0, 0.147, up), -0.405})))
 local A = {p = p, q = q}
 for _, f in J.each(carried) do f(C)
 end
@@ -151,8 +151,8 @@ toward(P, {hipH = (0.8 + G), hipFwd = 26, chFwd = 40, bFwd = 0.42, bUp = -0.42, 
 toward(P, {hipH = 0.84, hipYaw = -50, chYaw = -34, hipFwd = 14, chFwd = 22, bUp = -0.3, bOut = 0.3, bFwd = 0.08, fUp = -0.3, fOut = 0.3}, step)
 local s1 = clamp(((u - 0.4) / 0.28))
 local s2 = clamp(((u - 0.68) / 0.3))
-J.assign(P, {fpX = lerp(0.095, 0.05, s1), fpY = (lerp(0.09, 0.197, smooth(0, 1, s1)) + (0.12 * math.sin((math.pi * s1)))), fpZ = lerp(0.03, 0.15, s1), fpYaw = lerp(9, -50, s1)})
-J.assign(P, {bpX = lerp(-0.095, 0.05, s2), bpY = (lerp(0.09, 0.24, smooth(0, 1, s2)) + (0.12 * math.sin((math.pi * s2)))), bpZ = lerp(-0.1, -0.245, s2), bpYaw = lerp(-9, -84, s2)})
+J.assign(P, J.all({fpX = lerp(0.095, 0.05, s1), fpY = (lerp(0.09, 0.197, smooth(0, 1, s1)) + (0.12 * math.sin((math.pi * s1)))), fpZ = lerp(0.03, 0.15, s1), fpYaw = lerp(9, -50, s1)}, {"fpX", "fpY", "fpZ", "fpYaw"}))
+J.assign(P, J.all({bpX = lerp(-0.095, 0.05, s2), bpY = (lerp(0.09, 0.24, smooth(0, 1, s2)) + (0.12 * math.sin((math.pi * s2)))), bpZ = lerp(-0.1, -0.245, s2), bpYaw = lerp(-9, -84, s2)}, {"bpX", "bpY", "bpZ", "bpYaw"}))
 P.ffOn = (if (s1 >= 1) then 1 else 0)
 local carried = J.m_splice(K.posts, 0)
 K.post(function(C) for _, f in J.each(carried) do f(C)
@@ -243,18 +243,18 @@ else keepBoard(K)
 end
 if (S.modeT < 0.3) then K.rate = 14
 end
-return (key + (if J.T(w.air) then 1 else 0)) end
+return (J.str(key) .. J.str((if J.T(w.air) then 1 else 0))) end
 reach = function(P, K, t) local out = (smooth(0, 0.16, t) * (1 - smooth(0.34, 0.6, t)))
 P.lkDown = (P.lkDown + (16 * out))
 P.chFwd = (P.chFwd + (8 * out))
 K.post(function(C) local h = C.hand[1]
-local at = J.m_add(v3, C.hips.p, {[0] = -0.22, 0.1, 0.42})
+local at = v3.add(C.hips.p, {[0] = -0.22, 0.1, 0.42})
 local q = quat.mul(quat.y(-0.3), quat.x(-1.2))
 local p = v3.sub(at, quat.rot(q, {[0] = 0, 0.1, 0.36}))
 C.board.p = v3.lerp(C.board.p, p, out)
 C.board.q = quat.slerp(C.board.q, q, out)
 h.on = (if (t > 0.34) then 1 else 0)
-h.free.p = v3.lerp(h.free.p, J.m_add(v3, at, {[0] = 0, 0.03, 0}), out)
+h.free.p = v3.lerp(h.free.p, v3.add(at, {[0] = 0, 0.03, 0}), out)
 if (out > 0.4) then h.held.p = {[0] = 0.02, 0.16, 0.44}
 h.held.q = handTurn({[0] = 0, -0.55, -0.8}, {[0] = 0, -0.8, 0.5}, false)
 end

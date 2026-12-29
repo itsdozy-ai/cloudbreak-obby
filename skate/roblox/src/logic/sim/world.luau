@@ -4,7 +4,7 @@
 local J = require(script.Parent.Parent.js)
 local createWorld, measure, edgeAt, LEAF, BINS
 createWorld = function(solid, edges) if edges == nil then edges = {} end
-local fit, cast, smoothNormal, ray, closest, sphere, put, edgesNear, count, mats, matOf, T, F, lo, hi, used, order, box, first, many, area, stack, hit, cp, cpInside, spare, cells, CELL
+local fit, cast, smoothNormal, ray, closest, sphere, put, edgesNear, nor, index, count, mats, matOf, T, F, lo, hi, used, order, box, first, many, area, stack, hit, cp, cpInside, spare, cells, CELL
 fit = function(n, s, e) local a = math.huge
 local b = math.huge
 local c = math.huge
@@ -338,8 +338,8 @@ end
 end
 return J.m_sort(J.join(J.list(J.m_values(best))), function(a, b) return (a.d - b.d) end) end
 local pos = solid.pos
-local nor = solid.nor
-local index = solid.index
+nor = solid.nor
+index = solid.index
 count = J.int((J.len(index) / 3))
 mats = (if J.T(solid.mats) then solid.mats else {[0] = "concrete"})
 matOf = (if J.T(solid.mat) then solid.mat else J.zeros(count))
@@ -542,7 +542,7 @@ local l = J.hypot((b[0] - a[0]), (b[1] - a[1]), (b[2] - a[2]))
 J.m_push(cum, (cum[i] + l))
 J.m_push(dir, {[0] = ((b[0] - a[0]) / l), ((b[1] - a[1]) / l), ((b[2] - a[2]) / l)}) end
 end end
-return J.assign(e, {pts = pts, up = (if (up and up ~= 0 and up ~= "") then up else J.m_map(pts, function() return {[0] = 0, 1, 0} end)), out = (if (out and out ~= 0 and out ~= "") then out else J.m_map(pts, function() return {[0] = 0, 0, 0} end)), n = n, cum = cum, dir = dir, length = cum[n]}) end
+return J.assign(e, J.all({pts = pts, up = (if (up and up ~= 0 and up ~= "") then up else J.m_map(pts, function() return {[0] = 0, 1, 0} end)), out = (if (out and out ~= 0 and out ~= "") then out else J.m_map(pts, function() return {[0] = 0, 0, 0} end)), n = n, cum = cum, dir = dir, length = cum[n]}, {"pts", "up", "out", "n", "cum", "dir", "length"})) end
 edgeAt = function(e, u, o) if o == nil then o = {p = {[0] = 0, 0, 0}, tan = {[0] = 0, 0, 1}, up = {[0] = 0, 1, 0}, out = {[0] = 0, 0, 0}} end
 if J.T(e.closed) then u = math.fmod(u, J.len(e))
 if (u < 0) then u = (u + J.len(e))

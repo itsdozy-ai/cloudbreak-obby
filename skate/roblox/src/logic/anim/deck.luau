@@ -34,10 +34,10 @@ if (side < 0) then foot = quat.look({[0] = s, (sf * -1), c}, {[0] = up[0], -(up[
 end
 if (roll and roll ~= 0 and roll ~= "") then foot = quat.mul(foot, quat.z((roll * RAD)))
 end
-local flat = J.m_add(v3, {[0] = x, (y * side), z}, quat.rot(foot, {[0] = 0, lift, (BALL - MID)}))
+local flat = v3.add({[0] = x, (y * side), z}, quat.rot(foot, {[0] = 0, lift, (BALL - MID)}))
 if (heel and heel ~= 0 and heel ~= "") then foot = quat.mul(foot, quat.x((heel * RAD)))
 end
-local an = J.m_add(v3, flat, quat.rot(foot, {[0] = 0, ANKLE, -BALL}))
+local an = v3.add(flat, quat.rot(foot, {[0] = 0, ANKLE, -BALL}))
 p[0] = an[0]
 p[1] = an[1]
 p[2] = an[2]
@@ -46,7 +46,7 @@ q[1] = foot[1]
 q[2] = foot[2]
 q[3] = foot[3] end
 handTurn = function(f, n, left) f = v3.norm(f)
-n = v3.norm(J.m_flat(v3, n, f))
+n = v3.norm(v3.flat(n, f))
 return quat.mul(quat.basis(f, n, v3.cross(f, n)), (if (left and left ~= 0 and left ~= "") then restL else restR)) end
 handOnEdge = function(h, edge, at, left, _t3) if _t3 == nil then _t3 = {} end
 local _t4 = _t3.open; if _t4 == nil then _t4 = 0.35 end
@@ -78,7 +78,7 @@ MID = 0.055
 BALL = 0.115
 HIGH = function(z, side) return (if (side > 0) then deckTop(z) else -(deckUnder(z))) end
 local FINGERS = v3.norm(v3.sub(REST[B.fingersL], REST[B.handL]))
-local PALM = v3.norm(J.m_flat(v3, {[0] = -0.79, -0.61, 0}, FINGERS))
+local PALM = v3.norm(v3.flat({[0] = -0.79, -0.61, 0}, FINGERS))
 restL = quat.inv(quat.basis(FINGERS, PALM, v3.cross(FINGERS, PALM)))
 local mx = function(v) return {[0] = -(v[0]), v[1], v[2]} end
 restR = quat.inv(quat.basis(mx(FINGERS), mx(PALM), v3.cross(mx(FINGERS), mx(PALM))))

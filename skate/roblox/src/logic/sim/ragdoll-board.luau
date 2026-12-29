@@ -70,7 +70,7 @@ if w == nil then w = {[0] = 0, 0, 0} end
 S.reset()
 q = quat.norm(q)
 J.m_set(S.Q, q)
-J.m_set(S.X, J.m_add(v3, p, quat.rot(q, MID)))
+J.m_set(S.X, v3.add(p, quat.rot(q, MID)))
 J.m_set(S.V, v)
 J.m_set(S.W, w)
 LB.settled = false
@@ -87,7 +87,7 @@ local a = pose.board
 local v = vel
 local w = {[0] = 0, 0, 0}
 if ((prev and prev ~= 0 and prev ~= "") and (prev ~= pose)) then local b = prev.board
-local mid = function(o) return J.m_add(v3, o.p, quat.rot(o.q, MID)) end
+local mid = function(o) return v3.add(o.p, quat.rot(o.q, MID)) end
 v = v3.mul(v3.sub(mid(a), mid(b)), (1 / dt))
 w = v3.mul(quat.toVec(quat.mul(a.q, quat.inv(b.q))), (1 / dt))
 local off = v3.sub(v, vel)

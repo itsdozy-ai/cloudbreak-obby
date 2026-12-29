@@ -17,7 +17,7 @@ local _t3 = require(script.Parent.Parent.anim.deck)
 local DECK = _t3.DECK
 local deckTop = _t3.deckTop
 local RAD = _t3.RAD
-local twoBone, place, clearDeck, keepOff, solve, rot, qm, X, Y, Z, side, LEG, ARM, up, low, LEGMAX, LEGMIN, arm, fore, ARMMAX, aim, soft, T, nearTurn, ease, SOLES
+local twoBone, place, clearDeck, keepOff, solve, add, sub, mul, mad, dot, cross, norm, len, rot, qm, X, Y, Z, side, LEG, ARM, up, low, LEGMAX, LEGMIN, arm, fore, ARMMAX, aim, soft, T, nearTurn, ease, SOLES
 twoBone = function(out, a, t, l1, l2, bend, sgn, way, frame, most) local d = sub(t, a)
 local l = J.either(len(d), 0.000001)
 d = mul(d, (1 / l))
@@ -289,14 +289,14 @@ end
 pose.board.p = J.m_slice(board.p)
 pose.board.q = J.m_slice(board.q)
 return pose end
-local add = v3.add
-local sub = v3.sub
-local mul = v3.mul
-local mad = v3.mad
-local dot = v3.dot
-local cross = v3.cross
-local norm = v3.norm
-local len = v3.len
+add = v3.add
+sub = v3.sub
+mul = v3.mul
+mad = v3.mad
+dot = v3.dot
+cross = v3.cross
+norm = v3.norm
+len = v3.len
 rot = quat.rot
 qm = quat.mul
 X = {[0] = 1, 0, 0}

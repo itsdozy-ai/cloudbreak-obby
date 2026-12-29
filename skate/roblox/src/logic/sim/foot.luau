@@ -19,14 +19,11 @@ local board = _t2.board
 local shift = _t2.shift
 local publish = _t2.publish
 local ahead = _t2.ahead
-local _t3 = require(script.Parent.Parent.sim.air)
-local takeoff = _t3.takeoff
-local _t4 = require(script.Parent.Parent.sim.ride)
-local startDrop = _t4.startDrop
-local endHold = _t4.endHold
-local clear, bail, bailStep, getup, getupStep, boardButton, drop, mount, walk, settle, climbUp, climbing, respawn, nearest, touches
+local _t3 = require(script.Parent.Parent.links)("sim/air")
+local _t4 = require(script.Parent.Parent.links)("sim/ride")
+local clear, bail, bailStep, getup, getupStep, boardButton, drop, mount, walk, settle, climbUp, climbing, respawn, nearest, dot, cross, norm, flat, mad, touches
 clear = function(m) local S = m.S
-if (J.T(S.hold) and (S.mode == "manual")) then endHold(m)
+if (J.T(S.hold) and (S.mode == "manual")) then _t4.endHold(m)
 end
 if J.T(S.grind) then m.bus.emit("grindEnd", {def = S.grind.def, t = S.grind.t, pos = J.join(J.list(S.pos))})
 end
@@ -35,15 +32,15 @@ end
 if J.T(m.slideOn) then m.slideOn = false
 m.bus.emit("slide", {on = false})
 end
-J.assign(S, {air = nil, trick = nil, grind = nil, hold = nil, lip = nil, push = nil, drop = nil, revert = nil, wall = nil, climb = nil, ground = nil, crouch = 0, brake = 0, tuck = 0, slip = 0, slide = 0, pump = 0, lean = 0, balance = 0, balanceV = 0, spin = 0, plan = nil})
-J.assign(m, {fly = nil, guide = nil, wall = nil, queue = nil, next = nil, lipPop = nil, want = nil, foot = nil, charge = 0, bufHeld = false, slip = 0, turn = 0, away = false, pivoting = false, sliding = false, rough = 0, bodyTo = 0, late = 0, backT = 0, noLock = 0.2}) end
+J.assign(S, J.all({air = nil, trick = nil, grind = nil, hold = nil, lip = nil, push = nil, drop = nil, revert = nil, wall = nil, climb = nil, ground = nil, crouch = 0, brake = 0, tuck = 0, slip = 0, slide = 0, pump = 0, lean = 0, balance = 0, balanceV = 0, spin = 0, plan = nil}, {"air", "trick", "grind", "hold", "lip", "push", "drop", "revert", "wall", "climb", "ground", "plan"}))
+J.assign(m, J.all({fly = nil, guide = nil, wall = nil, queue = nil, next = nil, lipPop = nil, want = nil, foot = nil, charge = 0, bufHeld = false, slip = 0, turn = 0, away = false, pivoting = false, sliding = false, rough = 0, bodyTo = 0, late = 0, backT = 0, noLock = 0.2}, {"fly", "guide", "wall", "queue", "next", "lipPop", "want", "foot"})) end
 bail = function(m, cause, on) local vert
 local S = m.S
 if (S.mode == "bail") then return
 end
 local u = m.n
 vert = (function() local _t5 = ((not not ((J.T(m.fly) and J.T(m.fly.plan)) and (m.fly.plan.kind == "vert"))) or (if ((on and on ~= 0 and on ~= "") and J.T(on.n)) then (on.n[1] < 0.75) else false)); return if J.T(_t5) then _t5 else (if (J.T(S.ground) and J.T(S.ground.n)) then (S.ground.n[1] < 0.75) else false) end)()
-local spin = J.m_add(v3, v3.mul(u, clamp(((if J.T(m.fly) then m.fly.w else S.spin) * 0.6), -8, 8)), v3.mul(cross(UP, S.vel), (if (cause == "wall") then -0.25 else 0.35)))
+local spin = v3.add(v3.mul(u, clamp(((if J.T(m.fly) then m.fly.w else S.spin) * 0.6), -8, 8)), v3.mul(cross(UP, S.vel), (if (cause == "wall") then -0.25 else 0.35)))
 local vel = J.join(J.list(S.vel))
 local v = v3.len(vel)
 clear(m)
@@ -192,7 +189,7 @@ m.charge = 0
 if (air and air ~= 0 and air ~= "") then m.vel = {[0] = m.wv[0], m.vy, m.wv[2]}
 m.dir = d
 m.v = speed
-takeoff(m, {quiet = true})
+_t3.takeoff(m, {quiet = true})
 m.bus.emit("dropIn", {kind = "caveman"})
 return
 end
@@ -207,7 +204,7 @@ S.modeT = 0
 m.load = 1
 m.loadNow = 1
 S.ground = {n = n, mat = (if J.T(m.mat) then m.mat else "concrete"), slope = math.acos(clamp(n[1], -1, 1)), vert = false, wall = false}
-for _, e in J.each(m.W.edgesNear(m.p, 0.55)) do if ((((e.edge.type == "coping") and (math.abs((e.p[1] - m.p[1])) < 0.15)) and (dot(m.W.edgeAt(e.edge, e.u).out, d) > 0.4)) and J.T(startDrop(m, e.edge, e.u, {kind = "drop-in"}))) then return
+for _, e in J.each(m.W.edgesNear(m.p, 0.55)) do if ((((e.edge.type == "coping") and (math.abs((e.p[1] - m.p[1])) < 0.15)) and (dot(m.W.edgeAt(e.edge, e.u).out, d) > 0.4)) and J.T(_t4.startDrop(m, e.edge, e.u, {kind = "drop-in"}))) then return
 end
 end end
 walk = function(m, I, dt) local S = m.S
@@ -239,7 +236,7 @@ end
 if (g[1] < 0.16) then slide = v3.mul(down, 1)
 end
 end
-local goal = (if (slide and slide ~= 0 and slide ~= "") then J.m_add(v3, v3.mul(dir, (top * 0.5)), slide) else v3.mul(dir, top))
+local goal = (if (slide and slide ~= 0 and slide ~= "") then v3.add(v3.mul(dir, (top * 0.5)), slide) else v3.mul(dir, top))
 local rate = (if J.T(m.air) then 1.6 else (if ((S.modeT < 0.6) and (big < 0.15)) then 3.5 else K.quick))
 for _, i in J.each({[0] = 0, 2}) do m.wv[i] = damp(m.wv[i], goal[i], rate, dt)
 end
@@ -248,7 +245,7 @@ if (want ~= nil) then m.yaw = (m.yaw + clamp(((wrapAngle((want - m.yaw)) * K.tur
 end
 local p = {[0] = (m.p[0] + (m.wv[0] * dt)), m.p[1], (m.p[2] + (m.wv[2] * dt))}
 local held = 0
-for _, c in J.each({[0] = (K.step + K.radius), 1.45}) do local k = W.sphere({[0] = p[0], (p[1] + c), p[2]}, K.radius, touches)
+for _, c in J.each({[0] = (K.step + K.radius), 1.45, n = 2}) do local k = W.sphere({[0] = p[0], (p[1] + c), p[2]}, K.radius, touches)
 for i = 0, J.under(k) do local t = touches[i]
 local f = {[0] = t.n[0], 0, t.n[2]}
 local l = J.hypot(f[0], f[2])
@@ -394,7 +391,7 @@ m.bendRate = 0
 m.load = 1
 m.loadNow = 1
 m.soft = 15
-J.assign(S, {vel = {[0] = 0, 0, 0}, speed = 0, travel = 1, pop = -1, walk = nil, bail = nil, load = 1, land = {t = 9, v = 0, quality = "clean"}, popT = 9, ground = {n = n, mat = (if J.T(m.mat) then m.mat else "concrete"), slope = 0, vert = false, wall = false}})
+J.assign(S, J.all({vel = {[0] = 0, 0, 0}, speed = 0, travel = 1, pop = -1, walk = nil, bail = nil, load = 1, land = {t = 9, v = 0, quality = "clean"}, popT = 9, ground = {n = n, mat = (if J.T(m.mat) then m.mat else "concrete"), slope = 0, vert = false, wall = false}}, {"walk", "bail"}))
 mode(m, "ride")
 S.modeT = 0
 board(m, "feet")
@@ -409,10 +406,18 @@ b = s
 end
 end
 return (if (b and b ~= 0 and b ~= "") then b else {pos = {[0] = 0, 0, 0}, yaw = 0}) end
-local dot = v3.dot
-local cross = v3.cross
-local norm = v3.norm
-local flat = v3.flat
-local mad = v3.mad
+dot = v3.dot
+cross = v3.cross
+norm = v3.norm
+flat = v3.flat
+mad = v3.mad
 touches = {}
-return {bail = bail, bailStep = bailStep, getup = getup, getupStep = getupStep, boardButton = boardButton, walk = walk, respawn = respawn}
+local out = require(script.Parent.Parent.links)("sim/foot")
+out.bail = bail
+out.bailStep = bailStep
+out.getup = getup
+out.getupStep = getupStep
+out.boardButton = boardButton
+out.walk = walk
+out.respawn = respawn
+return out

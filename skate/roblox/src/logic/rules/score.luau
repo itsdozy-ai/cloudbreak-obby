@@ -38,7 +38,7 @@ elseif (it.kind == "manual") then p = ((p * 0.7) + (math.min(it.t, 10) * 110))
 else p = (p + (math.min(it.t, 4) * 90))
 end
 plain = function(a) return (((not J.T(J.len(a.tricks))) and (not J.T(turns((if J.T(a.body) then a.body else 0))))) and (not J.T(a.foot))) end
-for _, a in J.each({[0] = it["in"], it.out}) do if ((a and a ~= 0 and a ~= "") and not J.T(plain(a))) then p = (p + (airPoints(a) * 0.9))
+for _, a in J.each({[0] = it["in"], it.out, n = 2}) do if ((a and a ~= 0 and a ~= "") and not J.T(plain(a))) then p = (p + (airPoints(a) * 0.9))
 end
 end
 return (p * (if J.T(it["in"]) then 1 else (if J.T(STANCE[it.stance]) then STANCE[it.stance] else 1))) end

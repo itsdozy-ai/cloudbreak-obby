@@ -57,9 +57,9 @@ local m = (if J.T(d.move) then d.move else {})
 if ((((((d.family ~= "air") or J.T(d.signature)) or not J.m_includes(d.ctx, "special")) or J.T(m.boardOff)) or J.T(m.flipAxis)) or (math.abs((b - ((if J.T(m.body) then m.body else 0) * mir))) < 180)) then J.m_push(out, t)
 continue
 end
-if J.T(m.roll) then J.m_push(out, J.assign({}, t, {def = byId[(if (m.roll > 0) then "kickflip" else "heelflip")], kind = "flip", hold = 0}))
+if J.T(m.roll) then J.m_push(out, J.assign({}, t, J.all({def = byId[(if (m.roll > 0) then "kickflip" else "heelflip")], kind = "flip", hold = 0}, {"def"})))
 end
-if J.T(m.hand) then J.m_push(out, J.assign({}, t, {kind = "grab", def = byId[(if (m.edge == "tail") then "benihana" else (if (m.edge == "heel") then "stalefish" else (if (m.hand == "front") then "mute-grab" else "indy-grab")))]}))
+if J.T(m.hand) then J.m_push(out, J.assign({}, t, J.all({kind = "grab", def = byId[(if (m.edge == "tail") then "benihana" else (if (m.edge == "heel") then "stalefish" else (if (m.hand == "front") then "mute-grab" else "indy-grab")))]}, {"def"})))
 end
 end
 a.tricks = out
@@ -76,7 +76,7 @@ local flips = J.m_filter(a.tricks, function(t) return ((not J.T(isGrab(t))) and 
 if (sig and sig ~= 0 and sig ~= "") then local w = J.join(J.list(J.m_map(grabs, function(g) return g.say end)))
 local own = math.abs(J.either(((if J.T(sig.def.move) then sig.def.move else {})).body, 0))
 local said = (if (not (own and own ~= 0 and own ~= "") or (n == own)) then sig.def.say else (if J.T(sig.def.move.boardOff) then J.m_replace(sig.def.say, J.regex("\\d{3,4}(?!.*\\d)", ""), n) else (if (J.T(sig.def.signature) and (n > own)) then ((J.str(n) .. " ") .. J.str(sig.def.say)) else sig.def.say)))
-return cap(J.m_join(J.join({[0] = (PRE[stance] + said)}, J.list(w)), " "))
+return cap(J.m_join(J.join({[0] = (J.str(PRE[stance]) .. J.str(said))}, J.list(w)), " "))
 end
 local _t1 = boardWords(flips, (if ((J.T(a.vert) and (n == 180)) and J.T(J.len(grabs))) then 0 else b), stance)
 local words = _t1.words
@@ -88,8 +88,8 @@ local grab = J.m_join(J.m_map(grabs, function(g) return J.m_replace(g.say, J.reg
 local fakieOut = (if (((J.T(a.vert) and not J.T(opts.short)) and ((stance == "normal") or (stance == "nollie"))) and ((n == 0) or (n == 360))) then " to fakie" else "")
 if J.T(a.foot) then local m = a.foot.move
 local left = (b - ((if J.T(m.body) then m.body else 0) * (if (stance == "nollie") then -1 else 1)))
-local extra = J.m_join(J.m_filter({[0] = (if (left and left ~= 0 and left ~= "") then (J.str(dirName(left)) .. " " .. J.str(math.abs(left))) else ""), words, grab}, Boolean), " ")
-return cap((J.str((pre + a.foot.say)) .. (if (extra and extra ~= 0 and extra ~= "") then (" " .. J.str(extra)) else "")))
+local extra = J.m_join(J.m_filter({[0] = (if (left and left ~= 0 and left ~= "") then (J.str(dirName(left)) .. " " .. J.str(math.abs(left))) else ""), words, grab, n = 3}, J.T), " ")
+return cap(((J.str(pre) .. J.str(a.foot.say)) .. (if (extra and extra ~= 0 and extra ~= "") then (" " .. J.str(extra)) else "")))
 end
 if ((n == 900) and not (words and words ~= 0 and words ~= "")) then return ((J.str(cap(pre)) .. (if (b > 0) then "The 900" else "Frontside 900")) .. (if ((grab and grab ~= 0 and grab ~= "") and not J.m_includes({[0] = "mute", "indy"}, grab)) then (" " .. J.str(grab)) else ""))
 end
@@ -98,7 +98,7 @@ end
 if (((b == 540) and not (grab and grab ~= 0 and grab ~= "")) and not (words and words ~= 0 and words ~= "")) then return cap((J.str(pre) .. "ollie 540"))
 end
 local s = (J.str((if (b < 0) then "frontside " else "")) .. J.str((if ((words and words ~= 0 and words ~= "") and (told ~= b)) then (J.str(words) .. " ") else "")) .. J.str(n) .. J.str((if ((told == b) and (words and words ~= 0 and words ~= "")) then (" " .. J.str(words)) else "")) .. J.str((if (grab and grab ~= 0 and grab ~= "") then (" " .. J.str(grab)) else "")))
-return cap((pre + s))
+return cap((J.str(pre) .. J.str(s)))
 end
 if ((J.T(a.vert) and (n == 180)) and not (words and words ~= 0 and words ~= "")) then if not (grab and grab ~= 0 and grab ~= "") then return cap((J.str(alley) .. J.str(pre) .. J.str(dirName(b)) .. " ollie"))
 end
@@ -116,17 +116,17 @@ if (words and words ~= 0 and words ~= "") then local spin = (if (rest and rest ~
 return cap((J.str(pre) .. J.str(alley) .. J.str(spin) .. J.str(words) .. J.str((if (grab and grab ~= 0 and grab ~= "") then (" " .. J.str(grab)) else "")) .. J.str(fakieOut)))
 end
 if (b and b ~= 0 and b ~= "") then local s = spinWords(b, stance, a.vert, (not (grab and grab ~= 0 and grab ~= "")))
-return (J.str(cap((J.str((alley + s)) .. (if (grab and grab ~= 0 and grab ~= "") then (" " .. J.str(grab)) else "")))) .. (if ((J.T(a.vert) and (n == 360)) and (stance ~= "fakie")) then " to fakie" else ""))
+return (J.str(cap(((J.str(alley) .. J.str(s)) .. (if (grab and grab ~= 0 and grab ~= "") then (" " .. J.str(grab)) else "")))) .. (if ((J.T(a.vert) and (n == 360)) and (stance ~= "fakie")) then " to fakie" else ""))
 end
-if (oneFoot and oneFoot ~= 0 and oneFoot ~= "") then return cap((pre + grab))
+if (oneFoot and oneFoot ~= 0 and oneFoot ~= "") then return cap((J.str(pre) .. J.str(grab)))
 end
-if (grab and grab ~= 0 and grab ~= "") then return (cap((pre + grab)) + fakieOut)
+if (grab and grab ~= 0 and grab ~= "") then return (J.str(cap((J.str(pre) .. J.str(grab)))) .. J.str(fakieOut))
 end
 if J.T(opts.short) then return (if (stance == "normal") then "" else cap(J.m_trim(pre)))
 end
 if (a.popped == false) then return (if J.T(a.vert) then "Air to fakie" else "Acid drop")
 end
-return (cap((if (stance == "normal") then "ollie" else (if (stance == "nollie") then "nollie" else (J.str(pre) .. "ollie")))) + fakieOut) end
+return (J.str(cap((if (stance == "normal") then "ollie" else (if (stance == "nollie") then "nollie" else (J.str(pre) .. "ollie"))))) .. J.str(fakieOut)) end
 outWords = function(o, slide) if not (o and o ~= 0 and o ~= "") then return ""
 end
 local b = turns((if J.T(o.body) then o.body else 0))
@@ -141,11 +141,11 @@ if (words and words ~= 0 and words ~= "") then J.m_push(w, words)
 end
 if (rest and rest ~= 0 and rest ~= "") then J.m_unshift(w, (if (slide and slide ~= 0 and slide ~= "") then (if (n == 180) then (if (words and words ~= 0 and words ~= "") then "" else "to fakie") else (J.str((n - 90)))) else (J.str((if (words and words ~= 0 and words ~= "") then "" else (J.str(dirName(rest)) .. " "))) .. J.str(math.abs(rest)))))
 end
-local s = J.m_join(J.m_filter(w, Boolean), " ")
+local s = J.m_join(J.m_filter(w, J.T), " ")
 local g = J.m_join(J.m_map(J.m_filter(o.tricks, isGrab), function(t) return t.def.say end), " ")
 if (not (s and s ~= 0 and s ~= "") and not (g and g ~= 0 and g ~= "")) then return ""
 end
-return ((" " .. J.m_join(J.m_filter({[0] = s, g}, Boolean), " ")) .. (if (s == "to fakie") then "" else " out")) end
+return ((" " .. J.m_join(J.m_filter({[0] = s, g, n = 2}, J.T), " ")) .. (if (s == "to fakie") then "" else " out")) end
 grind = function(it) local side = sideName(it.side, it.goofy)
 local a = it["in"]
 local slide = (math.abs((if J.T(it.def.move.yaw) then it.def.move.yaw else 0)) >= 60)
@@ -162,17 +162,17 @@ head = (J.str(dirName(a.body)) .. " 270 ")
 elseif (slide and slide ~= 0 and slide ~= "") then turn = 0
 end
 if ((math.abs(turn) == 180) and (stance == "normal")) then local own = ({["feeble-grind"] = "hurricane-grind", ["smith-grind"] = "sugarcane-grind"})[def.id]
-if ((own and own ~= 0 and own ~= "") and not J.T(J.len(a.tricks))) then return (cap((J.str((if (side and side ~= 0 and side ~= "") then (J.str(side) .. " ") else "")) .. J.str(say(own)))) + outWords(it.out, slide))
+if ((own and own ~= 0 and own ~= "") and not J.T(J.len(a.tricks))) then return (J.str(cap((J.str((if (side and side ~= 0 and side ~= "") then (J.str(side) .. " ") else "")) .. J.str(say(own))))) .. J.str(outWords(it.out, slide)))
 end
 end
-local w = air(J.assign({}, a, {body = turn, vert = false}), {short = true})
+local w = air(J.assign({}, a, J.all({body = turn, vert = false}, {"body"})), {short = true})
 if (w and w ~= 0 and w ~= "") then head = ((J.m_replace(J.m_replace(J.m_replace(J.m_replace(w, J.regex("^.", ""), function(c) return J.m_toLowerCase(c) end), J.regex("^half Cab", ""), "Half Cab"), J.regex("^full Cab", ""), "Full Cab"), J.regex("^caballerial", ""), "Caballerial") .. " ") .. J.str(head))
 end
-if (math.abs(turn) >= 180) then return (cap((J.str(head) .. J.str(name))) + outWords(it.out, slide))
+if (math.abs(turn) >= 180) then return (J.str(cap((J.str(head) .. J.str(name)))) .. J.str(outWords(it.out, slide)))
 end
 else head = PRE[stance]
 end
-return (cap((J.str(head) .. J.str((if ((side and side ~= 0 and side ~= "") and not J.m_includes(head, "270")) then (J.str(side) .. " ") else "")) .. J.str(name))) + outWords(it.out, slide)) end
+return (J.str(cap((J.str(head) .. J.str((if ((side and side ~= 0 and side ~= "") and not J.m_includes(head, "270")) then (J.str(side) .. " ") else "")) .. J.str(name)))) .. J.str(outWords(it.out, slide))) end
 hold = function(it) local a = it["in"]
 local stance = J.either((if J.T(it.stance) then it.stance else (if (a and a ~= 0 and a ~= "") then a.stance else a)), "normal")
 local name = it.def.say
@@ -181,7 +181,7 @@ end
 if (it.kind == "lip") then return cap((((if ((stance == "fakie") and not J.m_test(J.regex("fakie", ""), name)) then "fakie " else "") .. (if ((a and a ~= 0 and a ~= "") and J.T(J.len(a.tricks))) then (J.str(lower(air(J.assign({}, a, {vert = false, body = 0}), {short = true}))) .. " to ") else "")) .. J.str(name)))
 end
 local w = (if ((a and a ~= 0 and a ~= "") and ((J.T(J.len(a.tricks)) or J.T(turns((if J.T(a.body) then a.body else 0)))) or J.T(a.foot))) then (J.m_replace(lower(air(J.assign({}, a, {vert = false}), {short = true})), J.regex(" 180$", ""), " 180") .. " ") else (if (stance == "nollie") then "" else PRE[stance]))
-return (cap((w + name)) + outWords(it.out, false)) end
+return (J.str(cap((J.str(w) .. J.str(name)))) .. J.str(outWords(it.out, false))) end
 name = function(it) if (it.kind == "plain") then return it.name
 end
 if (it.kind == "air") then return air(it.air)
@@ -199,7 +199,7 @@ for _, t in J.each(tricks) do if (((J.T(t.variant) and (t.variant.of == d.id)) a
 end
 end end
 add(name(it))
-for _, a in J.each({[0] = it.air, it["in"], it.out}) do if (a and a ~= 0 and a ~= "") then local n = turns((if J.T(a.body) then a.body else 0))
+for _, a in J.each({[0] = it.air, it["in"], it.out, n = 3}) do if (a and a ~= 0 and a ~= "") then local n = turns((if J.T(a.body) then a.body else 0))
 add(air(a))
 if J.T(a.foot) then both(a.foot)
 end
@@ -247,11 +247,11 @@ local table_ = J.Map()
 for _, t in J.each(tricks) do local m = t.move
 if ((((((((((not J.m_includes(t.ctx, "flip") or J.T(t.signature)) or J.T(t.stance)) or not J.T(hasMove((if J.T(t.def) then t.def else t)))) or J.T(m.late)) or J.T(m.phases)) or J.T(m.hand)) or J.T(m.pose)) or J.T(m.low)) or (m.foot == "none")) or J.m_includes(t.id, "pressure")) then continue
 end
-local k = J.m_join({[0] = m.roll, m.shuv, m.body, m.pitch}, "|")
+local k = J.m_join({[0] = m.roll, m.shuv, m.body, m.pitch, n = 4}, "|")
 if not J.m_has(table_, k) then J.m_set(table_, k, t)
 end
 end
-find = function(roll, shuv, body, pitch) return J.either(J.m_get(table_, J.m_join({[0] = roll, shuv, body, pitch}, "|")), nil) end
+find = function(roll, shuv, body, pitch) return J.either(J.m_get(table_, J.m_join({[0] = roll, shuv, body, pitch, n = 4}, "|")), nil) end
 flipSide = function(w) return J.m_replace(w, J.regex("frontside|backside", "g"), function(x) return (if (x == "frontside") then "backside" else "frontside") end) end
 sideName = function(side, goofy) return (if (side and side ~= 0 and side ~= "") then (if ((side > 0) == (not (goofy and goofy ~= 0 and goofy ~= ""))) then "backside" else "frontside") else "") end
 lower = function(s) return (if J.m_test(J.regex("^(Half|Full|Caballerial|McTwist)", ""), s) then s else (J.m_toLowerCase(J.m_charAt(s, 0)) .. J.str(J.m_slice(s, 1)))) end

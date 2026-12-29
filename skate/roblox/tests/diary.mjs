@@ -1,0 +1,7 @@
+// The first thing that differs between JavaScript and Luau: node tests/diary.mjs <run> <first frame> <last frame>
+import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import { buildPark } from '../../js/park/index.js'; import { diary } from '../../js/play/diary.js';
+const near = v => typeof v === 'number' ? +v.toFixed(5) : Array.isArray(v) || ArrayBuffer.isView(v) ? Array.from(v, near) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, near(x)])) : v;
+const [, , run, a, b] = process.argv, P = buildPark(), park = { solid: { ...P.solid, nor: Float64Array.from(P.solid.nor, v => Math.round(v * 32767) / 32767) }, edges: near(P.edges), spawns: near(P.spawns), zones: near(P.zones), bounds: P.bounds };
+const f = `/tmp/diary-${process.pid}.json`; execFileSync('lune', ['run', 'tests/compare.luau', run, f, a, b], { stdio: 'inherit' }); const L = JSON.parse(fs.readFileSync(f)), J = diary(park, +run, +a, +b); fs.unlinkSync(f);
+const map = l => new Map(l.map(x => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; })); let shown = 0;
+for (let i = 0; i < J.length && shown < 2; i++) { const x = map(J[i]), y = map(L[i]), d = []; for (const k of new Set([...x.keys(), ...y.keys()])) { const p = x.get(k), q = y.get(k); if (p !== q && !(Math.abs(p - q) < 1e-5)) d.push(`${k}: ${p} / ${q}`); } if (d.length) { shown++; console.log('frame', +a + i, d.slice(0, 26).join('  ')); } }

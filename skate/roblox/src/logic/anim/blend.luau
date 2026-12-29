@@ -195,7 +195,7 @@ local q = C.whole.q
 local p = C.whole.p
 if ((math.abs(q[3]) > 0.9999999) and (len(p) < 0.000001)) then return
 end
-for _, s in J.each({[0] = C.hips, C.board, C.foot[0].free, C.foot[1].free, C.hand[0].free, C.hand[1].free}) do s.p = add(rot(q, s.p), p)
+for _, s in J.each({[0] = C.hips, C.board, C.foot[0].free, C.foot[1].free, C.hand[0].free, C.hand[1].free, n = 6}) do s.p = add(rot(q, s.p), p)
 s.q = qm(q, s.q)
 end
 C.chest = qm(q, C.chest)

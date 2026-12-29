@@ -19,19 +19,13 @@ local balance = _t2.balance
 local startBalance = _t2.startBalance
 local ahead = _t2.ahead
 local deg = _t2.deg
-local _t3 = require(script.Parent.Parent.sim.air)
-local takeoff = _t3.takeoff
-local back = _t3.back
-local bufferTrick = _t3.bufferTrick
-local _t4 = require(script.Parent.Parent.sim.ride)
-local startDrop = _t4.startDrop
-local endHold = _t4.endHold
-local _t5 = require(script.Parent.Parent.sim.foot)
-local bail = _t5.bail
-local lockNear, sideOf, leave, startGrind, grind, end_, off, startLip, lip, hitWall, startWall, wall, isLip, isGrind, turn
+local _t3 = require(script.Parent.Parent.links)("sim/air")
+local _t4 = require(script.Parent.Parent.links)("sim/ride")
+local _t5 = require(script.Parent.Parent.links)("sim/foot")
+local lockNear, sideOf, leave, startGrind, grind, end_, off, startLip, lip, hitWall, startWall, wall, dot, cross, norm, flat, mad, isLip, isGrind, turn
 lockNear = function(m, I, reach, riding, auto) if riding == nil then riding = false end
 if auto == nil then auto = false end
-local at
+local e, vt, stall, at
 local S = m.S
 local T = m.T
 local A = m.A
@@ -67,9 +61,9 @@ end
 end
 if not (best and best ~= 0 and best ~= "") then return false
 end
-local e = best.e
-local vt = best.vt
-local stall = best.stall
+e = best.e
+vt = best.vt
+stall = best.stall
 at = W.edgeAt(e.edge, e.u)
 local face = ahead(m)
 local side = sideOf(m, e, at, norm(v3.mul(at.tan, (if (dot(face, at.tan) < 0) then -1 else 1))))
@@ -99,7 +93,7 @@ end
 end
 return (if (s >= 0) then 1 else -1) end
 leave = function(m) local S = m.S
-if J.T(S.hold) then endHold(m)
+if J.T(S.hold) then _t4.endHold(m)
 end
 m.fly = nil
 m.guide = nil
@@ -181,7 +175,7 @@ S.lean = damp(S.lean, (S.balance * 0.5), 8, dt)
 if J.T(I.ollie) then m.charge = (m.charge + dt)
 end
 S.crouch = (if (m.charge > 0) then clamp((m.charge / T.pop.charge), 0, 1) else damp(S.crouch, 0, 10, dt))
-if J.T(I.pressed.flip) then m.next = J.assign({}, bufferTrick(m, "flip", I), {t = (S.time + 0.35)})
+if J.T(I.pressed.flip) then m.next = J.assign({}, _t3.bufferTrick(m, "flip", I), J.all({t = (S.time + 0.35)}, {"t"}))
 return off(m, I, math.max(0.4, S.crouch))
 end
 if (J.T(I.released.ollie) and (m.charge > 0)) then return off(m, I, math.max(0.15, S.crouch))
@@ -192,7 +186,7 @@ if (fell and fell ~= 0 and fell ~= "") then if J.T(A.softFall) then S.land = {t 
 return off(m, J.assign({}, I, {x = 0}), 0.05, true)
 end
 end_(m)
-return bail(m, "balance")
+return _t5.bail(m, "balance")
 end
 if ((math.abs(m.along) < K.least) and (math.abs(b.tan[1]) < 0.12)) then return off(m, I, 0, true)
 end end
@@ -228,13 +222,13 @@ if ((power and power ~= 0 and power ~= "") or (step and step ~= 0 and step ~= ""
 m.dir = way
 m.v = math.abs(m.along)
 if (not (power and power ~= 0 and power ~= "") or (step and step ~= 0 and step ~= "")) then m.v = math.max(m.v, 0.6)
-if J.T(startDrop(m, E, G.u, {kind = "drop-in"})) then return
+if J.T(_t4.startDrop(m, E, G.u, {kind = "drop-in"})) then return
 end
 end
-m.vel = J.m_add(v3, v3.mul(at.tan, m.along), v3.mul(out, 0.6))
+m.vel = v3.add(v3.mul(at.tan, m.along), v3.mul(out, 0.6))
 m.vel[1] = (m.vel[1] + math.sqrt(((2 * T.g) * lerp(J.unpack(J.join(J.list(T.pop.grind), {[0] = power}))))))
-local plan = back(m, {edge = E, u = G.u})
-if (plan and plan ~= 0 and plan ~= "") then takeoff(m, {popped = true, power = power, plan = plan})
+local plan = _t3.back(m, {edge = E, u = G.u})
+if (plan and plan ~= 0 and plan ~= "") then _t3.takeoff(m, {popped = true, power = power, plan = plan})
 m.fly.used = true
 m.next = next_
 return
@@ -248,7 +242,7 @@ end
 m.p = mad(at.p, UP, 0.015)
 m.v = v3.len(m.vel)
 m.dir = way
-takeoff(m, {popped = (power > 0.1), power = power, windUp = 0, quiet = true})
+_t3.takeoff(m, {popped = (power > 0.1), power = power, windUp = 0, quiet = true})
 m.next = next_ end
 startLip = function(m, e, def) local plant
 local S = m.S
@@ -304,14 +298,14 @@ S.balance = 0
 S.balanceV = 0
 m.noLock = 0.5
 if ((fell and fell ~= 0 and fell ~= "") and not J.T(A.softFall)) then S.vel = v3.mul(m.dir, 1.2)
-return bail(m, "balance", {n = m.n})
+return _t5.bail(m, "balance", {n = m.n})
 end
 m.v = L.out
 m.dir = norm(m.dir)
 mode(m, "ride")
-if not J.T(startDrop(m, G.edge, G.u, {kind = "lip-out", fakie = fakie})) then m.vel = v3.mul(m.dir, 1.4)
+if not J.T(_t4.startDrop(m, G.edge, G.u, {kind = "lip-out", fakie = fakie})) then m.vel = v3.mul(m.dir, 1.4)
 m.vel[1] = 1
-takeoff(m, {quiet = true})
+_t3.takeoff(m, {quiet = true})
 end end
 hitWall = function(m, n, at, I) local S = m.S
 local T = m.T
@@ -329,7 +323,7 @@ if (((J.T(I.grind) or J.T(I.ollie)) and (math.abs(n[1]) < 0.25)) and (m.noLock <
 end
 local h = W.hit
 if (((into > 1.2) and J.T(W.cast((at[0] - (f[0] * 0.1)), (m.p[1] + 1.3), (at[2] - (f[2] * 0.1)), 0, -1, 0, 1.3))) and (h.ny > 0.85)) then local up = (h.y - m.p[1])
-m.vel = J.m_add(v3, along, v3.mul(f, -(math.max(1.3, (into * 0.5)))))
+m.vel = v3.add(along, v3.mul(f, -(math.max(1.3, (into * 0.5)))))
 m.vel[1] = math.sqrt(((2 * T.g) * (up + 0.16)))
 m.p = mad(m.p, f, 0.06)
 m.fly.look = 0
@@ -341,7 +335,7 @@ return true
 end
 end
 if (into > (A.crash + 0.6)) then S.vel = v
-return (function() bail(m, "wall"); return true end)()
+return (function() _t5.bail(m, "wall"); return true end)()
 end
 if (into > 1) then m.bus.emit("boardHit", {v = into, pos = J.join(J.list(at)), mat = W.hit.mat})
 end
@@ -362,7 +356,7 @@ leave(m)
 m.wall = {t = 0, n = n, z = z0, v = math.min((run + (into * 0.25)), (run * 1.25)), vy = clamp((vy + 0.8), -1.5, 2.6), s = s}
 local q = quat.look(v3.mul(z0, s), n)
 local p = {[0] = at[0], math.max(at[1], m.p[1]), at[2]}
-shift(m, p, q, J.m_add(v3, v3.mul(z0, m.wall.v), {[0] = 0, m.wall.vy, 0}), 13)
+shift(m, p, q, v3.add(v3.mul(z0, m.wall.v), {[0] = 0, m.wall.vy, 0}), 13)
 m.n = n
 S.travel = s
 mode(m, "wall")
@@ -394,7 +388,7 @@ end
 if (gone and gone ~= 0 and gone ~= "") then m.p = q
 end
 m.n = w.n
-m.q = quat.look(norm(v3.mul(J.m_add(v3, v3.mul(w.z, w.v), {[0] = 0, (w.vy * 0.6), 0}), w.s)), w.n)
+m.q = quat.look(norm(v3.mul(v3.add(v3.mul(w.z, w.v), {[0] = 0, (w.vy * 0.6), 0}), w.s)), w.n)
 S.ground.n = w.n
 S.vel = vel
 S.speed = v3.len(vel)
@@ -407,7 +401,7 @@ local pop = J.either((if J.T(I.released.ollie) then (w.t > 0.08) else I.released
 local floor = (if (w.vy < 0) then W.cast((m.p[0] + (w.n[0] * 0.2)), m.p[1], (m.p[2] + (w.n[2] * 0.2)), 0, -1, 0, (0.16 - (w.vy * 0.06))) else false)
 if ((((not (gone and gone ~= 0 and gone ~= "") and not (pop and pop ~= 0 and pop ~= "")) and not (floor and floor ~= 0 and floor ~= "")) and (w.t < K.longest)) and (w.v > 0.8)) then return
 end
-if J.T(I.pressed.flip) then m.next = J.assign({}, bufferTrick(m, "flip", I), {t = (S.time + 0.3)})
+if J.T(I.pressed.flip) then m.next = J.assign({}, _t3.bufferTrick(m, "flip", I), J.all({t = (S.time + 0.3)}, {"t"}))
 end
 local next_ = m.next
 local out = (if (pop and pop ~= 0 and pop ~= "") then K.hopOut else 1.1)
@@ -421,14 +415,20 @@ S.wall = nil
 m.v = w.v
 m.dir = w.z
 m.noLock = 0.35
-takeoff(m, {popped = pop, power = 0.5, quiet = true})
+_t3.takeoff(m, {popped = pop, power = 0.5, quiet = true})
 m.next = next_ end
-local dot = v3.dot
-local cross = v3.cross
-local norm = v3.norm
-local flat = v3.flat
-local mad = v3.mad
+dot = v3.dot
+cross = v3.cross
+norm = v3.norm
+flat = v3.flat
+mad = v3.mad
 isLip = function(d) return J.m_test(J.regex("^(lip|plant)$", ""), d.family) end
 isGrind = function(d) return J.m_test(J.regex("^(grind|slide)$", ""), d.family) end
 turn = function(d, a, b) return (if (dot(a, b) > 0.99999) then d else quat.rot(quat.between(a, b), d)) end
-return {lockNear = lockNear, grind = grind, lip = lip, hitWall = hitWall, wall = wall}
+local out = require(script.Parent.Parent.links)("sim/edges")
+out.lockNear = lockNear
+out.grind = grind
+out.lip = lip
+out.hitWall = hitWall
+out.wall = wall
+return out

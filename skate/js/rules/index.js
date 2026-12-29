@@ -350,7 +350,7 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
       for (const s of Array.isArray(d.slots) ? d.slots : []) if (Array.isArray(s)) slots.set(...s);
       for (const id of Array.isArray(d.landed) ? d.landed : []) if (byId[id]) landed.add(id);
       if (d.best && d.best.points > 0 && Array.isArray(d.best.names)) { bestLine = { points: +d.best.points, names: d.best.names.map(String) }; hud.best = bestLine.points; }
-      for (const g of goals) { const p = d.goals && d.goals[g.id]; if (p === -1) { g.done = true; g.progress = g.goal; } else if (p > 0) g.progress = Math.min(p, g.goal); }
+      for (const g of goals) { const p = d.goals && d.goals[g.id]; if (p === -1) { g.done = true; g.progress = g.goal; } else if ((p || 0) > 0) g.progress = Math.min(p, g.goal); }
       spots = Array.isArray(d.letters) ? d.letters : []; for (const l of hud.letters) if (spots.includes(l.letter)) l.got = true;
       return true;
     },

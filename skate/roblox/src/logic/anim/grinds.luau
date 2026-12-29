@@ -20,8 +20,7 @@ local onBoard = _t3.onBoard
 local REST_ON = _t3.REST_ON
 local _t4 = require(script.Parent.Parent.anim.grabs)
 local hold = _t4.hold
-local _t5 = require(script.Parent.Parent.anim.holds)
-local lie = _t5.lie
+local _t5 = require(script.Parent.Parent.links)("anim/holds")
 local _t6 = require(script.Parent.Parent.anim.deck)
 local handTurn = _t6.handTurn
 local grindPose, grinding, press, casperFeet, edgeFeet, BASE, GRINDS, SAME, flatHand
@@ -52,7 +51,7 @@ local id = grindPose(g.def)
 local side = ((if J.T(g.side) then g.side else 1) * K.mx)
 local t = (if g.t ~= nil then g.t else S.modeT)
 if ((id == "coffin-50-50") or J.m_test(J.regex("coffin", ""), g.def.id)) then seat(P, REST_ON["both-trucks"], 0, 0, 0, {})
-lie(P, K)
+_t5.lie(P, K)
 return
 end
 local _t7 = GRINDS[id]
@@ -125,4 +124,11 @@ GRINDS = {["50-50-grind"] = {}, ["5-0-grind"] = J.assign({}, BACK, {hipH = 0.68,
 SAME = {hurricane = "feeble-grind", sugarcane = "smith-grind", barley = "willy-grind", bennett = "willy-grind"}
 flatHand = function(C, i, p) local d = v3.sub(p, C.hips.p)
 return handTurn(v3.norm({[0] = d[0], 0, d[2]}), {[0] = 0, -1, 0}, (not (i and i ~= 0 and i ~= ""))) end
-return {GRINDS = GRINDS, grindPose = grindPose, grinding = grinding, press = press, casperFeet = casperFeet, edgeFeet = edgeFeet}
+local out = require(script.Parent.Parent.links)("anim/grinds")
+out.GRINDS = GRINDS
+out.grindPose = grindPose
+out.grinding = grinding
+out.press = press
+out.casperFeet = casperFeet
+out.edgeFeet = edgeFeet
+return out

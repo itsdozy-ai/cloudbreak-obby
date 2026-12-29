@@ -193,15 +193,15 @@ local d
 local bend = now.elbow
 local share = soft
 local local_ = function(x, y, z) return v3.norm(S.axis(P.chest, {[0] = (x * -o), y, z}, {[0] = 0, 0, 0})) end
-if (arms == "reach") then local way = J.m_flat(v3, vel, n)
+if (arms == "reach") then local way = v3.flat(vel, n)
 local w = v3.len(way)
-d = v3.norm(J.m_add(v3, J.m_add(v3, down, v3.mul(out, (if (f > -0.2) then 0.34 else 0.62))), J.m_add(v3, v3.mul(way, (0.45 / math.max(2, w))), v3.mul(up, (0.16 * (if (f > 0) then 1 else -0.6))))))
+d = v3.norm(v3.add(v3.add(down, v3.mul(out, (if (f > -0.2) then 0.34 else 0.62))), v3.add(v3.mul(way, (0.45 / math.max(2, w))), v3.mul(up, (0.16 * (if (f > 0) then 1 else -0.6))))))
 elseif (arms == "whirl") then local g = (whirl + (if (i and i ~= 0 and i ~= "") then (PI * 0.8) else 0))
 d = local_(0.8, (0.25 + (0.55 * math.sin(g))), (0.25 + (0.5 * math.cos(g))))
 elseif (arms == "cover") then d = local_(0.22, -0.42, 0.88)
-elseif (arms == "spread") then d = v3.norm(J.m_add(v3, (if (f > 0) then local_(0.62, 0.15, 0.55) else local_(0.85, -0.25, 0.15)), v3.mul(down, (if (f > 0) then 0.35 else 0.7))))
+elseif (arms == "spread") then d = v3.norm(v3.add((if (f > 0) then local_(0.62, 0.15, 0.55) else local_(0.85, -0.25, 0.15)), v3.mul(down, (if (f > 0) then 0.35 else 0.7))))
 elseif (arms == "balance") then d = local_(0.8, (-0.38 + (0.08 * math.sin(((t * 5) + (i * 2))))), (0.3 - (0.1 * i)))
-else d = v3.norm(J.m_add(v3, local_(0.62, -0.72, 0.3), v3.mul(down, 0.4)))
+else d = v3.norm(v3.add(local_(0.62, -0.72, 0.3), v3.mul(down, 0.4)))
 share = (share * 0.35)
 end
 pointTo(ja, d, (go * 1.1), share)
@@ -218,8 +218,8 @@ stopped = (if (M.still >= 1) then (stopped + dt) else 0)
 M.done = (stopped > 0.7)
 uprightWant = nil
 if J.T(M.knees) then away = damp(away, smooth(1.3, 0.4, speed), 4, dt)
-if ((grounded and grounded ~= 0 and grounded ~= "") or (soon < 0.25)) then local flat = J.m_flat(v3, vel, n)
-local way = (if (v3.len(flat) > 0.5) then v3.norm(flat) else v3.norm(J.m_flat(v3, front, n)))
+if ((grounded and grounded ~= 0 and grounded ~= "") or (soon < 0.25)) then local flat = v3.flat(vel, n)
+local way = (if (v3.len(flat) > 0.5) then v3.norm(flat) else v3.norm(v3.flat(front, n)))
 local back = v3.norm(v3.mad(n, way, (((-0.3 - (0.03 * speed)) * (1 - away)) + (0.3 * away))))
 uprightWant = quat.look(way, back)
 steadyMost = (420 - (260 * away))
@@ -243,5 +243,5 @@ THICK = 0.035
 SHAPE = {flail = {back = 8, neck = 5, hip = {[0] = 48, 18}, spread = 14, knee = {[0] = 62, 40}, foot = 12, elbow = 38}, front = {back = -4, neck = -34, hip = {[0] = 22, 8}, spread = 9, knee = {[0] = 38, 20}, foot = 20, elbow = 26}, behind = {back = 42, neck = 40, hip = {[0] = 58, 42}, spread = 12, knee = {[0] = 66, 48}, foot = 0, elbow = 24}, side = {back = 24, neck = 10, hip = {[0] = 55, 34}, spread = 8, knee = {[0] = 72, 48}, foot = 8, elbow = 40}, feet = {back = 22, neck = 8, hip = {[0] = 46, 34}, spread = 11, knee = {[0] = 50, 38}, foot = -8, elbow = 34}, curl = {back = 52, neck = 42, hip = {[0] = 96, 78}, spread = 6, knee = {[0] = 104, 88}, foot = 12, elbow = 112}, slide = {back = 26, neck = 26, hip = {[0] = 48, 26}, spread = 12, knee = {[0] = 58, 34}, foot = 12, elbow = 62}, loose = {back = 10, neck = 6, hip = {[0] = 24, 12}, spread = 12, knee = {[0] = 32, 18}, foot = 22, elbow = 34}, sit = {back = 22, neck = 20, hip = {[0] = 62, 58}, spread = 14, knee = {[0] = 138, 136}, foot = 42, elbow = 40}, kneel = {back = 2, neck = 10, hip = {[0] = 6, 2}, spread = 13, knee = {[0] = 114, 110}, foot = 40, elbow = 48}}
 KEYS = J.keys(SHAPE.loose)
 local CAUSES = {slam = {tone = 0.8, trip = 1, legs = 0}, slide = {tone = 0.9, trip = -1.8, legs = 1}, hang = {tone = 0.75, trip = 3, legs = -0.6}, shoot = {tone = 0.85, trip = -3, legs = 1.2}, air = {tone = 1, trip = 0, legs = 0}, knees = {tone = 1, trip = 0, legs = 0, knees = true}, out = {tone = 0.12, trip = 1, legs = 0}}
-J.assign(CAUSES, {stairs = CAUSES.hang, rail = CAUSES.hang, uncaught = CAUSES.shoot, sideways = CAUSES.hang, tilt = CAUSES.slam, grab = CAUSES.slam, balance = CAUSES.slam, wall = {tone = 0.7, trip = -0.8, legs = 0}, manual = CAUSES.shoot, fall = CAUSES.slam, asked = CAUSES.air})
+J.assign(CAUSES, J.all({stairs = CAUSES.hang, rail = CAUSES.hang, uncaught = CAUSES.shoot, sideways = CAUSES.hang, tilt = CAUSES.slam, grab = CAUSES.slam, balance = CAUSES.slam, wall = {tone = 0.7, trip = -0.8, legs = 0}, manual = CAUSES.shoot, fall = CAUSES.slam, asked = CAUSES.air}, {"stairs", "rail", "uncaught", "sideways", "tilt", "grab", "balance", "manual", "fall", "asked"}))
 return {CAUSES = CAUSES, createMind = createMind}

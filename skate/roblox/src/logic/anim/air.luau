@@ -84,7 +84,7 @@ end
 if (id == "one-foot-ollie") then local w = (smooth(0.24, 0.42, u) * (1 - smooth(0.62, 0.8, u)))
 if ((u > 0.26) and (u < 0.72)) then P.ffOn = 0
 end
-J.assign(P, {fpX = lerp(0.05, -0.04, w), fpY = lerp(0.24, 0.33, w), fpZ = lerp(0.2, 0.56, w), fpYaw = lerp(-62, -30, w), fpDown = (18 * w)})
+J.assign(P, J.all({fpX = lerp(0.05, -0.04, w), fpY = lerp(0.24, 0.33, w), fpZ = lerp(0.2, 0.56, w), fpYaw = lerp(-62, -30, w), fpDown = (18 * w)}, {"fpX", "fpY", "fpZ", "fpYaw"}))
 P.bdNose = (P.bdNose + (5 * w))
 end end
 along = function(path, p) local i = 0
@@ -173,7 +173,7 @@ end
 local q = quat.x((-a * RAD))
 local touch = ((lerp(z0, (if (back and back ~= 0 and back ~= "") then -0.08 else 0.08), smooth(0.05, 0.5, p)) * (1 - smooth(0.5, 0.95, p))) + (z0 * smooth(0.5, 0.95, p)))
 local o = v3.sub({[0] = 0, (F.y - 0.075), (F.z + 0.02)}, quat.rot(q, {[0] = 0, (DECK.top + 0.045), touch}))
-local c = J.m_add(v3, o, quat.rot(q, {[0] = 0, P.bdPiv, 0}))
+local c = v3.add(o, quat.rot(q, {[0] = 0, P.bdPiv, 0}))
 P.bdX = lerp(P.bdX, -0.03, w)
 P.bdY = lerp(P.bdY, (c[1] - P.bdPiv), w)
 P.bdZ = lerp(P.bdZ, c[2], w)

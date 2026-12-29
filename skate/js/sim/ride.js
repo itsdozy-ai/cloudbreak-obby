@@ -154,7 +154,7 @@ export function ride(m, I, dt) {
   const rolling = (R.roll + R.drag * m.v * m.v) * (m.mat === 'grass' || m.mat === 'dirt' ? 14 : 1);
   const curve = Math.max(0, m.bendRate), room = 1 - smooth(R.pumpFade[0], R.pumpFade[1], m.v);
   // Legs: pressing the stick up just as the curve starts to press back is a well timed push.
-  if (I.y > 0.5 && !(m.wasUp > 0.5)) m.legT = S.time; m.wasUp = I.y > 0.5 ? 1 : I.y < 0.3 ? 0 : m.wasUp;
+  if (I.y > 0.5 && !((m.wasUp || 0) > 0.5)) m.legT = S.time; m.wasUp = I.y > 0.5 ? 1 : I.y < 0.3 ? 0 : m.wasUp;
   if (curve > 0.8 && !m.inCurve) { m.inCurve = true; m.curveT = S.time; } else if (curve < 0.3) m.inCurve = false;
   const timed = m.inCurve && S.time - m.legT < 0.7 ? 1 - smooth(0.12, 0.28, Math.abs(m.legT - m.curveT)) : 0;
   const work = R.pumpIdle + R.pumpStick * clamp(y, 0, 1) + R.pumpCrouch * S.crouch + R.pumpTimed * timed;

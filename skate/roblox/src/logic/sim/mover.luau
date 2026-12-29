@@ -17,15 +17,15 @@ turnAbout = function(v, n, r) local c = math.cos(r)
 local s = math.sin(r)
 local k = ((((n[0] * v[0]) + (n[1] * v[1])) + (n[2] * v[2])) * (1 - c))
 return {[0] = (((v[0] * c) + (((n[1] * v[2]) - (n[2] * v[1])) * s)) + (n[0] * k)), (((v[1] * c) + (((n[2] * v[0]) - (n[0] * v[2])) * s)) + (n[1] * k)), (((v[2] * c) + (((n[0] * v[1]) - (n[1] * v[0])) * s)) + (n[2] * k))} end
-angleAbout = function(a, b, n) local x = J.m_flat(v3, a, n)
-local y = J.m_flat(v3, b, n)
+angleAbout = function(a, b, n) local x = v3.flat(a, n)
+local y = v3.flat(b, n)
 local c = v3.cross(x, y)
 return math.atan2(v3.dot(c, n), v3.dot(x, y)) end
 bend = function(a, b, t, via) if via == nil then via = UP end
 local d = v3.dot(a, b)
 if (d > 0.9995) then return v3.norm(v3.lerp(a, b, t))
 end
-if (d < -0.97) then local m = v3.norm(J.m_flat(v3, via, a))
+if (d < -0.97) then local m = v3.norm(v3.flat(via, a))
 return (if (t < 0.5) then bend(a, m, (t * 2)) else bend(m, b, ((t * 2) - 1)))
 end
 local o = math.acos(clamp(d, -1, 1))

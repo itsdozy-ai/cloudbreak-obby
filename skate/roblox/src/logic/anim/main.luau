@@ -39,9 +39,11 @@ local near = _t9.near
 local _t10 = require(script.Parent.Parent.anim.grabs)
 local grabbing = _t10.grabbing
 local GRABS = _t10.GRABS
+require(script.Parent.Parent.anim.holds)
 local _t11 = require(script.Parent.Parent.anim.grinds)
 local grinding = _t11.grinding
 local GRINDS = _t11.GRINDS
+require(script.Parent.Parent.anim.grinds)
 local _t12 = require(script.Parent.Parent.anim.holds)
 local holding = _t12.holding
 local HOLDS = _t12.HOLDS
@@ -56,7 +58,7 @@ local stepOff = _t15.stepOff
 local flyOff = _t15.flyOff
 local _t16 = require(script.Parent.Parent.anim.stage)
 local stage = _t16.stage
-local createAnimator, rot, qm, BALL, HALF
+local createAnimator, add, sub, mul, len, rot, qm, BALL, HALF
 createAnimator = function() local read, move, boardWay, turnHead, update, life, pin, leave, C, blend, pose, P, M, K, book
 read = function(S, dt) K.S = S
 K.dt = dt
@@ -119,7 +121,7 @@ if J.T(S.drop) then dropping(P, K, S.drop)
 key = (J.str(key) .. "drop")
 end
 if J.T(S.push) then pushing(P, K)
-key = (key + K.part)
+key = (J.str(key) .. J.str(K.part))
 else if (((S.brake > 0.03) and not J.T(S.slide)) and (K.speed > 0.3)) then braking(P, K, smooth(0, 1, S.brake))
 end
 if J.T(S.slide) then powerslide(P, K, ((S.slide * 82) * K.my))
@@ -128,7 +130,7 @@ end
 if ((if S.trick then S.trick.kind else nil) == "foot") then stepOff(P, K, clamp((S.trick.t / 0.2)))
 key = (J.str(key) .. "foot")
 end
-key = (key + K.mz)
+key = (J.str(key) .. J.str(K.mz))
 elseif (S.mode == "air") then flying(P, K)
 local tr = S.trick
 local mv = (function() local _t19 = (if tr then tr.def else nil); return if _t19 then _t19.move else nil end)()
@@ -141,9 +143,9 @@ local first = (if ((((hand and hand ~= 0 and hand ~= "") and (tr.kind ~= "grab")
 if ((((tr.kind ~= "grab") and not J.T(tr.caught)) and (not (hand and hand ~= 0 and hand ~= "") or (tr.p < first))) and (((J.T(mv.roll) or J.T(mv.pitch)) or J.T(mv.phases)) or ((if J.T(mv.shuv) then mv.shuv else 0) ~= (if J.T(mv.body) then mv.body else 0)))) then flipping(P, K, mv, clamp((if (first and first ~= 0 and first ~= "") then (tr.p / first) else tr.p)))
 key = (J.str(key) .. "flip")
 elseif ((tr.kind == "grab") and (hand and hand ~= 0 and hand ~= "")) then grabbing(P, K, tr)
-key = (key + tr.def.id)
+key = (J.str(key) .. J.str(tr.def.id))
 elseif (((hand and hand ~= 0 and hand ~= "") and (tr.p > (first + 0.04))) and (tr.p < 0.86)) then grabbing(P, K, {def = tr.def, t = ((tr.p - first) * tr.dur), p = tr.p})
-key = (key + tr.def.id)
+key = (J.str(key) .. J.str(tr.def.id))
 end
 if J.T(mv.invert) then tipOver(P, K, mv, tr.p)
 end
@@ -153,9 +155,9 @@ end
 if (S.modeT < 0.2) then K.rate = 24
 end
 elseif (S.mode == "grind") then grinding(P, K)
-key = (key + (function() local _t20 = (if S.grind then S.grind.def else nil); return if _t20 then _t20.id else nil end)())
+key = (J.str(key) .. J.str((function() local _t20 = (if S.grind then S.grind.def else nil); return if _t20 then _t20.id else nil end)()))
 else holding(P, K)
-key = (key + (J.either((function() local _t21 = (if S.hold then S.hold.def else nil); return if _t21 then _t21.id else nil end)(), "") + K.part))
+key = (J.str(key) .. (J.str(J.either((function() local _t21 = (if S.hold then S.hold.def else nil); return if _t21 then _t21.id else nil end)(), "")) .. J.str(K.part)))
 end
 if ((M.cheer ~= nil) and (S.mode == "ride")) then M.cheer = (M.cheer + K.dt)
 if ((M.cheer > 1.5) or (S.crouch > 0.1)) then M.cheer = nil
@@ -358,10 +360,10 @@ book.last = (book.last + d)
 book.pose = book.A.update(J.m_at(R, book.last), d)
 end
 return book.pose end, poses = {grabs = J.keys(GRABS), grinds = J.keys(GRINDS), holds = J.keys(HOLDS), walk = WALKS}, debug = {C = C, P = P, K = K, M = M, blend = blend}} end
-local add = v3.add
-local sub = v3.sub
-local mul = v3.mul
-local len = v3.len
+add = v3.add
+sub = v3.sub
+mul = v3.mul
+len = v3.len
 rot = quat.rot
 qm = quat.mul
 BALL = 0.115

@@ -25,7 +25,7 @@ local _t7 = _t4.pull; if _t7 == nil then _t7 = 0.5 end
 local pull = _t7
 local q = boardTurn(yaw, nose, roll)
 local piv = {[0] = 0, P.bdPiv, 0}
-local r = J.m_add(v3, at, v3.sub(quat.rot(q, v3.sub(piv, c)), piv))
+local r = v3.add(at, v3.sub(quat.rot(q, v3.sub(piv, c)), piv))
 P.bdYaw = yaw
 P.bdNose = nose
 P.bdRoll = roll
@@ -34,7 +34,7 @@ P.bdY = r[1]
 P.bdZ = r[2]
 local o = v3.sub(at, quat.rot(q, c))
 local up = quat.rot(q, {[0] = 0, 1, 0})[1]
-local point = function(z) return J.m_add(v3, o, quat.rot(q, {[0] = 0, (if (up >= 0) then deckTop(z) else deckUnder(z)), z})) end
+local point = function(z) return v3.add(o, quat.rot(q, {[0] = 0, (if (up >= 0) then deckTop(z) else deckUnder(z)), z})) end
 local b = v3.lerp(point(P.bfZ), point(P.ffZ), w)
 P.hipH = (P.hipH + (b[1] - DECK.top))
 P.hipX = (P.hipX + lerp(b[0], at[0], pull))
@@ -78,5 +78,5 @@ P.chSide = (P.chSide + ((5 * wild) * math.sin((t * 9))))
 P.hipZ = (P.hipZ + ((0.02 * wild) * math.sin((t * 8.1))))
 end end
 local REST_ON = {["both-trucks"] = {[0] = 0, 0.036, 0}, ["back-truck"] = {[0] = 0, 0.036, -(DECK.truck)}, ["front-truck"] = {[0] = 0, 0.036, DECK.truck}, middle = {[0] = 0, DECK.under, 0}, nose = {[0] = 0, deckUnder(0.325), 0.325}, tail = {[0] = 0, deckUnder(-0.325), -0.325}, blunt = {[0] = 0, 0.07, -0.262}, noseblunt = {[0] = 0, 0.07, 0.262}, ["upside-down"] = {[0] = 0, DECK.top, 0}, wheels = {[0] = 0, 0, 0}, ["back-wheels"] = {[0] = 0, 0, -(DECK.truck)}, ["front-wheels"] = {[0] = 0, 0, DECK.truck}, tailtip = {[0] = 0, deckTop(-0.405), -0.405}}
-local onBoard = function(C, p) return J.m_add(v3, C.board.p, quat.rot(C.board.q, p)) end
+local onBoard = function(C, p) return v3.add(C.board.p, quat.rot(C.board.q, p)) end
 return {REST_ON = REST_ON, seat = seat, twistWith = twistWith, feetUnder = feetUnder, onBoard = onBoard, balancing = balancing}

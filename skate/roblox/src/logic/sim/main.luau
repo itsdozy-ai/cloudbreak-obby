@@ -6,14 +6,26 @@ local _t1 = require(script.Parent.Parent.sim.mover)
 local createMover = _t1.createMover
 local publish = _t1.publish
 local clamp = _t1.clamp
+require(script.Parent.Parent.sim.foot)
+require(script.Parent.Parent.sim.edges)
+require(script.Parent.Parent.sim.air)
 local _t2 = require(script.Parent.Parent.sim.ride)
 local ride = _t2.ride
+require(script.Parent.Parent.sim.foot)
+require(script.Parent.Parent.sim.edges)
+require(script.Parent.Parent.sim.ride)
 local _t3 = require(script.Parent.Parent.sim.air)
 local air = _t3.air
+require(script.Parent.Parent.sim.foot)
+require(script.Parent.Parent.sim.air)
+require(script.Parent.Parent.sim.ride)
 local _t4 = require(script.Parent.Parent.sim.edges)
 local grind = _t4.grind
 local lip = _t4.lip
 local wall = _t4.wall
+require(script.Parent.Parent.sim.edges)
+require(script.Parent.Parent.sim.air)
+require(script.Parent.Parent.sim.ride)
 local _t5 = require(script.Parent.Parent.sim.foot)
 local bail = _t5.bail
 local bailStep = _t5.bailStep
@@ -96,7 +108,7 @@ local n = math.max(1, math.floor((t * 120) + 0.5))
 if (t <= 0) then return S
 end
 step(I, camYaw, (t / n))
-local rest = J.assign({}, I, {pressed = NONE, released = NONE})
+local rest = J.assign({}, I, J.all({pressed = NONE, released = NONE}, {"pressed", "released"}))
 for i = 1, J.under(n) do step(rest, camYaw, (t / n))
 end
 return S end

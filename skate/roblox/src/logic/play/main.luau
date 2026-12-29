@@ -1,0 +1,116 @@
+--!native
+--!optimize 2
+-- Made by tools/to-luau.mjs from js/play/index.js. Change that file, not this one.
+local J = require(script.Parent.Parent.js)
+local _t1 = require(script.Parent.Parent.sim.main)
+local createWorld = _t1.createWorld
+local createSim = _t1.createSim
+local createCamera = _t1.createCamera
+local _t2 = require(script.Parent.Parent.sim.ragdoll)
+local createRagdoll = _t2.createRagdoll
+local createLooseBoard = _t2.createLooseBoard
+local _t3 = require(script.Parent.Parent.anim.main)
+local createAnimator = _t3.createAnimator
+local _t4 = require(script.Parent.Parent.rules.main)
+local createRules = _t4.createRules
+local _t5 = require(script.Parent.Parent.core.bus)
+local createBus = _t5.createBus
+local _t6 = require(script.Parent.Parent.core.rig)
+local newPose = _t6.newPose
+local COUNT = _t6.COUNT
+local _t7 = require(script.Parent.Parent.core.math)
+local quat = _t7.quat
+local v3 = _t7.v3
+local smooth = _t7.smooth
+local damp = _t7.damp
+local createPlay, copy, IDLE
+createPlay = function(_t8) local park = _t8.park
+local _t9 = _t8.store; if _t9 == nil then _t9 = nil end
+local store = _t9
+local bus = createBus()
+local world = createWorld(park.solid, park.edges)
+local rules = createRules({bus = bus, park = park, store = store})
+local sim = createSim({world = world, spawns = park.spawns, bus = bus, rules = rules, bounds = park.bounds})
+local S = sim.state
+local cam = createCamera({world = world})
+local anim = createAnimator()
+local R = createRagdoll({world = world, bus = bus})
+local LB = createLooseBoard({world = world, bus = bus})
+local pose = newPose()
+local seen = newPose()
+local before = newPose()
+local falling = false
+local rest = 0
+local wheel = 0
+local shut = 0
+local lastDt = (1 / 60)
+local turned = 0
+bus.on("bail", function() local b = (if J.T(S.bail) then S.bail else {vel = S.vel, spin = {[0] = 0, 0, 0}})
+falling = true
+rest = 0
+R.start(seen, b.vel, b.spin, {prev = before, dt = lastDt, up = b.n, cause = b.cause, knee = b.knee})
+LB.from(seen, before, lastDt, b.vel) end)
+bus.on("bodyHit", function(h) if (h.v > 2.5) then shut = 0.35
+end end)
+bus.on("getup", function() if (falling and falling ~= 0 and falling ~= "") then falling = false
+anim.from(seen)
+end end)
+bus.on("respawn", function() falling = false
+if (R.settled == false) then R.settled = true
+end
+cam.reset(S) end)
+bus.on("combo", function(c) if (c.points > 8000) then anim.celebrate()
+end end)
+local G = {bus = bus, world = world, rules = rules, sim = sim, S = S, cam = cam, anim = anim, R = R, LB = LB, pose = pose, view = nil, wheel = 0, eyes = 0}
+G.frame = function(dt, I, scoring) if I == nil then I = IDLE end
+if scoring == nil then scoring = true end
+local P = I.pressed
+if ((((S.mode == "bail") and (falling and falling ~= 0 and falling ~= "")) and (S.modeT > 0.35)) and (J.T(P.board) or J.T(P.ollie))) then sim.getup(R.lying)
+end
+sim.advance(I, cam.yaw, dt)
+local n = math.max(1, math.floor((dt * 120) + 0.5))
+local h = (dt / n)
+if ((S.mode == "bail") and (falling and falling ~= 0 and falling ~= "")) then for i = 0, J.under(n) do LB.step(h, R)
+R.step(h)
+end
+R.pose(pose)
+pose.board.p = J.join(J.list(LB.p))
+pose.board.q = J.join(J.list(LB.q))
+sim.track(R.root)
+if J.T(R.settled) then rest = (rest + dt)
+if (rest > 0.25) then sim.getup(R.lying)
+end
+end
+else copy(anim.update(S, dt), pose)
+if (S.board == "loose") then for i = 0, J.under(n) do LB.step(h)
+end
+pose.board.p = J.join(J.list(LB.p))
+pose.board.q = J.join(J.list(LB.q))
+elseif (S.board == "fly") then local k = smooth(0, 0.45, S.boardT)
+pose.board.p = v3.add(v3.lerp(LB.p, pose.board.p, k), {[0] = 0, (0.35 * math.sin((math.pi * k))), 0})
+pose.board.q = quat.slerp(LB.q, pose.board.q, k)
+end
+end
+local speed = (if (S.board == "loose") then LB.roll else (if ((((S.mode == "ride") and not J.T(S.slide)) or (S.mode == "manual")) or (S.mode == "wall")) then (S.speed * (if J.T(S.travel) then S.travel else 1)) else nil))
+wheel = (if (speed == nil) then damp(wheel, 0, 0.8, dt) else speed)
+turned = math.fmod((turned + (wheel * dt)), 1000)
+S.loose = (if ((S.board == "loose") or (S.mode == "bail")) then {roll = LB.roll, scrape = LB.scrape, body = (if (S.mode == "bail") then R.scrape else 0)} else nil)
+shut = math.max(0, (shut - dt))
+copy(seen, before)
+copy(pose, seen)
+lastDt = dt
+if (scoring and scoring ~= 0 and scoring ~= "") then rules.update(S, dt)
+end
+G.wheel = turned
+G.eyes = (if ((falling and falling ~= 0 and falling ~= "") and ((shut > 0) or (R.stage == "loose"))) then 1 else 0)
+G.falling = falling
+G.view = cam.update(S, I, dt, pose)
+return G end
+return G end
+copy = function(a, b) for i = 0, J.under(COUNT) do b.p[i] = J.join(J.list(a.p[i]))
+b.q[i] = J.join(J.list(a.q[i]))
+end
+b.board.p = J.join(J.list(a.board.p))
+b.board.q = J.join(J.list(a.board.q)) end
+IDLE = {x = 0, y = 0, cx = 0, cy = 0, dir = 0, pressed = {}, released = {}}
+return {createPlay = createPlay}

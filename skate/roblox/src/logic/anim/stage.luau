@@ -33,7 +33,7 @@ local T = (if J.T(opt.air) then opt.air else (if (long and long ~= 0 and long ~=
 local rideT = 0.45
 local pop = (rideT + 0.45)
 local body = (((-((if mv.body ~= nil then mv.body else 0)) * sx) * PI) / 180)
-local base = function(o) return J.assign(blankState(), J.assign({}, {stance = stance}, start, {speed = v, vel = {[0] = 0, 0, 0}}), o) end
+local base = function(o) return J.assign(blankState(), J.assign({}, {stance = stance}, start, J.all({speed = v, vel = {[0] = 0, 0, 0}}, {"speed"})), o) end
 local spinOf = function(u) local x = clamp(((u - 0.04) / 0.86))
 return ((((x * x) * (3 - (2 * x))) * 0.35) + (x * 0.65)) end
 local shown = (if opt.height ~= nil then opt.height else (if (long and long ~= 0 and long ~= "") then 0.42 else 1))
@@ -145,7 +145,7 @@ local walk = {speed = run, yaw = 0, air = false, run = (run > 2.5)}
 if (t < a) then return base({time = t, mode = "walk", modeT = (t + 2), pos = {[0] = 0, ledge, 0}, speed = run, vel = {[0] = 0, 0, run}, walk = walk, board = "hand", boardT = 9})
 end
 if (t < end_) then local S = base({time = t, pos = {[0] = 0, math.max(0, y), 0}, vel = {[0] = 0, (vy - (G * q)), run}, speed = run, load = 0, ground = nil})
-if (q < (up + d)) then return J.assign(S, {mode = "walk", modeT = q, walk = J.assign({}, walk, {air = true}), board = (if (q < up) then "hand" else "drop"), boardT = (if (q < up) then 9 else (q - up))})
+if (q < (up + d)) then return J.assign(S, J.all({mode = "walk", modeT = q, walk = J.assign({}, walk, {air = true}), board = (if (q < up) then "hand" else "drop"), boardT = (if (q < up) then 9 else (q - up))}, {"modeT"}))
 end
 return J.assign(S, {mode = "air", modeT = ((q - up) - d), air = {t = ((q - up) - d), height = (y - ledge), peak = 0.2, body = 0, left = (end_ - t)}})
 end

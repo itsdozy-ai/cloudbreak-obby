@@ -10,7 +10,7 @@ local smooth = _t1.smooth
 local damp = _t1.damp
 local wrapAngle = _t1.wrapAngle
 local quat = _t1.quat
-local tracker, createCamera, D, yawOf, VIEWS, ORDER
+local tracker, createCamera, mad, norm, D, yawOf, VIEWS, ORDER
 tracker = function(rate) local x = 0
 local v = 0
 return J.getters({set = function(q) x = q
@@ -127,7 +127,7 @@ away = v3.mul(look, -1)
 local room = dist
 local R = 0.24
 local sideV = {[0] = math.cos(y), 0, -(math.sin(y))}
-for _, s in J.each({[0] = 0, R, -R}) do if J.T(W.cast(J.unpack(J.join({[0] = (f[0] + ((sideV[0] * s) * 0.3))}, {[0] = f[1]}, {[0] = (f[2] + ((sideV[2] * s) * 0.3))}, J.list(norm({[0] = ((away[0] * dist) + (sideV[0] * s)), (away[1] * dist), ((away[2] * dist) + (sideV[2] * s))})), {[0] = (dist + R)})))) then room = math.min(room, math.max(0.55, (W.hit.t - R)))
+for _, s in J.each({[0] = 0, R, -R, n = 3}) do if J.T(W.cast(J.unpack(J.join({[0] = (f[0] + ((sideV[0] * s) * 0.3))}, {[0] = f[1]}, {[0] = (f[2] + ((sideV[2] * s) * 0.3))}, J.list(norm({[0] = ((away[0] * dist) + (sideV[0] * s)), (away[1] * dist), ((away[2] * dist) + (sideV[2] * s))})), {[0] = (dist + R)})))) then room = math.min(room, math.max(0.55, (W.hit.t - R)))
 end
 end
 if (started and started ~= 0 and started ~= "") then pull = room
@@ -154,7 +154,7 @@ eye[1] = (eye[1] + eyeY)
 go = (if ((J.T(S.air) or (foot and foot ~= 0 and foot ~= "")) or (fall and fall ~= 0 and fall ~= "")) then 0.06 else 0.14)
 local l = {[0] = clamp((T[0].v * go), -1.1, 1.1), clamp(((T[1].v * go) * 0.5), -0.4, 0.4), (clamp((T[2].v * go), -1.1, 1.1))}
 lead = v3.lerp(lead, l, (1 - math.exp((-3.5 * dt))))
-at = J.m_add(v3, f, lead)
+at = v3.add(f, lead)
 if (((S.land.t < landed) and (S.land.v > 5)) and not (fall and fall ~= 0 and fall ~= "")) then shake = clamp(((S.land.v - 4.5) * 0.012), 0, 0.055)
 shakeT = 0
 end
@@ -234,8 +234,8 @@ end end, update = update}
 last = {[0] = 0, 0, 0}
 focus = function() return last end
 return cam end
-local mad = v3.mad
-local norm = v3.norm
+mad = v3.mad
+norm = v3.norm
 D = (math.pi / 180)
 yawOf = function(d) return math.atan2(d[0], d[2]) end
 VIEWS = {normal = {dist = 3.15, perSpeed = 0.12, pitch = -0.2, fov = 58, wide = 1, lift = 0.95, least = 0.45}, close = {dist = 2.25, perSpeed = 0.08, pitch = -0.13, fov = 60, wide = 1, lift = 1.05, least = 0.4}, far = {dist = 4.9, perSpeed = 0.15, pitch = -0.3, fov = 56, wide = 0.8, lift = 0.85, least = 0.6}, filmer = {dist = 1.75, perSpeed = 0.03, pitch = 0.06, fov = 84, wide = 0.7, lift = 0.62, least = 0.16}}

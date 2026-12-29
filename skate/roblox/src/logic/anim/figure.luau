@@ -80,20 +80,20 @@ C.whole.p = {[0] = 0, 0, 0}
 C.whole.q = {[0] = 0, 0, 0, 1}
 local hq = facing(P.hipYaw, P.hipFwd, P.hipSide)
 local cq = quat.mul(quat.mul(quat.y((P.hipYaw * RAD)), quat.mul(quat.x((P.chFwd * RAD)), quat.z((P.chSide * RAD)))), quat.y(((P.chYaw - P.hipYaw) * RAD)))
-local reach = J.m_add(v3, quat.rot(hq, OFFSET[B.spine]), quat.rot(cq, {[0] = 0, 0.36, 0}))
+local reach = v3.add(quat.rot(hq, OFFSET[B.spine]), quat.rot(cq, {[0] = 0, 0.36, 0}))
 C.hips.p = {[0] = (P.hipX - (reach[0] * P.bal)), (DECK.top + P.hipH), (P.hipZ - (reach[2] * P.bal))}
 C.hips.q = hq
 C.chest = cq
 C.head = facing(P.lkYaw, P.lkDown, P.lkTilt)
-local sh = J.m_add(v3, C.hips.p, J.m_add(v3, quat.rot(hq, OFFSET[B.spine]), quat.rot(quat.slerp(hq, cq, 0.5), OFFSET[B.chest])))
+local sh = v3.add(C.hips.p, v3.add(quat.rot(hq, OFFSET[B.spine]), quat.rot(quat.slerp(hq, cq, 0.5), OFFSET[B.chest])))
 local aq = quat.slerp(quat.y((P.chYaw * RAD)), cq, P.arm)
 for i = 0, 1 do local s = (if (i and i ~= 0 and i ~= "") then -1 else 1)
 local h = C.hand[i]
 local o = (if (i and i ~= 0 and i ~= "") then P.bOut else P.fOut)
 local u = (if (i and i ~= 0 and i ~= "") then P.bUp else P.fUp)
 local f = (if (i and i ~= 0 and i ~= "") then P.bFwd else P.fFwd)
-local j = J.m_add(v3, sh, quat.rot(cq, {[0] = (s * 0.185), 0.185, -0.005}))
-h.free.p = J.m_add(v3, j, quat.rot(aq, {[0] = (s * o), u, f}))
+local j = v3.add(sh, quat.rot(cq, {[0] = (s * 0.185), 0.185, -0.005}))
+h.free.p = v3.add(j, quat.rot(aq, {[0] = (s * o), u, f}))
 h.elbow = (if (i and i ~= 0 and i ~= "") then P.bElb else P.fElb)
 h.twist = (if (i and i ~= 0 and i ~= "") then P.bTw else P.fTw)
 h.flex = (if (i and i ~= 0 and i ~= "") then P.bFl else P.fFl)
@@ -122,7 +122,7 @@ tip(C, q, {[0] = 0, P.pivY, 0}, P.tipAll)
 end
 return C end
 tip = function(C, q, at, board) if board == nil then board = true end
-local go = function(s) s.p = J.m_add(v3, at, quat.rot(q, v3.sub(s.p, at)))
+local go = function(s) s.p = v3.add(at, quat.rot(q, v3.sub(s.p, at)))
 s.q = quat.mul(q, s.q) end
 go(C.hips)
 C.chest = quat.mul(q, C.chest)

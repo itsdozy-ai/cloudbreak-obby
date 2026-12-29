@@ -55,7 +55,8 @@ function J.from(t, f)
   local o, n = {}, 0; for _, v in J.each(t) do o[n] = if f then f(v, n) else v; n += 1 end return o
 end
 function J.join(...) local o, n, holes = {}, 0, false; for k = 1, select("#", ...) do local l = select(k, ...); for i = 0, len(l) - 1 do o[n] = l[i]; if l[i] == nil then holes = true end n += 1 end end if holes then o.n = n end return o end
-function J.assign(t, ...) for k = 1, select("#", ...) do local o = select(k, ...); if type(o) == "table" then for a, b in o do t[a] = b end end end return t end
+function J.all(t, keys) return setmetatable(t, { keys = keys }) end
+function J.assign(t, ...) for k = 1, select("#", ...) do local o = select(k, ...); if type(o) == "table" then local m = getmetatable(o); if m and m.keys then for _, a in m.keys do t[a] = nil end end for a, b in next, o do t[a] = b end end end return t end
 function J.without(t, skip) local o = {}; for k, v in t do if not skip[k] then o[k] = v end end return o end
 function J.same(t) return t end
 function J.keys(t) local o = {}; if J.isArray(t) then for i = 0, len(t) - 1 do push(o, J.str(i)) end return o end local l = {}; for k in t do table.insert(l, k) end table.sort(l, function(a, b) if type(a) == type(b) then return a < b end return type(a) == "number" end); for i, k in l do o[i - 1] = k end return o end
@@ -66,7 +67,7 @@ function J.getters(t, get) return setmetatable(t, { __index = function(s, k) loc
 function J.define(t, k, d) local m = getmetatable(t); local old = m and m.__index; return setmetatable(t, { __index = function(s, q) if q == k then return d.get() end if old then return old(s, q) end return nil end }) end
 
 local function own(o, k) return type(o) == "table" and type(rawget(o, k)) == "function" end
-function J.m_map(t, f) if own(t, "map") then return t.map(f) end local o, n = {}, len(t); local holes = false; for i = 0, n - 1 do local v = f(t[i], i, t); o[i] = v; if v == nil then holes = true end end if holes then o.n = n end return o end
+function J.m_map(t, f, ...) if own(t, "map") then return t.map(f, ...) end local o, n = {}, len(t); local holes = false; for i = 0, n - 1 do local v = f(t[i], i, t); o[i] = v; if v == nil then holes = true end end if holes then o.n = n end return o end
 function J.m_filter(t, f) local o, n = {}, 0; for i = 0, len(t) - 1 do if J.T(f(t[i], i)) then o[n] = t[i]; n += 1 end end return o end
 function J.m_forEach(t, f) if t.isMap then for _, v in J.each(t) do if t.isMap == "map" then f(v[1], v[0]) else f(v) end end return end for i = 0, len(t) - 1 do f(t[i], i) end end
 function J.m_some(t, f) for i = 0, len(t) - 1 do if J.T(f(t[i], i)) then return true end end return false end
@@ -76,8 +77,8 @@ function J.m_findIndex(t, f) for i = 0, len(t) - 1 do if J.T(f(t[i], i)) then re
 function J.m_reduce(t, f, a) local i = 0; if a == nil then a = t[0]; i = 1 end for k = i, len(t) - 1 do a = f(a, t[k], k) end return a end
 function J.m_indexOf(t, v) if type(t) == "string" then return (string.find(t, v, 1, true) or 0) - 1 end for i = 0, len(t) - 1 do if t[i] == v then return i end end return -1 end
 function J.m_includes(t, v) return J.m_indexOf(t, v) >= 0 end
-function J.m_slice(t, a, b)
-  if own(t, "slice") then return t.slice(a, b) end
+function J.m_slice(t, a, b, ...)
+  if own(t, "slice") then return t.slice(a, b, ...) end
   local n = len(t); a = a or 0; b = b or n; if a < 0 then a = math.max(0, n + a) end if b < 0 then b = n + b end b = math.min(b, n)
   if type(t) == "string" then return string.sub(t, a + 1, b) end local o = {}; for i = a, b - 1 do o[i - a] = t[i] end if type(t.n) == "number" then o.n = math.max(0, b - a) end return o
 end
