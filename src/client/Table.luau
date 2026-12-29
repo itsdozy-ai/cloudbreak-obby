@@ -24,7 +24,7 @@ local LEAVE = "LeaveTable"
 
 local frame: CFrame -- the middle of the gazebo floor, looking out over the lake
 local holder: Folder
-local figures: { [number]: any } = {} -- by seat, for seats 2 to 4
+local figures: { [number]: any } = {} -- by seat; you are seat 1
 local fans: { [number]: { BasePart } } = {}
 local moving: { Moving } = {}
 local down: { BasePart } = {}
@@ -67,6 +67,15 @@ function Table.sit(friends: { any })
 	for i, figure in friends do
 		figures[i + 1] = figure
 		figure.at = Table.seat(i + 1)
+		figure.move = "sit"
+	end
+end
+
+-- Puts you on yours, or takes you away again.
+function Table.you(figure: any?)
+	figures[1] = figure
+	if figure then
+		figure.at = Table.seat(1)
 		figure.move = "sit"
 	end
 end
@@ -118,7 +127,7 @@ end
 local function spot(seat: number): CFrame
 	local lean = ({ 0.06, -0.12, 0.1, -0.05 })[seat]
 	local place = (Table.seat(seat) * CFrame.new(0, TOP + seat * 0.032, -3.1)).Position
-	return CFrame.new(place) * frame.Rotation * CFrame.Angles(0, lean, 0) * Cards.Flat -- readable from your seat
+	return CFrame.new(place) * frame.Rotation * CFrame.Angles(0, lean + math.pi / 4, 0) * Cards.Flat -- readable from where the camera is
 end
 
 local function names(): (string, string)
@@ -209,7 +218,7 @@ local function drawHand(round: Spades.Round, playable: boolean)
 	local suggested: TextButton? = nil
 	for i, card in hand do
 		local can = table.find(allowed, card) ~= nil
-		local face = Ui.create("Frame", { Name = "Face", Size = UDim2.fromScale(1, 1), BackgroundColor3 = if can or not playable then Color3.fromRGB(250, 250, 246) else Color3.fromRGB(150, 152, 164) }, { Ui.corner(5) })
+		local face = Ui.create("Frame", { Name = "Face", Size = UDim2.fromScale(1, 1), BackgroundColor3 = if can or not playable then Cards.Paper else Color3.fromRGB(128, 128, 134) }, { Ui.corner(5) })
 		local made = button(handRow, {
 			Name = "Card" .. card,
 			Position = UDim2.fromOffset(left + (i - 1) * step, 182 - CARD * Cards.Tall),
@@ -243,7 +252,7 @@ local function throw(round: Spades.Round, seat: number, card: number)
 	part.CFrame = Table.seat(seat) * CFrame.new(0, TOP + 1.4, -1.2) * CFrame.Angles(0.5, 0, 0) * Cards.Flat
 	slide(part, spot(seat), 0.28)
 	table.insert(down, part)
-	if seat ~= 1 then
+	if figures[seat] then
 		figures[seat].move = "play"
 		fan(seat, #round.hands[seat])
 		task.delay(0.45, function()
@@ -251,6 +260,8 @@ local function throw(round: Spades.Round, seat: number, card: number)
 				figures[seat].move = "cards"
 			end
 		end)
+	end
+	if seat ~= 1 then
 		if led and Spades.suit(led) ~= 4 and Spades.suit(card) == 4 then
 			react("Cut", seat, if before then 0.5 else 1)
 		end
@@ -312,9 +323,11 @@ function Table.play(stopAfter: number?, canLeave: string?): string
 		leader = Spades.after(leader)
 		Feedback.play("Shuffle")
 		drawScore(round)
-		for seat = 2, 4 do
-			figures[seat].move = "cards"
-			fan(seat, 13)
+		for seat = 1, 4 do
+			if figures[seat] then
+				figures[seat].move = "cards"
+				fan(seat, 13)
+			end
 		end
 		drawHand(round, false)
 		if hands == 1 then
@@ -447,7 +460,7 @@ function Table.close()
 		part:Destroy()
 	end
 	table.clear(down)
-	for seat = 2, 4 do
+	for seat = 1, 4 do
 		clearFan(seat)
 		if figures[seat] then
 			figures[seat].move = "sit"

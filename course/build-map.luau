@@ -360,7 +360,9 @@ do
 			add("Paint", middle.X, 0.05, middle.Z, 0.3, 0.05, (to - from).Magnitude + 0.2, white, { shadow = false, turn = CFrame.lookAt(Vector3.zero, to - from) })
 		end
 		-- Hoop
-		post(scenery, frame, 0, 5, z * 46, 11, 0.8, rgb(46, 50, 58), { name = "HoopPole" })
+		-- (Stood a little to one side, clear of the opening people run through.)
+		post(scenery, frame, -1.3, 5, z * 46, 11, 0.7, rgb(46, 50, 58), { name = "HoopPole" })
+		add("HoopArm", -0.5, 10.2, z * 45.8, 2.2, 0.5, 0.5, rgb(46, 50, 58))
 		add("HoopArm", 0, 10.2, z * 44.4, 0.5, 0.5, 3.6, rgb(46, 50, 58))
 		add("Backboard", 0, 10.8, z * 42.6, 6, 4, 0.24, white, { clear = 0.1 })
 		add("BackboardBox", 0, 10.4, z * 42.4, 2, 1.5, 0.1, RED)
@@ -526,7 +528,7 @@ for i, t in world.trees do
 	for _, spot in { { -398, -306, 46 }, { -330, -456, 26 }, { -462, 324, 60 }, { 278, -152, 52 }, { 261, -90, 52 }, { 288, 560, 20 }, { 212, -147, 22 }, { 28, 76, 40 } } do
 		if (t[1] - spot[1]) ^ 2 + (t[2] - spot[2]) ^ 2 < spot[3] ^ 2 then clear = false end
 	end
-	if clear then Homes.tree(scenery, t, i < 190) end
+	if clear then Homes.tree(scenery, t, i < 190, fromRoute(t[1], t[2])) end
 end
 -- The color of each block car, and the model that stands in for it.
 local garage = { { rgb(222, 223, 220), "SedanWhite" }, { rgb(24, 25, 28), "SedanBlack" }, { rgb(82, 86, 91), "SedanGray" }, { rgb(158, 162, 168), "HatchSilver" }, { rgb(34, 50, 88), "HatchBlue" },
@@ -689,6 +691,10 @@ Rides.van(rides)
 Rides.cruiser(rides)
 fs.writeFile("build/Rides.rbxm", roblox.serializeModel({ rides }))
 
+-- The road out of town waits in storage until the getaway.
+local highway = require("./highway")(require("./homes")(Kit.random(52)))
+fs.writeFile("build/Highway.rbxm", roblox.serializeModel({ highway }))
+
 local function dump(root)
 	local out = {}
 	for _, p in root:GetDescendants() do
@@ -709,4 +715,4 @@ table.sort(top, function(a, b) return a[2] > b[2] end)
 local text = {}
 for i = 1, 12 do table.insert(text, top[i][1] .. " " .. top[i][2]) end
 print(#dump(map) .. " parts: " .. table.concat(text, ", "))
-print("crew parts", #dump(cast), "ride parts", #dump(rides))
+print("crew parts", #dump(cast), "ride parts", #dump(rides), "highway parts", #dump(highway))

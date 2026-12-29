@@ -116,8 +116,10 @@ do -- the player walking about, as they would see it
 end
 local prompt
 for _, d in E.workspace.Stage:GetDescendants() do if d:IsA("ProximityPrompt") then prompt = d end end
-E.event(prompt, "Triggered"):Fire(); E.step(5); dump("deal")
-for _ = 1, 40 do if find("Bids").Visible then break end E.step(0.5) end
+E.event(prompt, "Triggered"):Fire(); E.step(5); dump("snack1"); E.step(3.6); dump("snack2")
+for _ = 1, 60 do if find("Spades").Visible then break end E.step(0.5) end
+E.step(1.5); dump("deal")
+for _ = 1, 80 do if find("Bids").Visible then break end E.step(0.5) end
 E.step(1); click(find("Bid3"));
 for _ = 1, 40 do E.step(0.25) if find("Ask").Visible then break end end
 E.step(0.4); dump("turn")

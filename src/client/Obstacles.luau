@@ -21,7 +21,11 @@ export type Obstacle = {
 	base: CFrame,
 	passed: boolean,
 	honked: boolean?,
+	solids: { Solid }, -- what you can really bump into
+	left: number, -- how far it reaches either way across the path
+	right: number,
 }
+type Solid = { part: BasePart, half: Vector3, shape: string, place: CFrame, far: number }
 
 local rgb = Color3.fromRGB
 local LANE = Config.Chase.Lane
@@ -415,40 +419,123 @@ local function build(name: string, at: number, x: number, parent: Instance): (Mo
 	return model, base
 end
 
+-- The parts of an obstacle that can stop you. Leaves, paint and anything flat on the
+-- ground do not count.
+local function solids(name: string, model: Model, base: CFrame): { Solid }
+	local found: { Solid } = {}
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 1 then
+			local size = part.Size
+			local soft = name == "Branch" and part.Material ~= M.Wood
+			local up = part.CFrame:VectorToObjectSpace(Vector3.yAxis)
+			local top = base:PointToObjectSpace(part.CFrame.Position).Y + (math.abs(up.X) * size.X + math.abs(up.Y) * size.Y + math.abs(up.Z) * size.Z) / 2
+			if not soft and top > 0.6 and math.max(size.X, size.Y, size.Z) > 0.3 then
+				table.insert(found, { part = part, half = size / 2, shape = if part:IsA("Part") then part.Shape.Name else "Block", place = part.CFrame, far = size.Magnitude / 2 })
+			end
+		end
+	end
+	return found
+end
+
+-- How far the solid parts reach across the path, left and right of `base`.
+local function reach(list: { Solid }, base: CFrame): (number, number)
+	local left, right = 0, 0
+	for _, solid in list do
+		local frame = base:ToObjectSpace(solid.part.CFrame)
+		local x, half = frame.Position.X, solid.half
+		local wide = math.abs(frame.RightVector.X) * half.X + math.abs(frame.UpVector.X) * half.Y + math.abs(frame.LookVector.X) * half.Z
+		left, right = math.min(left, x - wide), math.max(right, x + wide)
+	end
+	return left, right
+end
+
+local BODY = 0.42 -- how wide you are from the middle; a little slimmer than you look
+-- Whether somebody `tall` studs high standing at `feet` is touching it. This looks at
+-- the shapes themselves where they are right now, so what you see is what you hit.
+function Obstacles.touches(o: Obstacle, feet: Vector3, tall: number): boolean
+	local steps = math.max(1, math.ceil((tall - BODY * 2) / 0.8))
+	local middle = feet + Vector3.new(0, tall / 2, 0)
+	for _, solid in o.solids do
+		local place, half = if o.name == "Goose" then solid.part.CFrame else solid.place, solid.half -- the goose will not keep still
+		if (place.Position - middle).Magnitude > solid.far + tall / 2 + BODY then
+			continue
+		end
+		for i = 0, steps do
+			local p = place:PointToObjectSpace(feet + Vector3.new(0, 0.2 + BODY + (tall - 0.2 - BODY * 2) * i / steps, 0))
+			local away: number
+			if solid.shape == "Ball" then
+				away = p.Magnitude - half.X
+			elseif solid.shape == "Cylinder" then
+				away = Vector2.new(math.max(math.abs(p.X) - half.X, 0), math.max(math.sqrt(p.Y * p.Y + p.Z * p.Z) - half.Y, 0)).Magnitude
+			else
+				away = Vector3.new(math.max(math.abs(p.X) - half.X, 0), math.max(math.abs(p.Y) - half.Y, 0), math.max(math.abs(p.Z) - half.Z, 0)).Magnitude
+			end
+			if away < BODY then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function choose(from: { string }): string
 	return from[math.random(#from)]
 end
 
+local BEFORE, AFTER = 30, 54 -- kept clear on the way into a corner and out of it
+local ROOM = 2 -- how much is left open either side of the way through
+
+export type Spot = { at: number, lane: number, up: number, special: string? }
+
 -- Lays out a whole run: obstacles with room to react, always with a way through,
 -- and cards to pick up along the good line.
-function Obstacles.lay(turns: { Track.Turn }, parent: Instance): ({ Obstacle }, { { at: number, lane: number, up: number } })
-	local list: { Obstacle }, cards = {}, {}
+function Obstacles.lay(turns: { Track.Turn }, parent: Instance): ({ Obstacle }, { Spot })
+	local list: { Obstacle }, spots: { Spot } = {}, {}
 	local total = Track.run.total
-	local function put(name: string, at: number, lanes: { number })
+	-- `free` is the lane to leave open. Whatever sticks out into it is moved over.
+	local function put(name: string, at: number, lanes: { number }, free: number?)
 		local covers, middle = {}, 0
 		for _, lane in lanes do
 			covers[lane] = true
 			middle += lane / #lanes
 		end
 		local model, base = build(name, at, middle * LANE, parent)
-		table.insert(list, { at = at, lanes = covers, kind = KIND[name][1], tall = KIND[name][2], long = KIND[name][3], name = name, model = model, base = base, passed = false })
+		local hard = solids(name, model, base)
+		local left, right = reach(hard, base)
+		if free then
+			local over = if free * LANE > middle * LANE then (middle * LANE + right) - (free * LANE - ROOM) else (free * LANE + ROOM) - (middle * LANE + left)
+			if over > 0 then
+				local push = base.RightVector * (if free * LANE > middle * LANE then -over else over)
+				for _, part in model:GetDescendants() do
+					if part:IsA("BasePart") then
+						part.CFrame += push
+					end
+				end
+				for _, solid in hard do
+					solid.place = solid.part.CFrame
+				end
+				base += push
+				model.WorldPivot = base
+			end
+		end
+		local x = middle * LANE + (base.Position - Track.at(Track.run, at, middle * LANE).Position):Dot(base.RightVector)
+		table.insert(list, { at = at, lanes = covers, kind = KIND[name][1], tall = KIND[name][2], long = KIND[name][3], name = name, model = model, base = base, passed = false, solids = hard, left = x + left, right = x + right })
 	end
 	local function clear(at: number): number
 		for _, turn in turns do
-			-- Clear of the stretch where a push sideways means taking the corner.
-			if at > turn.at - 48 and at < turn.at + 24 then
-				return turn.at + 24
+			if at > turn.at - BEFORE and at < turn.at + AFTER then
+				return turn.at + AFTER
 			end
 		end
 		return at
 	end
 
-	local at = 84
+	local at = 122
 	local last = ""
 	local parked = false
 	while true do
-		at = clear(clear(at))
-		if at > total - 46 then
+		at = clear(clear(clear(at)))
+		if at > total - 50 then
 			break
 		end
 		local share = at / total
@@ -463,12 +550,12 @@ function Obstacles.lay(turns: { Track.Turn }, parent: Instance): ({ Obstacle }, 
 		local free = math.random(-1, 1)
 		local up = 0
 		local kind: string
-		if share > 0.68 and not parked then
+		if share > 0.72 and not parked then
 			-- One cruiser tries to block the road between the lakes.
 			parked = true
 			kind = "roadblock"
 			free = if math.random() < 0.5 then -1 else 1
-			put("Cruiser", at, { 0, -free })
+			put("Cruiser", at, { 0, -free }, free)
 		elseif roll < 0.26 and last ~= "high" then
 			kind = "high"
 			put(choose(zone.high), at, { -1, 0, 1 })
@@ -480,25 +567,50 @@ function Obstacles.lay(turns: { Track.Turn }, parent: Instance): ({ Obstacle }, 
 			kind = "pair"
 			for lane = -1, 1 do
 				if lane ~= free then
-					put(choose(zone.wall), at + math.random(-2, 2), { lane })
+					put(choose(zone.wall), at, { lane }, free)
 				end
 			end
 		else
 			kind = "mix"
-			put(choose(zone.wall), at, { if free == 0 then 1 else -free })
+			local wall = if free == 0 then 1 else -free
+			put(choose(zone.wall), at, { wall }, free)
 			put(choose(zone.low), at + 1, { free })
 			up = 3
 		end
 		last = kind
-		if #cards < 52 then -- a full deck
-			for i = -1, 1 do
-				table.insert(cards, { at = at + i * 4.6, lane = free, up = if up > 0 then up - math.abs(i) * 0.9 else 0 })
-			end
+		for i = -1, 1 do
+			table.insert(spots, { at = at + i * 4.6, lane = free, up = if up > 0 then up - math.abs(i) * 0.9 else 0 })
 		end
 		local speed = Config.Chase.StartSpeed + (Config.Chase.TopSpeed - Config.Chase.StartSpeed) * share
-		at += speed * (1.42 - share * 0.22) + math.random() * 10
+		at += speed * (1.7 - share * 0.3) + math.random() * 8
 	end
-	return list, cards
+	-- A line of cards sweeps round the inside of every corner, showing the way.
+	for _, turn in turns do
+		for i = 0, 3 do
+			table.insert(spots, { at = turn.at + 6 + i * 8, lane = turn.side * (1 - i * 0.55), up = 0 })
+		end
+	end
+	table.sort(spots, function(a, b)
+		return a.at < b.at
+	end)
+	-- One of each card at most, spread over the whole way.
+	local kept: { Spot } = {}
+	local many = math.min(52, #spots)
+	for i = 1, many do
+		kept[i] = spots[math.floor((i - 0.5) * #spots / many) + 1]
+	end
+	-- And a few special ones, off the easy line.
+	for i, special in { "Joker", "Gold", "Goose", "Joker", "Gold" } do
+		local from = 300 + (i - 1) * (total - 420) / 5
+		local place = from + math.random() * 160
+		for _, o in list do
+			if math.abs(o.at - place) < 14 then
+				place = o.at + 16
+			end
+		end
+		table.insert(kept, { at = place, lane = math.random(-1, 1), up = math.random(0, 1) * 2.6, special = special })
+	end
+	return list, kept
 end
 
 return Obstacles

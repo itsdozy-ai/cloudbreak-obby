@@ -14,6 +14,7 @@ local Figure = require(script.Parent.Figure)
 local Hud = require(script.Parent.Hud)
 local Music = require(script.Parent.Music)
 local Panel = require(script.Parent.Panel)
+local Snack = require(script.Parent.Snack)
 local Spades = require(script.Parent.Table)
 local Talk = require(script.Parent.Talk)
 local Track = require(script.Parent.Track)
@@ -241,10 +242,64 @@ local function hang(): string
 	return choice
 end
 
--- Your own view of the table.
+-- You, sitting with the others.
+local hero: any = nil
+local function seatYou()
+	if not hero then
+		hero = bring(Talk.you, Spades.seat(1), "sit")
+	end
+	Spades.you(hero)
+end
+local function leaveSeat()
+	Spades.you(nil)
+	if hero then
+		dismiss(hero)
+		hero = nil
+	end
+end
+
+-- Close in, from the corner between you and the friend on your right, so all four of
+-- you are in the picture.
 local function atTable()
-	lens = 66
-	shot(look((gazebo * CFrame.new(0, 5.9, 7.7)).Position, (gazebo * CFrame.new(0, 2.5, -1.4)).Position), nil, nil, 66)
+	local eye, middle = (gazebo * CFrame.new(5, 6.1, 5)).Position, (gazebo * CFrame.new(-0.5, 2.75, -0.5)).Position
+	shot(look(eye + (eye - middle).Unit * 0.8, middle), look(eye, middle), 5, 54)
+end
+
+-- Raman passes a bag round before the cards are dealt.
+local function snack()
+	local giver = Talk.figures.Raman
+	if not giver then
+		return
+	end
+	Talk.ready(Lines.Snack)
+	local bag = Snack.bag(giver)
+	local middle = (gazebo * CFrame.new(0, 3.5, 0)).Position
+	local going = true
+	task.spawn(function()
+		local since = os.clock()
+		while going and giver.model.Parent do
+			giver.reaching = middle + Vector3.new(0, math.sin(os.clock() * 1.6) * 0.08, 0)
+			giver.reachShare = math.min(1, (os.clock() - since) / 0.5) * 0.92
+			task.wait()
+		end
+	end)
+	-- The others help themselves, one after another.
+	local others = {}
+	for _, figure in { friends[1], friends[2], friends[3], hero } do
+		if figure ~= giver then
+			table.insert(others, figure)
+		end
+	end
+	for i, figure in others do
+		task.delay(3.4 + i * 1.9, function()
+			if going and figure.model.Parent then
+				Snack.take(figure, middle)
+			end
+		end)
+	end
+	Talk.scene(Lines.Snack)
+	going = false
+	Snack.done(giver, bag, others)
 end
 
 ---------------------------------------------------------------- out of nowhere
@@ -331,7 +386,8 @@ local function snitch()
 	for _, friend in friends do
 		friend.move = "sit"
 	end
-	local you = bring(Talk.you, Spades.seat(1), "sit")
+	seatYou()
+	local you = hero
 	shot(look((gazebo * CFrame.new(4, 6.7, 13)).Position, (gazebo * CFrame.new(-0.6, 3.9, -2)).Position), look((gazebo * CFrame.new(2.6, 6.4, 11.6)).Position, (gazebo * CFrame.new(-0.4, 4, -2)).Position), 6, 50)
 	reveal()
 	Talk.scene(Lines.Notice)
@@ -383,7 +439,7 @@ local function snitch()
 	shot(look((gazebo * CFrame.new(5, 7, 15)).Position, (gazebo * CFrame.new(-0.4, 3.8, -1)).Position), look((gazebo * CFrame.new(4.4, 6.6, 13.4)).Position, (gazebo * CFrame.new(-0.4, 3.9, -1)).Position), 3, 50)
 	Talk.scene({ Lines.Police[2] })
 	cut()
-	dismiss(you)
+	leaveSeat()
 	return cops
 end
 
@@ -691,18 +747,24 @@ local function night()
 		if choice == "run" then
 			run()
 		else
+			seatYou()
 			atTable()
 			reveal()
+			if choice == "story" then
+				snack()
+			end
 			local ended = Spades.play(if choice == "story" then 3 else nil, if choice == "story" then "Skip to the run" else "Get up")
 			Talk.stop()
 			if choice == "story" then
 				if ended == "leave" then
+					leaveSeat()
 					run()
 				else
 					run(snitch())
 				end
 			else
 				cut()
+				leaveSeat()
 			end
 		end
 		reveal()

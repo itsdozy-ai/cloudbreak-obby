@@ -2,6 +2,7 @@
 -- Shapes the land when the server starts: hills, lakes, roads and woods, from the
 -- survey packed into Land.luau.
 
+local Highway = require(game:GetService("ReplicatedStorage").Shared.Highway)
 local Land = require(script.Parent.Land) :: any
 
 local Ground = {}
@@ -113,6 +114,55 @@ function Ground.build()
 			terrain:WriteVoxelChannels(Region3.new(from, from + Vector3.new(nx, ny, nz) * CELL), CELL, { SolidMaterial = material, SolidOccupancy = solid, LiquidOccupancy = liquid })
 			task.wait()
 		end
+	end
+end
+
+-- The hills either side of the road out of town, in slices from south to north.
+function Ground.highway()
+	local terrain = workspace.Terrain
+	terrain:SetMaterialColor(M.Ground, Color3.fromRGB(96, 86, 72))
+	local WHAT = { road = M.Asphalt, edge = M.Ground, grass = M.Grass }
+	local points = Highway.Points
+	local rows = 12 -- cells in each slice
+	local first, last = points[#points][3], points[1][3]
+	local slices = math.floor((last - first) / (rows * CELL))
+	for slice = 0, slices - 1 do
+		local top = math.floor(last / CELL) * CELL - (slice + 1) * rows * CELL
+		local x, turn = Highway.middle(top + rows * CELL / 2)
+		local wide = math.ceil((Highway.Reach / math.cos(turn) + 24) / CELL)
+		local left = math.floor(x / CELL) * CELL - wide * CELL
+		local nx, nz = wide * 2, rows
+		local h, kind = {}, {}
+		local low, high = math.huge, -math.huge
+		for i = 1, nx do
+			h[i], kind[i] = {}, {}
+			for k = 1, nz do
+				local height, what = Highway.land(left + (i - 0.5) * CELL, top + (k - 0.5) * CELL)
+				h[i][k], kind[i][k] = height, WHAT[what]
+				low, high = math.min(low, height), math.max(high, height)
+			end
+		end
+		local bottom = math.floor((low - 8) / CELL) * CELL
+		local ny = math.ceil((high + CELL - bottom) / CELL)
+		local dry = table.create(ny, table.create(nz, 0))
+		local material, solid, liquid = table.create(nx), table.create(nx), table.create(nx, dry)
+		for i = 1, nx do
+			local mx, sx = table.create(ny), table.create(ny)
+			for y = 1, ny do
+				local base = bottom + (y - 1) * CELL
+				local my, sy = table.create(nz), table.create(nz)
+				for k = 1, nz do
+					local fill = math.clamp((h[i][k] - base) / CELL, 0, 1)
+					my[k] = if fill > 0 then (if h[i][k] - base > CELL * 2 then M.Ground else kind[i][k]) else M.Air
+					sy[k] = fill
+				end
+				mx[y], sx[y] = my, sy
+			end
+			material[i], solid[i] = mx, sx
+		end
+		local from = Vector3.new(left, bottom, top)
+		terrain:WriteVoxelChannels(Region3.new(from, from + Vector3.new(nx, ny, nz) * CELL), CELL, { SolidMaterial = material, SolidOccupancy = solid, LiquidOccupancy = liquid })
+		task.wait()
 	end
 end
 

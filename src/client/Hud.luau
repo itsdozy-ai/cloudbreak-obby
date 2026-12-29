@@ -8,6 +8,8 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Spades = require(ReplicatedStorage.Shared.Spades)
+local Cards = require(script.Parent.Cards)
 local Faces = require(script.Parent.Faces)
 local Ui = require(script.Parent.Ui)
 
@@ -22,6 +24,8 @@ local meter: any, meterFill: any, meterMe: any, meterCops: any, cards: any
 local hint: any, hintText: any
 local prompt: any, promptText: any
 local fade: any
+local grabbed: any, grabbedText: any
+local grabbedUntil = 0
 local flashes: { any } = {}
 local captionUntil, toastUntil, hintUntil, promptUntil = 0, 0, 0, 0
 local flashing = 0
@@ -94,6 +98,11 @@ function Hud.start(playerGui: Instance)
 	marker("Goal", "The ride", Config.Others.Driver.Color).Position = UDim2.new(1, 0, 1, 4)
 	cards = Ui.text({ Name = "Cards", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, 64, 0.5, 0), Size = UDim2.fromOffset(220, 34), TextSize = 27, TextXAlignment = Enum.TextXAlignment.Left, Parent = meter })
 
+	-- The card you just picked up, for a moment, top right.
+	grabbed = Ui.create("Frame", { Name = "Grabbed", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 34), Size = UDim2.fromOffset(74, 74 * Cards.Tall), BackgroundTransparency = 1, Visible = false, Parent = root })
+	grabbedText = Ui.text({ Name = "Which", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 1, 6), Size = UDim2.fromOffset(240, 28), TextSize = 22, TextXAlignment = Enum.TextXAlignment.Right, Parent = grabbed })
+	outline(2).Parent = grabbedText
+
 	hint = Ui.create("Frame", { Name = "Hint", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromOffset(560, 92), BackgroundColor3 = Ui.Gold, Visible = false, Parent = root }, { Ui.corner(8) })
 	hintText = Ui.text({ Name = "Do", Size = UDim2.fromScale(1, 1), TextSize = 52, TextColor3 = Ui.Ink, FontFace = Ui.Loud, Parent = hint })
 	prompt = Ui.create("Frame", { Name = "Prompt", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -166), Size = UDim2.fromOffset(900, 46), BackgroundTransparency = 1, Visible = false, Parent = root })
@@ -162,6 +171,26 @@ function Hud.prompt(pad: string, keys: string, touch: string, seconds: number)
 	promptUntil = os.clock() + seconds
 end
 
+local RANKS = { [11] = "Jack", [12] = "Queen", [13] = "King", [14] = "Ace" } :: { [number]: string }
+local SPECIAL = { Joker = "Joker!", Gold = "Gold ace  +5", Goose = "The goose  +3" } :: { [string]: string }
+-- Shows a card that was just picked up.
+function Hud.card(card: number, kind: string?)
+	local old = grabbed:FindFirstChild("Sheet")
+	if old then
+		old:Destroy()
+	end
+	local sheet = Ui.create("Frame", { Name = "Sheet", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Cards.Paper, BorderSizePixel = 0, Parent = grabbed }, { Ui.corner(5) })
+	if kind then
+		Cards.special(sheet, kind, 74)
+	else
+		Cards.face(sheet, card, 74)
+	end
+	local rank = Spades.rank(card)
+	grabbedText.Text = if kind then SPECIAL[kind] else string.format("%s of %s", RANKS[rank] or tostring(rank), ({ "Clubs", "Diamonds", "Hearts", "Spades" })[Spades.suit(card)])
+	grabbed.Visible = true
+	grabbedUntil = os.clock() + (if kind then 1.8 else 0.9)
+end
+
 function Hud.meter(share: number?, behind: number?, count: number?)
 	meter.Visible = share ~= nil
 	if share then
@@ -189,6 +218,9 @@ function Hud.step()
 	end
 	if hint.Visible and now > hintUntil then
 		hint.Visible = false
+	end
+	if grabbed.Visible and now > grabbedUntil then
+		grabbed.Visible = false
 	end
 	if prompt.Visible and now > promptUntil then
 		prompt.Visible = false

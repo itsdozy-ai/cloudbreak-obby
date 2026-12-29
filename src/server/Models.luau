@@ -320,6 +320,7 @@ function Models.load(map: Instance)
 			cruiser(folder)
 			ride(folder)
 			redress(map, folder)
+			redress(ReplicatedStorage:WaitForChild("Highway"), folder)
 		end)
 		if not ok then
 			warn("Not everything was swapped for its model:", problem)

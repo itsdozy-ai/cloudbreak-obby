@@ -340,13 +340,14 @@ return function(rng)
 
 	local LEAVES = { rgb(66, 88, 50), rgb(76, 98, 54), rgb(58, 78, 46), rgb(122, 108, 60), rgb(134, 98, 58), rgb(86, 98, 56) }
 	-- `near` trees, the ones along the way, have branches and a full crown.
-	function Homes.tree(parent, t, near)
+	function Homes.tree(parent, t, near, room)
 		local m = Kit.group("Tree", parent)
 		local x, z, y, tall, wide = t[1], t[2], t[3], t[4], t[5]
 		local color = LEAVES[1 + math.floor(rng() ^ 1.5 * #LEAVES)]
 		local frame = CFrame.new(x, y, z) * CFrame.Angles(0, rng(0, 6), 0)
-		if tall > 30 and rng() < 0.2 then -- an evergreen
-			Kit.looks(m, near and "Pine" or "FarPine", frame, Vector3.new(math.clamp(wide / 13, 0.7, 1.6), tall / 40, math.clamp(wide / 13, 0.7, 1.6)))
+		if tall > 30 and rng() < 0.2 then -- an evergreen, whose skirts stay out of the path
+			if room then wide = math.min(wide, math.max(5, (room - 5.5) * 2)) end
+			Kit.looks(m, near and "Pine" or "FarPine", frame, Vector3.new(math.clamp(wide / 13, 0.4, 1.6), tall / 40, math.clamp(wide / 13, 0.4, 1.6)))
 			Kit.post(m, frame, 0, tall * 0.2 - 1, 0, tall * 0.4 + 2, 1.3, rgb(74, 60, 50), { name = "Trunk", material = M.Wood, solid = near })
 			local layers = near and 9 or 4
 			for i = 1, layers do

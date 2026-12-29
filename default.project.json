@@ -40,7 +40,8 @@
     "ReplicatedStorage": {
       "Shared": { "$path": "src/shared", "Route": { "$path": "build/Route.luau" } },
       "Crew": { "$path": "build/Crew.rbxm" },
-      "Rides": { "$path": "build/Rides.rbxm" }
+      "Rides": { "$path": "build/Rides.rbxm" },
+      "Highway": { "$path": "build/Highway.rbxm" }
     },
     "ServerScriptService": { "Server": { "$path": "src/server", "Land": { "$path": "build/Land.luau" } } },
     "StarterPlayer": {

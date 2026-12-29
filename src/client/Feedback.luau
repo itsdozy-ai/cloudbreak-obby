@@ -11,7 +11,8 @@ local player = Players.LocalPlayer
 local Feedback = {}
 
 local volumes = { Select = 0.3, Pop = 0.35, Jump = 0.4, Win = 0.6, Oof = 0.35, Trip = 0.7, Swish = 0.25, Card = 0.6, Shuffle = 0.7,
-	Switch = 0.9, Click = 0.9, Siren = 0.45, Radio = 0.35, Honk = 0.4, Door = 0.6, Peel = 0.6, Dap = 0.9, Cheer = 0.4 }
+	Switch = 0.9, Click = 0.9, Siren = 0.45, Radio = 0.35, Honk = 0.4, Door = 0.6, Peel = 0.6, Dap = 0.9, Cheer = 0.4,
+	Crinkle = 0.5, Crunch = 0.5, Slip = 0.45, Flop = 0.6 }
 -- Sounds that repeat quickly get several copies, so they overlap instead of
 -- cutting each other off. Seconds is how much of the recording to use.
 local rapid: { [string]: { copies: number, seconds: number } } = {
@@ -19,6 +20,8 @@ local rapid: { [string]: { copies: number, seconds: number } } = {
 	Dap = { copies = 3, seconds = 1.2 },
 	Click = { copies = 3, seconds = 0.6 },
 	Honk = { copies = 2, seconds = 1 },
+	Crinkle = { copies = 2, seconds = 0.7 },
+	Crunch = { copies = 3, seconds = 0.6 },
 }
 local rumbles = {
 	Select = Enum.HapticEffectType.UIClick,

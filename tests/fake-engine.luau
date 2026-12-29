@@ -452,7 +452,7 @@ return function(placePath: string, saves)
 		Vector3 = setmetatable({ FromNormalId = function(side)
 			return ({ Right = Vector3.xAxis, Left = -Vector3.xAxis, Top = Vector3.yAxis, Bottom = -Vector3.yAxis, Back = Vector3.zAxis, Front = -Vector3.zAxis })[side.Name]
 		end }, { __index = Vector3 }), Vector2 = roblox.Vector2, CFrame = roblox.CFrame, Color3 = roblox.Color3, UDim = roblox.UDim, UDim2 = roblox.UDim2,
-		Font = roblox.Font, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, Region3 = roblox.Region3, ColorSequence = roblox.ColorSequence,
+		Font = roblox.Font, NumberRange = roblox.NumberRange, NumberSequence = roblox.NumberSequence, NumberSequenceKeypoint = roblox.NumberSequenceKeypoint, ColorSequenceKeypoint = roblox.ColorSequenceKeypoint, Region3 = roblox.Region3, ColorSequence = roblox.ColorSequence,
 		TweenInfo = { new = function(t, style) return { time = t, style = style } end },
 		OverlapParams = { new = function() return {} end }, RaycastParams = { new = function() return {} end },
 		Random = { new = function() return { NextNumber = function(_, low, high) return (low or 0) + math.random() * ((high or 1) - (low or 0)) end, NextInteger = function(_, low, high) return math.random(low, high) end } end },

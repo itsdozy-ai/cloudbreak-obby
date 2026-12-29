@@ -29,7 +29,7 @@ Config.Chase = {
 	Lane = 3.7, -- studs between lanes
 	Gap = 34, -- how far back the cops start
 	CloseGap = 9, -- how near they get when you trip
-	Recover = 7, -- seconds without tripping before you have shaken them off
+	Recover = 6, -- seconds without tripping before you have shaken them off
 	Quickest = 45, -- nobody can finish faster than this many seconds
 }
 
@@ -55,6 +55,10 @@ Config.Sounds = {
 	Peel = "rbxassetid://9113661510",
 	Dap = "rbxassetid://9114796961",
 	Cheer = "rbxassetid://9120974378",
+	Crinkle = "rbxassetid://9117410297",
+	Crunch = "rbxassetid://9113734636",
+	Slip = "rbxassetid://9119198150",
+	Flop = "rbxassetid://9113470020",
 }
 Config.Loops = {
 	Crickets = "rbxassetid://9112764573",

@@ -1,6 +1,6 @@
 --!strict
--- The run for the ride. You run by yourself; left and right change lanes and take
--- corners, and you jump or slide past whatever is in the way. Trip once and the
+-- The run for the ride. You run by yourself and follow the path round its corners; you
+-- can go anywhere across it, and jump or slide past whatever is in the way. Trip once and the
 -- cops are right behind you. Trip again before you shake them and it is over.
 
 local ContextActionService = game:GetService("ContextActionService")
@@ -25,12 +25,15 @@ export type Result = { ok: boolean, reason: string, time: number, cards: number 
 local C = Config.Chase
 local ACTIONS = "ChaseMove"
 local GRAVITY, LEAP = 82, 27
-local CALL = 40 -- how far ahead of a corner it is called out, and you can take it
+local CALL = 44 -- how far ahead of a corner it is called out
+local WIDE = 4.7 -- how far out you can go either way
+local ACROSS = 15 -- how fast you go sideways, in studs a second
+local TALL, LOW = 5.1, 2.3 -- how high you are, running and sliding
 local SLIDE = 0.68
 local PIER = 58 -- the first stretch is narrow
 local SOUTH = Vector3.new(-0.39, 0, 0.92) -- the way the cops come from, down the lake path
 
-type Card = { at: number, lane: number, up: number, part: BasePart, base: CFrame, taken: boolean }
+type Card = { at: number, lane: number, up: number, part: BasePart, base: CFrame, taken: boolean, number: number, special: string? }
 
 local running = false
 local people: People
@@ -47,14 +50,17 @@ local turns: { Track.Turn } = {}
 local finished: BindableEvent = Instance.new("BindableEvent")
 
 local s, x, y, rise = 0, 0, 0, 0 -- how far along, how far right, how high, and rising how fast
-local lane = 0
+local aim = 0 -- how far right you are heading for
+local held = { Left = false, Right = false }
+local push = 0 -- the stick, from -1 to 1
+local feetWere: Vector3? = nil
 local slideUntil, jumpWanted = 0, 0
 local stumble = 0 -- seconds left of recovering your feet
 local danger = 0 -- seconds until the cops fall back
 local gap = C.Gap
 local safeUntil = 0
 local elapsed, collected = 0, 0
-local turnIndex, turned, hinted = 1, false, false
+local turnIndex, hinted = 1, false
 local taught: { [string]: number } = {}
 local zone = 0
 local heading = Vector3.new(0, 0, -1)
@@ -68,19 +74,9 @@ local function press(what: string)
 	end
 	local now = os.clock()
 	if what == "Left" or what == "Right" then
-		local side = if what == "Left" then -1 else 1
-		local turn = turns[turnIndex]
-		if turn and not turned and s > turn.at - CALL and side == turn.side then
-			turned = true
-			Feedback.play("Swish")
-			Hud.hint("NICE", 0.35)
-			return
-		end
-		local wanted = math.clamp(lane + side, -1, 1)
-		if wanted ~= lane then
-			lane = wanted
-			Feedback.play("Swish")
-		end
+		-- One swipe is one lane over.
+		aim = math.clamp(aim + (if what == "Left" then -C.Lane else C.Lane), -WIDE, WIDE)
+		Feedback.play("Swish")
 	elseif what == "Jump" then
 		jumpWanted = now + 0.16
 		slideUntil = 0
@@ -100,7 +96,8 @@ local KEYS = {
 	[Enum.KeyCode.S] = "Slide", [Enum.KeyCode.Down] = "Slide", [Enum.KeyCode.C] = "Slide", [Enum.KeyCode.ButtonB] = "Slide", [Enum.KeyCode.ButtonX] = "Slide", [Enum.KeyCode.DPadDown] = "Slide",
 } :: { [Enum.KeyCode]: string }
 
--- One push of the stick or one swipe is one move.
+-- Pushing the stick sideways steers, as far as you push it. Up and down, and swipes,
+-- are one move each.
 local stickReady = true
 local swipes: { [InputObject]: Vector3 } = {}
 UserInputService.InputChanged:Connect(function(input)
@@ -109,11 +106,12 @@ UserInputService.InputChanged:Connect(function(input)
 	end
 	if input.KeyCode == Enum.KeyCode.Thumbstick1 then
 		local at = input.Position
-		if math.max(math.abs(at.X), math.abs(at.Y)) < 0.35 then
+		push = if math.abs(at.X) > 0.22 then math.clamp((math.abs(at.X) - 0.22) / 0.6, 0, 1) * math.sign(at.X) else 0
+		if math.abs(at.Y) < 0.4 then
 			stickReady = true
-		elseif stickReady and math.max(math.abs(at.X), math.abs(at.Y)) > 0.6 then
+		elseif stickReady and math.abs(at.Y) > 0.7 and math.abs(at.Y) > math.abs(at.X) then
 			stickReady = false
-			press(if math.abs(at.X) > math.abs(at.Y) then (if at.X < 0 then "Left" else "Right") else (if at.Y > 0 then "Jump" else "Slide"))
+			press(if at.Y > 0 then "Jump" else "Slide")
 		end
 	elseif swipes[input] then
 		local moved = input.Position - swipes[input]
@@ -150,8 +148,9 @@ local function trip(reason: string)
 	if now < safeUntil then
 		return
 	end
-	safeUntil = now + 1.1
+	safeUntil = now + 1.7
 	Feedback.play("Trip")
+	Hud.hint(string.upper(reason), 1.1)
 	shake = 0.5
 	if danger > 0 then
 		finish(false, reason)
@@ -170,16 +169,18 @@ local WHY = {
 local TEACH = {
 	low = { "JUMP!", "A or stick up to jump", "Space or W to jump", "Swipe up to jump" },
 	high = { "SLIDE!", "B or stick down to slide", "S or Down to slide", "Swipe down to slide" },
-	wall = { "MOVE OVER!", "Left stick to change lanes", "A and D to change lanes", "Swipe sideways to change lanes" },
+	wall = { "MOVE OVER!", "Left stick to go round it", "Hold A or D to go round it", "Swipe sideways to go round it" },
 } :: { [string]: { string } }
 
--- Checks what is under your feet and in your face right now.
-local function meet(before: number)
-	local reach = stumble > 0
+-- Checks what you are touching, all the way from where your feet were to where they are.
+local function meet(feet: Vector3)
+	local was = feetWere or feet
+	feetWere = feet
+	local tall = if os.clock() < slideUntil then LOW else TALL
 	for _, o in obstacles do
+		local away = o.at - s
 		if not o.passed then
-			local away = o.at - o.long - s
-			if away < 40 and away > 28 and o.lanes[lane] and (taught[o.kind] or 0) < 2 then
+			if away < 44 and away > 30 and x > o.left - 1 and x < o.right + 1 and (taught[o.kind] or 0) < 2 then
 				taught[o.kind] = (taught[o.kind] or 0) + 1
 				local words = TEACH[o.kind]
 				Hud.hint(words[1], 0.9)
@@ -192,24 +193,17 @@ local function meet(before: number)
 					Talk.chat("Raman" == Talk.you and "1" or "Raman", Talk.pick(Lines.Run.Goose), 3)
 				end
 			end
-			if s >= o.at - o.long and before <= o.at + o.long then
-				local inLane = false
-				for which in o.lanes do
-					inLane = inLane or math.abs(x - which * C.Lane) < C.Lane * 0.55
-				end
-				local hit = inLane
-				if o.kind == "low" then
-					hit = inLane and y < o.tall * 0.72
-				elseif o.kind == "high" then
-					hit = inLane and os.clock() > slideUntil
-				end
-				if hit and not reach then
-					o.passed = true
-					trip(WHY[o.name] or "You tripped")
-					return
+			if math.abs(away) < o.long + 5 and stumble <= 0 and os.clock() > safeUntil then
+				local steps = math.max(1, math.ceil((feet - was).Magnitude / 0.5))
+				for i = 1, steps do
+					if Obstacles.touches(o, was:Lerp(feet, i / steps), tall) then
+						o.passed = true
+						trip(WHY[o.name] or "You tripped")
+						return
+					end
 				end
 			end
-			if s > o.at + o.long then
+			if away < -o.long - 5 then
 				o.passed = true
 			end
 		end
@@ -218,8 +212,20 @@ local function meet(before: number)
 		if not card.taken and math.abs(card.at - s) < 2.2 and math.abs(x - card.lane * C.Lane) < 2.2 and math.abs(y - card.up) < 3.4 then
 			card.taken = true
 			hide(card.part)
-			collected += 1
+			collected += if card.special == "Gold" then 5 elseif card.special == "Goose" then 3 else 1
 			Feedback.play("Card")
+			Hud.card(card.number, card.special)
+			if card.special == "Joker" then
+				-- The joker trips up the cops: they fall right back.
+				Feedback.play("Pop")
+				danger = 0
+				gap = math.max(gap, C.Gap * 1.5)
+				Hud.hint("JOKER! COPS FALL BACK", 1.2)
+			elseif card.special == "Goose" then
+				Feedback.play("Honk")
+			elseif card.special then
+				Feedback.play("Pop")
+			end
 		end
 	end
 end
@@ -231,15 +237,11 @@ local function corners()
 	end
 	if not hinted and s > turn.at - CALL then
 		hinted = true
-		Hud.hint(if turn.side > 0 then "TURN RIGHT  >" else "<  TURN LEFT", 1.5)
-		Feedback.play("Pop")
+		Hud.hint(if turn.side > 0 then "RIGHT TURN  >" else "<  LEFT TURN", 1.1)
 	end
 	if s > turn.at + 3 then
-		if not turned then
-			trip("You missed the turn")
-		end
 		turnIndex += 1
-		turned, hinted = false, false
+		hinted = false
 	end
 end
 
@@ -331,7 +333,6 @@ function Chase.step(delta: number)
 	local top = C.StartSpeed + (C.TopSpeed - C.StartSpeed) * share
 	local speed = top * (if stumble > 0 then 0.5 else 1)
 	stumble = math.max(0, stumble - delta)
-	local before = s
 	s += speed * delta
 
 	-- Up and down
@@ -347,7 +348,9 @@ function Chase.step(delta: number)
 	end
 	-- Side to side. The pier is narrower than the paths.
 	local narrow = math.clamp((s - PIER + 26) / 26, 0.42, 1)
-	x += (lane * C.Lane * narrow - x) * math.min(1, delta * 13)
+	local steer = if push ~= 0 then push else (if held.Right then 1 else 0) - (if held.Left then 1 else 0)
+	aim = math.clamp(aim + steer * ACROSS * delta, -WIDE, WIDE)
+	x += (aim * narrow - x) * math.min(1, delta * 14)
 
 	-- How close they are
 	if danger > 0 then
@@ -360,9 +363,8 @@ function Chase.step(delta: number)
 	gap += (wanted - gap) * math.min(1, delta * (if wanted < gap then 5 else 1.2))
 
 	corners()
-	if running then
-		meet(before)
-	end
+	local ground = Track.at(Track.run, s, x)
+	meet(ground.Position + Vector3.new(0, y, 0))
 	if not running then
 		return -- caught, and the ending has already started moving people
 	end
@@ -371,8 +373,7 @@ function Chase.step(delta: number)
 	local you = people.you
 	you.move = if stumble > 0 then "trip" elseif now < slideUntil then "slide" elseif y > 0.4 then "jump" else "run"
 	you.stride += delta * pace(speed)
-	local ground = Track.at(Track.run, s, x)
-	you.at = ground * CFrame.new(0, y, 0)
+	you.at = ground * CFrame.new(0, y, 0) * CFrame.Angles(0, -(aim * narrow - x) * 0.16, 0) -- turned the way you are going
 	you:step(delta)
 	crowd(delta, speed)
 
@@ -442,15 +443,17 @@ function Chase.prepare(cast: People, parent: Instance)
 	obstacles, spots = Obstacles.lay(turns, folder)
 	cards = {}
 	for i, spot in spots do
-		local part = Cards.part((i * 23 - 1) % 52 + 1, folder, 0.68, true) -- every card of the deck once
+		local number = (i * 23 - 1) % 52 + 1 -- every card of the deck once
+		local part = Cards.loose(number, folder, spot.special, i)
 		part.Name = "LooseCard"
 		local base = Track.at(Track.run, spot.at, spot.lane * C.Lane) * CFrame.new(0, 2.2 + spot.up, 0)
 		part.CFrame = base * CFrame.Angles(math.rad(-12), 0, 0)
-		table.insert(cards, { at = spot.at, lane = spot.lane, up = spot.up, part = part, base = base, taken = false })
+		table.insert(cards, { at = spot.at, lane = spot.lane, up = spot.up, part = part, base = base, taken = false, number = number, special = spot.special })
 	end
-	s, x, y, rise, lane = 9, 0, 0, 0, 0
+	s, x, y, rise, aim, push = 9, 0, 0, 0, 0, 0
+	held.Left, held.Right, feetWere = false, false, nil
 	slideUntil, jumpWanted, stumble, danger, gap, safeUntil, collected, elapsed = 0, 0, 0, 0, C.Gap, 0, 0, 0
-	turnIndex, turned, hinted, zone, shake = 1, false, false, 0, 0
+	turnIndex, hinted, zone, shake = 1, false, 0, 0
 	heading = Track.heading(Track.run, s + 5)
 	nextShout = os.clock() + 5
 end
@@ -460,8 +463,11 @@ function Chase.go(): Result
 	running = true
 	Chase.step(0)
 	ContextActionService:BindActionAtPriority(ACTIONS, function(_, state, input)
-		if state == Enum.UserInputState.Begin then
-			press(KEYS[input.KeyCode])
+		local what = KEYS[input.KeyCode]
+		if what == "Left" or what == "Right" then
+			held[what] = state == Enum.UserInputState.Begin -- as long as you hold it
+		elseif state == Enum.UserInputState.Begin then
+			press(what)
 		end
 		return Enum.ContextActionResult.Sink
 	end, false, 3500, table.unpack((function()

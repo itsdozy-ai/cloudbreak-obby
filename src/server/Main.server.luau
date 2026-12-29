@@ -185,6 +185,14 @@ if not ok then
 end
 landReady = true
 
+-- The road out of town is only needed later on, so nobody waits for it.
+task.spawn(function()
+	local fine, why = pcall(Ground.highway)
+	if not fine then
+		warn("The road out of town did not finish", why)
+	end
+end)
+
 -- Nobody should be without a character for long.
 while true do
 	task.wait(3)

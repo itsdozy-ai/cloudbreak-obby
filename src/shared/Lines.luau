@@ -23,6 +23,16 @@ Lines.Waiting = {
 	Raman = { "Nobody talk about the goose.", "I got us a ride home already, just saying.", "This gazebo is undefeated." },
 } :: { [string]: { string } }
 
+-- Before the first deal. (The brand is made up, and so is the goose. Probably.)
+Lines.Snack = {
+	{ "Raman", "Hold on, before we start. Anybody want one of these? They're from China." },
+	{ "Mike", "What are they?" },
+	{ "Raman", "Sesame crisps. Angry Goose brand. The good stuff." },
+	{ "Damari", "Why is there a goose on the bag, Raman? After what happened?" },
+	{ "Kyree", "Nah, these are actually good. Pass that bag back." },
+	{ "Raman", "One each! That bag cost me my whole allowance." },
+} :: { Line }
+
 Lines.Deal = {
 	{ "1", "Aight, spades. Me and {you} can't be on the same team, that's not fair to them." },
 	{ "2", "{pal} got you. How many books, {you}?" },
