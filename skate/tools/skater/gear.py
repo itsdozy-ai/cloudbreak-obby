@@ -20,6 +20,10 @@ def make(top):
         col = np.array([[.055, .055, .06], [.88, .87, .84], [.40, .83, .66]])[k]; add(P * [s, 1, 1], N * [s, 1, 1], F, col, 'phones')
         yoke = np.array([EAR + [.030, .000, .036], EAR + [.031, .030, .029], EAR + [.030, .052, .010], EAR + [.029, .056, 0], EAR + [.030, .052, -.010], EAR + [.031, .030, -.029], EAR + [.030, .000, -.036]])
         t = np.linspace(0, 6, 31); from scipy.interpolate import CubicSpline; add(*[v * [s, 1, 1] if i < 2 else v for i, v in enumerate(tube(CubicSpline(np.arange(7), yoke)(t), .0028, 8))], (.72, .73, .74), 'metal')
+        ROT = np.array([[np.cos(.10), 0, np.sin(.10)], [0, 1, 0], [-np.sin(.10), 0, np.cos(.10)]]); q = np.linspace(0, 2 * np.pi, 41)[:-1]; at = EAR + [.012, 0, 0]
+        for r_, x_, th, col, name in ((.0185, .0287, .0009, (.75, .76, .78), 'metal'), (.0120, .0293, .0006, (.16, .30, .25), 'phones')):      # a metal ring round the plate and a groove in it
+            ring = (np.stack([0 * q + x_, np.cos(q) * r_ * 1.18, np.sin(q) * r_], -1)) @ ROT.T + at; P, N, F = tube(ring, th, 6, True, (1, 0, 0)); add(P * [s, 1, 1], N * [s, 1, 1], F, col, name)
+        for z_ in (-.007, 0, .007): c_ = np.array([.0165, -.0400 + abs(z_) * .12, z_]) @ ROT.T + at; P, N, F = mesh(lambda p: ellipsoid(p, c_, A(.0030, .0016, .0024)), c_ - .006, c_ + .006, .0012); add(P * [s, 1, 1], N * [s, 1, 1], F, (.45, .46, .48), 'phones')      # buttons
     # The band: a flat strap over the hair, padded underneath.
     a = np.linspace(-1, 1, 49) * np.radians(100); w, base = .1105, 1.722; crown = top + .010
     path = np.stack([np.sin(a) * w, np.where(np.cos(a) > 0, base + np.cos(a) * (crown - base), base + np.cos(a) * .05), np.full(49, -.006)], -1); T = np.gradient(path, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; O = np.stack([-T[:, 1], T[:, 0], 0 * a], -1); O *= np.sign(O[:, 1:2] * 1.0 + O[:, :1] * np.sign(path[:, :1]) + 1e-9)

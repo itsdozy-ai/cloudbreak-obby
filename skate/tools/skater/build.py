@@ -9,7 +9,7 @@ import sys
 import cv2
 import numpy as np
 
-import body, cloth, gear, hair, head, save
+import body, cloth, detail, gear, hair, head, save
 from shapes import smooth
 
 S = sys.argv[1]; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../assets'); os.makedirs(OUT, exist_ok=True); B = body.B
@@ -19,7 +19,7 @@ def add(name, material, m, w=None, bone=None):
     if w is None: w = np.zeros((n, len(B))); w[:, B[bone]] = 1
     col = m.get('color', np.ones((n, 3))); sh = m.pop('shade', np.ones(n)); m['color'] = np.c_[np.broadcast_to(col, (n, 3)), sh]; m['w'] = w; m.setdefault('uv', np.zeros((n, 2))); m = cloth.tidy(m); parts.append(dict(name=name, material=material, **m))
 
-skin = cv2.imread(S + '/skin.png'); tone = np.median(skin[830:900, 300:700].reshape(-1, 3), 0)[::-1] / 255; print('skin tone', tone.round(3))
+skin = cv2.imread(S + '/skin.png'); tone = np.median(skin[830:900, 300:700].reshape(-1, 3), 0)[::-1] / 255; print('skin tone', tone.round(3)); skin = detail.finish(skin); cv2.imwrite(S + '/skin2.png', skin); tone = detail.arms(np.array([tone]))[0]
 P = g['P'].reshape(-1, 3); N = np.nan_to_num(g['N'], nan=0).reshape(-1, 3); N[:nu] = [0, 1, 0]; uv = np.stack(np.meshgrid((np.arange(nu) * 1023 / (nu - 1) + .5) / 1024, (np.arange(nv) * 1023 / (nv - 1) + .5) / 1024), -1).reshape(-1, 2)
 d = lambda p: np.where(p[..., 1] > 0, head.skull(p), 1); sh = body.shade(d, P, N, .06); sh = sh * (1 - .35 * smooth(P[:, 1], 1.575, 1.548) * smooth(P[:, 2], .0, .05)); keep = save.grid_index(nv, nu).reshape(-1, 3);
 add('head', 'skin', dict(pos=P, nor=N, uv=uv, index=keep, shade=sh), body.weights('head', P))
@@ -38,7 +38,7 @@ h, atlas = hair.make(g); shade = h.pop('shade'); add('hair', 'hair', dict(**h, s
 # The goatee: the same curls, small, on the chin.
 x, y, z = P.T; go = smooth(1.5815 - 11 * x ** 2 - y, -.0005, .0085) * smooth(np.abs(x), .0245, .015) * smooth(z, .060, .074); quads = save.grid_index(nv, nu).reshape(-1, 3); quads = quads[(go[quads] > .05).any(1)]; gp, gn, gu, gi, gs = [], [], [], [], []
 for k in range(7):
-    t = (k + .5) / 7; ly, lx = divmod(int(1 + t * 14), 4); q = np.clip(np.stack([.5 + x * 3.4, .62 + (y - 1.57) * 3.4 + (z - .09) * 2.4], 1), .02, .98); gp.append(P + (N * .75 + [0, -.45, .15]) * (go * t * .0095)[:, None]); gn.append(N); gu.append((q + [lx, ly]) / 4); gi.append(quads + k * len(P)); gs.append(np.full(len(P), .45 + .5 * t))
+    t = (k + .5) / 7; ly, lx = divmod(int(1 + t * 10), 4); q = np.clip(np.stack([.5 + x * 3.4, .62 + (y - 1.57) * 3.4 + (z - .09) * 2.4], 1), .02, .98); gp.append(P + (N * .75 + [0, -.45, .15]) * (go * t * .0095)[:, None]); gn.append(N); gu.append((q + [lx, ly]) / 4); gi.append(quads + k * len(P)); gs.append(np.full(len(P), .45 + .5 * t))
 add('goatee', 'hair', dict(pos=np.concatenate(gp), nor=np.concatenate(gn), uv=np.concatenate(gu), index=np.concatenate(gi), shade=np.concatenate(gs)), bone='head')
 for m in gear.make(1.8055 + .012): 
     n, bo = m.pop('name'), m.pop('bone'); 
@@ -74,7 +74,7 @@ for mat, ps in merged.items():
 line = json.dumps(dict(tone=tone.round(4).tolist(), parts=heads)).encode(); line += b' ' * (-(len(line) + 4) % 4); open(OUT + '/skater.bin', 'wb').write(np.uint32(len(line)).tobytes() + line + blob)
 print({h['material']: h['triangles'] for h in heads}, 'total', sum(h['triangles'] for h in heads), 'bytes', len(blob)); [print(f, os.path.getsize(OUT + '/' + f)) for f in sorted(os.listdir(OUT))]
 if len(sys.argv) > 2:
-    cv2.imwrite(S + '/tee.png', cloth.tee()); cv2.imwrite(S + '/denim.png', cloth.denim()); cv2.imwrite(S + '/hair.png', atlas); tex = dict(skin='skin.png', lid1='none', lid2='skin.png', hair='hair.png', tee='tee.png', denim='denim.png'); look = []
+    cv2.imwrite(S + '/tee.png', cloth.tee()); cv2.imwrite(S + '/denim.png', cloth.denim()); cv2.imwrite(S + '/hair.png', atlas); tex = dict(skin='skin2.png', lid1='none', lid2='skin2.png', hair='hair.png', tee='tee.png', denim='denim.png'); look = []
     for m, ps in merged.items():
         if m == 'lid1': continue
         for p in ps: q = dict(pos=p['pos'], nor=p['nor'], uv=p['uv'], index=p['index'], shine=dict(silver=5, gold=4, phones=1).get(m, .3)); q.update(dict(texture=tex[m]) if m in tex else dict(color=np.mean(p['color'][:, :3], 0).tolist())); q.update(dict(cut=.45) if m == 'hair' else {}); look.append(q)

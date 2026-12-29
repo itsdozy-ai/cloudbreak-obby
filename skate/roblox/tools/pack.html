@@ -13,13 +13,13 @@ window.make = async what => {
   got.meshes = []; got.pics = new Map();
   if (what === 'skater') {
     const files = await loadSkater('../../assets/'); const parts = []; const fake = { texture: s => s, material: o => o, mesh: m => m, add: (m, mat, o) => { const n = { m, mat, visible: true, ...o }; parts.push(n); return n; } }; const sk = createSkater(fake, files), names = Object.entries(sk.nodes);
-    const pal = palette(), D = [.79, .735, .70];
+    const pal = palette(), D = [.97, .95, .92];
     const tint = async (img, c, max) => { const p = await pic(img, max), g = p.getContext('2d'), im = g.getImageData(0, 0, p.width, p.height); for (let i = 0; i < im.data.length; i += 4) for (let k = 0; k < 3; k++) im.data[i + k] *= c[k]; g.putImageData(im, 0, 0); return p; };
-    for (const [k, i, c, max] of [['skin', files.skin, D.map(v => Math.min(1, v * 1.12)), 1024], ['hair', files.hair, [.75, .75, .78], 1024], ['tee', files.tee, [.85, .87, .93], 1024], ['denim', files.denim, [1, 1, 1], 512]]) got.pics.set(k, url(await tint(i, c, max)));
+    for (const [k, i, c, max] of [['skin', files.skin, D, 2048], ['hair', files.hair, [.75, .75, .78], 1024], ['tee', files.tee, [.85, .87, .93], 1024], ['denim', files.denim, [1, 1, 1], 512]]) got.pics.set(k, url(await tint(i, c, max)));
     const G = { 0: 'hips' }; void G; const group = b => BONES[b];
     for (const [mat, n] of names) {
       if (mat === 'shadow') continue; const m = n.m, T = m.index.length / 3, W = Array.from({ length: BONES.length }, () => []), own = { skin: 'skin', lid1: 'skin', lid2: 'skin', hair: 'hair', tee: 'tee', denim: 'denim' }[mat];
-      const base = mat === 'arm' ? [.79, .735, .70].map(v => v * 1.12) : [1, 1, 1];
+      const base = mat === 'arm' ? D : [1, 1, 1];
       // Cut along the line where a bone's pull drops under a fifth, so that sleeves and hems end in a clean edge.
       const pull = (v, b) => { let q = 0; for (let j = 0; j < 4; j++) if (m.joints[v * 4 + j] === b) q += m.weights[v * 4 + j] / 255; return q; }, whole = m, MIN = .2;
       W.forEach((_, b) => { const V = new Float32Array(whole.pos.length / 3); let any = false; for (let v = 0; v < V.length; v++) { V[v] = pull(v, b) - MIN; any ||= V[v] > 0; } if (!any) return;

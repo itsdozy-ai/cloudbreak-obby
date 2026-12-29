@@ -4,7 +4,7 @@ import { REST, COUNT } from '../core/rig.js';
 import { createBoard, DECK } from './board.js';
 
 // His skin was filmed in bright sun; this takes that light back out, so that the sun here does not count twice.
-const DEPTH = [0.79, 0.735, 0.70];
+const DEPTH = [0.86, 0.82, 0.78];
 
 const picture = url => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Missing picture ' + url)); i.src = url; });
 

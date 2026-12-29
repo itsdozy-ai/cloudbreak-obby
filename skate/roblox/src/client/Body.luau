@@ -10,7 +10,7 @@ local home = table.create(COUNT) -- takes a place in the standing model to a pla
 for i = 0, COUNT - 1 do home[i] = CFrame.new(-REST[i][0] * K, -REST[i][1] * K, -REST[i][2] * K) end
 local WHEELS = { { 0.082, 0.18 }, { -0.082, 0.18 }, { 0.082, -0.18 }, { -0.082, -0.18 } }
 
-local SKIN, TEE, JEANS, SHOE, HAIR, WHITE, MINT = Color3.fromRGB(141, 92, 66), Color3.fromRGB(28, 29, 31), Color3.fromRGB(126, 158, 194), Color3.fromRGB(30, 30, 32), Color3.fromRGB(20, 17, 16), Color3.fromRGB(236, 236, 232), Color3.fromRGB(98, 214, 165)
+local SKIN, TEE, JEANS, SHOE, HAIR, WHITE, MINT = Color3.fromRGB(214, 164, 132), Color3.fromRGB(28, 29, 31), Color3.fromRGB(126, 158, 194), Color3.fromRGB(30, 30, 32), Color3.fromRGB(20, 17, 16), Color3.fromRGB(236, 236, 232), Color3.fromRGB(98, 214, 165)
 local function plain(folder)
 	local list = {}
 	local function put(bone, shape, size, cf, color, material) local p = Instance.new("Part"); p.Shape, p.Size, p.Color, p.Material = Enum.PartType[shape], size * K, color, material or Enum.Material.SmoothPlastic; p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth; p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false; p.Parent = folder; table.insert(list, { part = p, bone = bone, at = CFrame.new(cf.Position * K) * cf.Rotation }) end

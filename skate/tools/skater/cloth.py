@@ -15,16 +15,28 @@ def word(im, text, x, y, size, fat, slant=.16, gap=5.0, arch=0.):
 def cloudy(s, seed, sizes): r = np.random.default_rng(seed); return sum(cv2.resize(r.standard_normal((k, k)).astype(np.float32), (s, s), interpolation=cv2.INTER_CUBIC) * a for k, a in sizes)
 
 def tee(size=1024):
-    """Left half: the front, right half: the back. Half a metre across each, 0.72 high, from y 1.53 down."""
-    im = np.zeros((size, size, 3), np.float32) + [.150, .142, .140]; im *= (1 + cloudy(size, 1, ((40, .05), (200, .04), (size, .07))))[..., None]
-    m = size / 1.0; W = int(size / 2); at = lambda x, y: (W / 2 + x * W / .5, (1.53 - y) * size / .72); mint = np.array([.70, .89, .62]); 
-    ink = np.zeros((size, size), np.float32); inner = np.zeros_like(ink); s = .0148 * W / .5; x, y = at(-.142, 1.185); word(ink, 'DOZY', x, y, s, 1.75, arch=.55); word(inner, 'DOZY', x, y, s, .30, arch=.55)
-    rows = np.arange(size)[:, None]; stripe = .5 + .5 * np.sin(rows * 2 * np.pi / 7.); fillv = np.clip(ink * (.25 + .75 * (stripe > .32)), 0, 1) * (1 - inner * .9)
-    x, y = at(-.128, 1.140); small = np.zeros_like(ink); word(small, 'SKATE', x, y, .0082 * W / .5, .95, slant=.16, gap=5.6); fillv = np.maximum(fillv, small)
-    wide = np.zeros_like(ink); x, y = at(-.142, 1.115); cv2.line(wide, (int(x), int(y)), (int(x + .30 * W / .5), int(y)), 1., 5, cv2.LINE_AA); fillv = np.maximum(fillv, wide)
-    b = np.zeros_like(ink); x, y = at(-.075, 1.375); word(b, 'DOZY', x + W, y, .0076 * W / .5, 1.25); fillv = np.maximum(fillv, b)
-    crack = np.clip(1.0 - np.maximum(cloudy(size, 5, ((160, .5), (420, .5))) - 1.25, 0) * 1.5, .35, 1); a = (fillv * crack * .94)[..., None]; im = im * (1 - a) + mint[::-1] * a
-    return (np.clip(im, 0, 1) * 255).astype(np.uint8)
+    """Left half: the front, right half: the back. Half a metre across each, 0.72 high, from y 1.53 down. The print is his own: a dozing moon with headphones."""
+    k = 2; size *= k; r = np.random.default_rng(12); im = np.zeros((size, size, 3), np.float32) + [.150, .142, .140]; im *= (1 + cloudy(size, 1, ((40, .05), (200, .04), (1024, .05))))[..., None]
+    yy, xx = np.mgrid[:size, :size]; im *= (1 + .07 * np.sin(xx * np.pi / 2.5) * (.5 + .5 * np.sin(yy * np.pi / 3)))[..., None]                     # the knit
+    W = size // 2; u = W / .5; at = lambda x, y: (W / 2 + x * u, (1.53 - y) * size / .72); v = size / .72
+    cream, mint, amber, night = ([.80, .90, .95], [.64, .82, .40], [.28, .62, .93], [.42, .26, .22])
+    def put(mask, col): nonlocal im; crack = np.clip(1 - np.maximum(CR - 1.3, 0) * 1.4, .4, 1); m = (np.clip(mask, 0, 1) * crack * .95)[..., None]; im = im * (1 - m) + np.array(col) * m
+    CR = cloudy(size, 5, ((160, .5), (900, .5))); new = lambda: np.zeros((size, size), np.float32); P = lambda x, y: tuple(int(q * 16) for q in at(x, y)); ell = lambda m, x, y, rx, ry, val=1., th=-1, a0=0, a1=360, rot=0: cv2.ellipse(m, tuple(int(q) for q in at(x, y)), (int(rx * u), int(ry * v)), rot, a0, a1, val, th, cv2.LINE_AA)
+    disc = new(); ell(disc, 0, 1.262, .098, .098); put(disc, night)
+    moon = new(); ell(moon, -.004, 1.266, .068, .068); ell(moon, .030, 1.280, .054, .054, 0.); put(moon, amber)
+    eye = new(); ell(eye, -.040, 1.262, .012, .009, 1., 5 * k, 10, 170); put(eye, [.12, .10, .12])
+    cups = new(); ell(cups, -.004, 1.270, .078, .080, 1., 7 * k, 195, 330); put(cups, cream); cups = new(); ell(cups, -.072, 1.252, .015, .024); put(cups, cream); cups = new(); ell(cups, -.074, 1.252, .008, .014); put(cups, mint)
+    zed = new(); 
+    for x, y, q in ((.030, 1.262, .0030), (.050, 1.283, .0040), (.068, 1.309, .0052)): word(zed, 'Z', *at(x, y), q * u, 1.15, slant=0)
+    put(zed, cream)
+    dots = new(); 
+    for x, y in ((-.075, 1.318), (.010, 1.345), (.080, 1.262), (.020, 1.190), (-.052, 1.188)): ell(dots, x, y, .0022, .0022)
+    put(dots, cream)
+    name = new(); word(name, 'DOZY', *at(-.112, 1.085), .0122 * u, 1.5, slant=0); put(name, cream); small = new(); word(small, 'SKATE', *at(-.060, 1.050), .0043 * u, 1.0, slant=0, gap=6.); put(small, mint)
+    back = new(); word(back, 'DOZY', *(np.array(at(-.052, 1.395)) + [W, 0]), .0054 * u, 1.45, slant=0); put(back, cream)
+    for y in (1.488, 1.484): 
+        q = int(at(0, y)[1]); im[q:q + 2, ::1] *= np.where(np.arange(size) % 12 < 8, 1.35, .9)[None, :, None]                       # stitching under the collar
+    im = cv2.resize(np.clip(im, 0, 1), (size // k, size // k), interpolation=cv2.INTER_AREA); return (im * 255).astype(np.uint8)
 
 def denim(size=512):
     y, x = np.mgrid[0:size, 0:size]; r = np.random.default_rng(3); twill = .5 + .5 * np.sin((x + y) * 2 * np.pi / 6.); warp = np.tile(cv2.GaussianBlur(r.standard_normal((1, size)).astype(np.float32), (0, 0), .7), (size, 1)); slub = cv2.GaussianBlur(np.tile(r.standard_normal((size, size)).astype(np.float32), (3, 3)), (0, 0), sigmaX=.6, sigmaY=9)[size:2 * size, size:2 * size]
