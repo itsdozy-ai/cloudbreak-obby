@@ -38,6 +38,7 @@ export const MATERIALS = {
   town: { rough: 0.85 },
   tower: { map: T.windows, rough: 0.6 },
   hills: { rough: 1 },
+  glow: { rough: 1, emissive: [1, 0.8, 0.6], emissiveStrength: 1.5 },
   bark: { rough: 0.95 },
   leaves: { kind: 'foliage', map: T.leaves, alphaTest: 0.45, vary: 0.25, subsurface: [1, 0.72, 0.30], scatter: 0.9, wind: 0.05, windHeight: 6, flutter: 0.012 },
 };
@@ -45,7 +46,7 @@ export const MATERIALS = {
 export const LIGHT = { sun: { dir: [-0.62, 0.40, -0.52], color: [1, 0.85, 0.65], intensity: 4.9 } };
 
 /** The trees in the planters stand on top of the riding surface, so their trunks are added to the solid afterwards. */
-function withTrunks(solid, list) {
+export function withTrunks(solid, list) {
   const pos = [], nor = [], index = [], at = solid.pos.length / 3, post = solid.mats.indexOf('post');
   for (const [x, y, z] of list) for (let i = 0; i < 6; i++) {
     const k = at + pos.length / 3, a = i * Math.PI / 3, b = a + Math.PI / 3; for (const [t, h] of [[a, -0.1], [b, -0.1], [b, 2.3], [a, 2.3]]) { pos.push(x + 0.15 * Math.cos(t), y + h, z + 0.15 * Math.sin(t)); nor.push(Math.cos(t), 0, Math.sin(t)); }
@@ -55,9 +56,8 @@ function withTrunks(solid, list) {
   return { pos: join(solid.pos, pos), nor: join(solid.nor, nor), index: join(solid.index, index), mat: join(solid.mat, new Array(index.length / 3).fill(post)), mats: solid.mats };
 }
 
-export function buildPark() {
-  const { K, zones, spawns, info } = layout(), { M } = K, S = skin(M), V = new Vis(), ao = shade(S.pos.length / 3);
-  // The skateable surfaces are drawn with the very same triangles that the wheels roll on.
+/** The skateable surfaces are drawn with the very same triangles that the wheels roll on. ao: how much sky each point sees. */
+export function surfaces(V, M, S, ao) {
   const nt = M.tm.length, parts = new Map();
   for (let t = 0; t < nt; t++) {
     const mat = M.mats[M.tm[t]]; if (HIDDEN.has(mat)) continue; const a = M.vp[M.T[t * 3]] * 3, b = M.vp[M.T[t * 3 + 1]] * 3, c = M.vp[M.T[t * 3 + 2]] * 3, p = V.part(mat, (M.P[a] + M.P[b] + M.P[c]) / 3, (M.P[a + 2] + M.P[b + 2] + M.P[c + 2]) / 3); let map = parts.get(p); if (!map) parts.set(p, map = new Map());
@@ -67,6 +67,11 @@ export function buildPark() {
       p.index.push(i);
     }
   }
+}
+
+export function buildPark() {
+  const { K, zones, spawns, info } = layout(), { M } = K, S = skin(M), V = new Vis(), ao = shade(S.pos.length / 3);
+  surfaces(V, M, S, ao);
   poolEdge(V, info); marks(V, K, info); steelwork(V, K, info); frames(V, info); yard(V, K, info, EDGE); town(V, EDGE);
   const chunks = V.chunks(), flat = new Set(['marks', 'art', 'dozy', 'lawn', 'path', 'road', 'hills', 'tower', 'grass', 'fence']); for (const c of chunks) c.castShadow = !flat.has(c.material);
   return {

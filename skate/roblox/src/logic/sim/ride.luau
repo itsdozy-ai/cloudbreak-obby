@@ -391,7 +391,7 @@ if (J.T(let1.ollie) and (m.charge > 0)) then return pop(m, math.max(P.tap, smoot
 end
 if (not J.T(I.ollie) and (m.charge > 0)) then m.charge = 0
 end
-if J.T(hit.flip) then m.queue = J.assign({}, {t = P.wind}, _t3.bufferTrick(m, "flip", I))
+if J.T(hit.flip) then m.queue = J.assign({}, {t = math.max(0, (P.wind - m.charge))}, _t3.bufferTrick(m, "flip", I))
 return false
 end
 if (J.T(hit.grab) or J.T(hit.special)) then local def = (if (J.T(I.special) or J.T(hit.special)) then pick(m, "special", I.dir) else nil)

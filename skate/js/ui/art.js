@@ -2,23 +2,18 @@
 // Paint colours: bone, vermilion, marigold, teal, grip black. They are set in css/game.css.
 import { outline } from './letters.js';
 
-/** The logo. Fat, sleepy brush letters; the O is a wheel with a heavy eyelid; all of it rides a board. */
+/** The logo: SK8TE. Fat cut letters; the 8 is two wheels, the upper one with a sleepy eye; all of it rides a board. */
 export function logo(cls = '') {
-  const D = 'M12 26C58 4 150 2 172 74C190 140 150 204 82 212C56 215 30 214 14 210C26 150 26 88 12 26ZM78 74C84 106 84 134 78 160C106 156 118 134 113 106C109 84 96 74 78 74Z';
-  const Z = 'M382 34C428 22 480 16 528 16C536 34 538 50 536 64L462 148C492 142 520 140 548 142C556 162 558 180 554 198C496 200 436 206 384 220C372 204 368 188 370 174L446 88C424 90 404 94 388 100C378 78 376 54 382 34Z';
-  const Y = 'M556 24C578 12 602 8 622 10L650 78L684 4C706 -2 732 -4 752 4C738 52 712 96 688 132C686 160 688 186 694 208C672 218 646 222 622 218C626 190 626 162 622 138C596 104 572 66 556 24Z';
-  const O = 'M276 18A98 98 0 1 0 276.1 18Z', all = D + O + Z + Y, sk = outline('SKATE', { gap: 9, lean: .18, rough: 2.2 });
-  return `<svg class="logo ${cls}" viewBox="-14 -22 800 366" role="img" aria-label="Dozy Skate">
-  <g class="lg-back"><path d="${all}" transform="translate(12 13)" stroke-width="30"/></g>
+  const L = [['S', 'lg-red', 6, 4], ['K', 'lg-gold', 160, -2], ['T', 'lg-teal', 470, 2], ['E', 'lg-red', 622, -3]].map(([c, col, x, turn]) => { const o = outline(c, { rough: 1.5, lean: .06 }); return { col, d: o.d, t: `translate(${x} 22) rotate(${turn} 60 90) scale(${(132 / o.w).toFixed(3)} 1.84)` }; });
+  const all = (cl, w) => L.map(l => `<path class="${cl}" d="${l.d}" transform="${l.t}" fill-rule="evenodd" stroke-width="${w}"/>`).join(''), wheels = r => `<circle cx="384" cy="64" r="${68 + r}"/><circle cx="384" cy="172" r="${76 + r}"/>`;
+  return `<svg class="logo ${cls}" viewBox="-24 -36 828 372" role="img" aria-label="SK8TE">
+  <g class="lg-back" transform="translate(12 13)">${all("", 21)}${wheels(16)}</g>
   <g class="lg-board"><path class="lg-truck" d="M150 276h34v22h-34zM590 268h34v22h-34z"/><circle cx="167" cy="306" r="24"/><circle cx="607" cy="298" r="24"/><circle class="lg-hub" cx="167" cy="306" r="8"/><circle class="lg-hub" cx="607" cy="298" r="8"/>
-  <path class="lg-deck" d="M24 232C40 254 72 262 110 262L664 254C706 252 736 240 752 216C760 220 764 228 762 236C746 266 712 278 668 280L112 288C66 288 34 274 14 248C12 240 16 234 24 232Z"/></g>
-  <path class="lg-edge" d="${all}" stroke-width="22"/>
-  <path class="lg-red" d="${D}" fill-rule="evenodd"/><path class="lg-gold" d="${Z}"/><path class="lg-teal" d="${Y}"/>
-  <g><path class="lg-wheel" d="${O}"/><circle class="lg-core" cx="276" cy="116" r="60"/>
-  <path class="lg-iris" d="M240 122a36 36 0 1 0 72 0a36 36 0 1 0-72 0z"/><circle class="lg-pupil" cx="278" cy="130" r="16"/>
-  <path class="lg-lid" d="M214 116C216 74 244 54 276 54C308 54 336 76 338 116C318 126 296 129 276 129C256 129 234 126 214 116Z"/><path class="lg-lash" d="M212 114C232 126 254 130 277 130C300 130 320 126 340 114" /></g>
-  <path class="lg-shine" d="M46 44C70 34 96 32 116 38M404 48C436 40 470 34 506 34M576 36C590 30 602 28 610 28M206 72C216 52 232 40 250 34"/>
-  <g transform="translate(196 246) rotate(-.9) scale(1.12 .98)"><path class="lg-sk-edge" d="${sk.d}" transform="translate(0 4)" stroke-width="20"/><path class="lg-sk" fill-rule="evenodd" d="${sk.d}" transform="translate(0 4)"/></g></svg>`;
+  <path class="lg-deck" d="M4 232C20 254 52 262 90 262L684 254C726 252 756 240 772 216C780 220 784 228 782 236C766 266 732 278 688 280L92 288C46 288 14 274 -6 248C-8 240 -4 234 4 232Z"/></g>
+  <g class="lg-edge">${all("", 18)}${wheels(13)}</g>${L.map(l => `<path class="${l.col} lg-fat" d="${l.d}" transform="${l.t}" fill-rule="evenodd" stroke-width="6.5"/>`).join('')}
+  <g><g class="lg-wheel">${wheels(0)}</g><circle class="lg-core" cx="384" cy="172" r="42"/><circle class="lg-iris" cx="384" cy="172" r="25"/><circle class="lg-pupil" cx="384" cy="172" r="10"/>
+  <circle class="lg-core" cx="384" cy="62" r="42"/><circle class="lg-iris" cx="384" cy="68" r="25"/><circle class="lg-pupil" cx="386" cy="74" r="11"/><path class="lg-lid" d="M341 62C342 34 362 19 384 19C406 19 426 34 427 62C412 70 398 72 384 72C370 72 356 70 341 62Z"/><path class="lg-lash" d="M339 60C354 70 370 73 384 73C400 73 414 70 429 60"/></g>
+  <path class="lg-shine" d="M330 36C336 22 346 12 358 7M322 150C328 134 338 122 350 116"/></svg>`;
 }
 
 const P = (d, box = 24, more = '') => `<svg class="ico" viewBox="0 0 ${box} ${box}" aria-hidden="true">${more}<path d="${d}"/></svg>`;

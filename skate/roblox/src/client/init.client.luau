@@ -1,4 +1,4 @@
--- Dozy Skate. All the skating happens here, on the player's own machine; the server only brings models and keeps progress.
+-- SK8TE. All the skating happens here, on the player's own machine; the server only brings models and keeps progress.
 local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -13,7 +13,7 @@ local K = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Scale")
 local gui = Instance.new("ScreenGui"); gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.ScreenInsets = "Skate", false, true, Enum.ScreenInsets.DeviceSafeInsets; gui.Parent = player:WaitForChild("PlayerGui")
 local FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy)
 local cover = Instance.new("TextLabel"); cover.Size, cover.BackgroundColor3, cover.TextColor3, cover.TextSize, cover.ZIndex = UDim2.fromScale(1, 1), Color3.fromRGB(24, 22, 30), Color3.fromRGB(242, 181, 68), 34, 50; cover.FontFace, cover.RichText = FONT, true; cover.Parent = gui
-local function tell(t) cover.Text = 'DOZY SKATE<br/><font size="16" color="#fff4dc">' .. t .. "</font>" end tell("Lacing up")
+local function tell(t) cover.Text = 'SK8TE<br/><font size="16" color="#fff4dc">' .. t .. "</font>" end tell("Lacing up")
 for _, t in { Enum.CoreGuiType.Backpack, Enum.CoreGuiType.Health, Enum.CoreGuiType.EmotesMenu, Enum.CoreGuiType.PlayerList } do pcall(function() StarterGui:SetCoreGuiEnabled(t, false) end) end
 
 pcall(function() game:GetService("GuiService").TouchControlsEnabled = false end)
@@ -29,7 +29,7 @@ function J.parse(s) return back(HttpService:JSONDecode(s)) end
 local info = require(ReplicatedStorage.Data:WaitForChild("Park")); pause()
 local park = { solid = require(ReplicatedStorage.Logic.unpack).solid(info.solid, function(n) pause(); return require(ReplicatedStorage.Data:WaitForChild(n)) end, pause), edges = info.edges, spawns = info.spawns, zones = info.zones, bounds = info.bounds }
 tell("Fetching your progress")
-local kept = { settings = { assists = "easy", stance = "regular", camera = "normal", invert = false, sound = true, taught = false }, rules = nil }
+local kept = { settings = { assists = "easy", flick = true, stance = "regular", camera = "normal", invert = false, sound = true, taught = false }, rules = nil }
 do local ok, text = pcall(function() return ReplicatedStorage:WaitForChild("Load", 20):InvokeServer() end); if ok and type(text) == "string" then local fine, t = pcall(function() return HttpService:JSONDecode(text) end); if fine and type(t) == "table" then for k in kept.settings do if type(t.settings) == "table" and type(t.settings[k]) == type(kept.settings[k]) then kept.settings[k] = t.settings[k] end end kept.rules = if type(t.rules) == "string" then t.rules else nil end end end
 local function keep() ReplicatedStorage.Save:FireServer(HttpService:JSONEncode(kept)) end
 local store = { getItem = function() return kept.rules or "null" end, setItem = function(_, text) kept.rules = text; keep() end }
@@ -39,8 +39,9 @@ local G = require(ReplicatedStorage.Logic.play.main).createPlay({ park = park, s
 local Body, Controls, Screen, Sounds = require(script.Body), require(script.Controls), require(script.Screen), require(script.Sounds)
 local settings, screen = kept.settings, nil
 local controls = Controls.new(gui, function() if screen then screen.toggle() end end)
+controls.state = function() return S.mode == "air", S.pop or 1 end
 local sounds = Sounds.new(G)
-local function set(name, value) if name == "assists" then G.sim.set({ assists = value }) elseif name == "stance" then G.sim.set({ stance = value }) elseif name == "camera" then G.cam.set(value) elseif name == "invert" then controls.invert = value elseif name == "sound" then sounds.on = value end end
+local function set(name, value) if name == "assists" then G.sim.set({ assists = value }) elseif name == "stance" then G.sim.set({ stance = value }) elseif name == "camera" then G.cam.set(value) elseif name == "invert" then controls.invert = value elseif name == "flick" then controls.setFlick(value) elseif name == "sound" then sounds.on = value end end
 for k, v in settings do set(k, v) end
 local function spawn_(i) G.sim.respawn(i); G.cam.reset(S) end
 screen = Screen.new(gui, G, park, controls, { settings = settings, spawn = spawn_, set = function(n, v) set(n, v); keep() end, reset = function() G.rules.resetProgress() end }, sounds)

@@ -230,7 +230,7 @@ function buttons(m, I, dt, busy) {
   if (m.lipPop) { m.lipPop.t -= dt; if (m.lipPop.t < 0) { const w = m.lipPop.power; m.lipPop = null; return pop(m, w, I); } return false; }
   if (let1.ollie && m.charge > 0) return pop(m, Math.max(P.tap, smooth(0, P.charge, m.charge)), I);
   if (!I.ollie && m.charge > 0) m.charge = 0;
-  if (hit.flip) { m.queue = { t: P.wind, ...bufferTrick(m, 'flip', I) }; return false; }
+  if (hit.flip) { m.queue = { t: Math.max(0, P.wind - m.charge), ...bufferTrick(m, 'flip', I) }; return false; }
   if (hit.grab || hit.special) {
     const def = (I.special || hit.special) && pick(m, 'special', I.dir);
     if (def) return special(m, def, I);

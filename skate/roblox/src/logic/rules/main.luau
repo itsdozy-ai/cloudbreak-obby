@@ -63,7 +63,7 @@ local park = _t11
 local _t12 = _t9.store; if _t12 == nil then _t12 = nil end
 local store = _t12
 local fact, factOf, add, refresh, safe, bank, clear, lose, setSpecial, start, watch, close, alleyOop, overStairs, begin, finish, revert, look, lettersFrom, byId, N, memory, hud, landed, goals, S, air, open, line, fresh, grace, alive, foot, last, wall, high, turn, full, dirty, liveKey
-local travel, landT, endT, reverted, synced, posBefore, rolled, stairs, bestLine, say, bodySign, on, mark, G
+local travel, landT, endT, reverted, synced, posBefore, rolled, stairs, spots, place, bestLine, say, bodySign, on, mark, G
 fact = function(f) for i = 0, J.under(J.len(CHALLENGES)) do local g = goals[i]
 if J.T(g.done) then continue
 end
@@ -339,6 +339,7 @@ posBefore[0] = S.pos[0]
 posBefore[1] = S.pos[1]
 posBefore[2] = S.pos[2]
 for _, l in J.each(hud.letters) do if (not J.T(l.got) and (J.hypot((S.pos[0] - l.pos[0]), (((S.pos[1] + 0.8) - l.pos[1]) * 0.7), (S.pos[2] - l.pos[2])) < 1.3)) then l.got = true
+J.m_push(spots, (J.str(place) .. J.str(l.letter)))
 dirty = true
 say((("Letter " .. J.str(l.letter)) .. "!"), 2)
 bus.emit("letter", {letter = l.letter})
@@ -393,7 +394,8 @@ synced = true
 posBefore = nil
 rolled = 0
 stairs = {}
-local spots = {}
+spots = {}
+place = ""
 bestLine = {points = 0, names = {}}
 say = function(text, t) if t == nil then t = 2 end
 hud.message = text
@@ -419,6 +421,8 @@ end
 if not (air and air ~= 0 and air ~= "") then if (S.mode == "stance") then return
 end
 start(true)
+end
+if J.T(e.instead) then J.m_pop(air.tricks)
 end
 local prev = air.tricks[(J.len(air.tricks) - 1)]
 if ((J.T(isGrab(e.def)) and (prev and prev ~= 0 and prev ~= "")) and (prev.def == e.def)) then return
@@ -542,6 +546,7 @@ if not (w and w ~= 0 and w ~= "") then return (if J.T(J.len(own.ctx)) then ("Put
 end
 return (J.str(pre) .. J.str(BUTTON[w.context]) .. J.str((if J.T(w.dir) then (", stick " .. J.str((if (w.context == "grind") then J.either(({[2] = "up and towards the rail", [3] = "towards the rail", [4] = "down and towards the rail", [6] = "down and away from the rail", [7] = "away from the rail", [8] = "up and away from the rail"})[w.dir], DIRS[w.dir]) else DIRS[w.dir]))) else ", stick free")) .. J.str((if (w.context == "special") then "" else (if J.T(w.bank) then ", two quick taps" else ""))) .. ".") end, setPark = function(p) if not (p and p ~= 0 and p ~= "") then return
 end
+place = (if J.T(p.id) then p.id else "")
 stairs = (if J.T(p.stairs) then J.m_slice(p.stairs) else {})
 for _, e in J.each((if J.T(p.edges) then p.edges else {})) do local m = J.m_exec(J.regex("(\\d+)[ -]?stair", "i"), (if J.T(e.name) then e.name else ""))
 local P = e.pts
@@ -560,8 +565,7 @@ end end
 if J.T(J.len(slant)) then J.m_push(stairs, {count = J.num(m[1]), a = {[0] = slant[0][0], slant[0][2]}, b = {[0] = J.m_at(slant, -1)[0], J.m_at(slant, -1)[2]}, half = 2.8})
 end
 end
-G.setLetters((if J.T(p.letters) then p.letters else lettersFrom(p))) end, setLetters = function(list) local got = J.Set(J.m_map(J.m_filter(hud.letters, function(l) return l.got end), function(l) return l.letter end))
-hud.letters = J.m_filter(J.m_map(J.m_split("SKATE", ""), function(letter, i) return {letter = letter, pos = list[i], got = (J.m_has(got, letter) or J.m_includes(spots, letter))} end), function(l) return l.pos end) end, update = function(s, dt) S = s
+G.setLetters((if J.T(p.letters) then p.letters else lettersFrom(p))) end, setLetters = function(list) hud.letters = J.m_filter(J.m_map(J.m_split("SKATE", ""), function(letter, i) return {letter = letter, pos = list[i], got = J.m_includes(spots, (J.str(place) .. J.str(letter)))} end), function(l) return l.pos end) end, update = function(s, dt) S = s
 now = (now + dt)
 landT = (landT + dt)
 endT = (endT + dt)
@@ -589,7 +593,7 @@ end
 if ((dirty and dirty ~= 0 and dirty ~= "") and ((function() saveT = (saveT + dt); return saveT end)() > 2)) then G.save()
 end end, fillSpecial = function() setSpecial(1) end, save = function() dirty = false
 saveT = 0
-local data = {v = 1, slots = slots.changes(), landed = J.join(J.list(landed)), best = bestLine, goals = J.fromEntries(J.m_map(J.m_filter(goals, function(g) return g.progress end), function(g) return {[0] = g.id, ((if J.T(g.done) then -1 else g.progress))} end)), letters = J.m_map(J.m_filter(hud.letters, function(l) return l.got end), function(l) return l.letter end)}
+local data = {v = 1, slots = slots.changes(), landed = J.join(J.list(landed)), best = bestLine, goals = J.fromEntries(J.m_map(J.m_filter(goals, function(g) return g.progress end), function(g) return {[0] = g.id, ((if J.T(g.done) then -1 else g.progress))} end)), letters = spots}
 local _t15, _t15e = pcall(function() local _ = ((if (store and store ~= 0 and store ~= "") then store else globalThis.localStorage)).setItem(KEY, J.stringify(data))
 return true end)
 if not _t15 then return false end
@@ -614,8 +618,7 @@ elseif ((if (p and p ~= 0 and p ~= "") then p else 0) > 0) then g.progress = mat
 end
 end
 spots = (if J.T(J.isArray(d.letters)) then d.letters else {})
-for _, l in J.each(hud.letters) do if J.m_includes(spots, l.letter) then l.got = true
-end
+for _, l in J.each(hud.letters) do l.got = J.m_includes(spots, (J.str(place) .. J.str(l.letter)))
 end
 return true end, resetProgress = function() J.m_clear(landed)
 bestLine = {points = 0, names = {}}

@@ -46,7 +46,7 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
   let grace = 0, alive = false;   // time left to go on; is a combo running
   let foot = null, last = null, wall = null; // last: the item that ended with a landing just now
   let high = null, turn = 0, full = false, msgT = 0, dirty = false, saveT = 0, liveKey = '', slideT = -9, travel = 1, landT = 9, endT = 9, reverted = true, synced = true, posBefore = null, rolled = 0;
-  let stairs = [], spots = [];
+  let stairs = [], spots = [], place = ''; // spots: letters found, with the map's name in front of them
   let bestLine = { points: 0, names: [] };
 
   const say = (text, t = 2) => { hud.message = text; msgT = t; };
@@ -182,6 +182,7 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
   on('trick', e => {
     if (!e.def || e.kind === 'foot' || e.def.family === 'footplant') return;
     if (!air) { if (S.mode === 'stance') return; start(true); }
+    if (e.instead) air.tricks.pop(); // a second quick tap: the double, not the single
     const prev = air.tricks[air.tricks.length - 1];
     if (isGrab(e.def) && prev && prev.def === e.def) return; // let go and grabbed again
     const kind = isGrab(e.def) ? 'grab' : e.kind === 'late' || (e.kind !== 'grab' && air.tricks.some(t => !isGrab(t.def))) ? 'late' : 'flip';
@@ -274,7 +275,7 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
     else if (S.mode !== 'air' || (air && air.t > 0.35)) high = null;
     travel = S.travel;
     posBefore = posBefore || [0, 0, 0]; posBefore[0] = S.pos[0]; posBefore[1] = S.pos[1]; posBefore[2] = S.pos[2];
-    for (const l of hud.letters) if (!l.got && Math.hypot(S.pos[0] - l.pos[0], (S.pos[1] + 0.8 - l.pos[1]) * 0.7, S.pos[2] - l.pos[2]) < 1.3) { l.got = true; dirty = true; say('Letter ' + l.letter + '!', 2); bus.emit('letter', { letter: l.letter }); fact({ type: 'letter', letter: l.letter, ids: [] }); }
+    for (const l of hud.letters) if (!l.got && Math.hypot(S.pos[0] - l.pos[0], (S.pos[1] + 0.8 - l.pos[1]) * 0.7, S.pos[2] - l.pos[2]) < 1.3) { l.got = true; spots.push(`${place}${l.letter}`); dirty = true; say('Letter ' + l.letter + '!', 2); bus.emit('letter', { letter: l.letter }); fact({ type: 'letter', letter: l.letter, ids: [] }); }
   }
 
   const G = {
@@ -314,7 +315,7 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
     },
     /** Zones with stairs, and places for the letters, from the park. */
     setPark(p) {
-      if (!p) return;
+      if (!p) return; place = p.id || '';
       stairs = p.stairs ? p.stairs.slice() : []; // {count, a:[x,z], b:[x,z], half}: from the top step to the bottom one, and half the width
       for (const e of p.edges || []) { // handrails and hubbas say how many stairs they go down: "8 stair handrail"
         const m = /(\d+)[ -]?stair/i.exec(e.name || ''), P = e.pts; if (!m || !P || P.length < 2) continue;
@@ -323,7 +324,7 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
       }
       G.setLetters(p.letters || lettersFrom(p));
     },
-    setLetters(list) { const got = new Set(hud.letters.filter(l => l.got).map(l => l.letter)); hud.letters = 'SKATE'.split('').map((letter, i) => ({ letter, pos: list[i], got: got.has(letter) || spots.includes(letter) })).filter(l => l.pos); },
+    setLetters(list) { hud.letters = 'SKATE'.split('').map((letter, i) => ({ letter, pos: list[i], got: spots.includes(`${place}${letter}`) })).filter(l => l.pos); },
     update(s, dt) {
       S = s; now += dt; landT += dt; endT += dt;
       look(dt);
@@ -341,7 +342,7 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
     fillSpecial() { setSpecial(1); },
     save() {
       dirty = false; saveT = 0;
-      const data = { v: 1, slots: slots.changes(), landed: [...landed], best: bestLine, goals: Object.fromEntries(goals.filter(g => g.progress).map(g => [g.id, g.done ? -1 : g.progress])), letters: hud.letters.filter(l => l.got).map(l => l.letter) };
+      const data = { v: 1, slots: slots.changes(), landed: [...landed], best: bestLine, goals: Object.fromEntries(goals.filter(g => g.progress).map(g => [g.id, g.done ? -1 : g.progress])), letters: spots };
       try { (store || globalThis.localStorage).setItem(KEY, JSON.stringify(data)); return true; } catch { return false; }
     },
     load() {
@@ -351,7 +352,7 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
       for (const id of Array.isArray(d.landed) ? d.landed : []) if (byId[id]) landed.add(id);
       if (d.best && d.best.points > 0 && Array.isArray(d.best.names)) { bestLine = { points: +d.best.points, names: d.best.names.map(String) }; hud.best = bestLine.points; }
       for (const g of goals) { const p = d.goals && d.goals[g.id]; if (p === -1) { g.done = true; g.progress = g.goal; } else if ((p || 0) > 0) g.progress = Math.min(p, g.goal); }
-      spots = Array.isArray(d.letters) ? d.letters : []; for (const l of hud.letters) if (spots.includes(l.letter)) l.got = true;
+      spots = Array.isArray(d.letters) ? d.letters : []; for (const l of hud.letters) l.got = spots.includes(`${place}${l.letter}`);
       return true;
     },
     /** Forgets goals, landed tricks and scores. Slots stay. */

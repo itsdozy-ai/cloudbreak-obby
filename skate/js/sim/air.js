@@ -222,7 +222,7 @@ function turnBody(m, r) { m.q = quat.mul(quat.axis(m.n, r), m.q); m.fly.yaw += r
 
 // --- tricks
 
-export const bufferTrick = (m, kind, I) => ({ kind, dir: I.dir, taps: taps(m, kind), special: I.special });
+export const bufferTrick = (m, kind, I) => ({ kind, dir: I.dir, taps: I.taps || taps(m, kind), special: I.special });
 
 function startTrick(m, q, leftT) {
   const { S, T } = m, K = T.trick; let def = q.def || (q.special && pick(m, 'special', q.dir)) || pick(m, q.kind, q.dir, q.taps); if (!def) return;
@@ -238,7 +238,7 @@ function startTrick(m, q, leftT) {
   }
   S.trick = { def, t: 0, dur, p: 0, caught: false, hold: grab, kind: grab ? 'grab' : v.late ? 'late' : 'flip', by: q.kind, special: !!q.special };
   m.bodyTo = body; m.bodyAt = 0; m.bodyP0 = 0; m.fly.extra = body; if (body) m.fly.used = true;
-  m.startTime = S.time; m.bus.emit('trick', { def, kind: S.trick.kind });
+  m.startTime = S.time; m.bus.emit('trick', { def, kind: S.trick.kind, instead: !!q.instead });
 }
 function tricks(m, I, dt, leftT) {
   const { S, T, A } = m, K = T.trick, F = m.fly; let t = S.trick;
@@ -247,7 +247,7 @@ function tricks(m, I, dt, leftT) {
   for (const kind of ['flip', 'grab']) if (I.pressed[kind]) {
     const q = bufferTrick(m, kind, I);
     if (t && t.by === kind && q.taps === 2 && t.p < 0.45 && S.time - m.startTime < K.twoTap && !q.special) { // the second trick of this direction instead
-      const def = pick(m, kind, q.dir, 2), at = t.p; if (def && def.id !== t.def.id) { startTrick(m, { ...q, def }, leftT); t = S.trick; if (t.kind !== 'grab') { t.p = at * 0.6; t.t = t.p * t.dur; } }
+      const def = pick(m, kind, q.dir, 2), at = t.p; if (def && def.id !== t.def.id) { startTrick(m, { ...q, def, instead: true }, leftT); t = S.trick; if (t.kind !== 'grab') { t.p = at * 0.6; t.t = t.p * t.dur; } }
     } else m.next = { ...q, t: S.time + K.wait };
   }
   if (I.pressed.special && !I.pressed.flip && !I.pressed.grab) { const def = pick(m, 'special', I.dir); if (def) { if (/grind|slide|lip|^plant/.test(def.family)) m.want = { def, t: 1.2 }; else m.next = { kind: def.family === 'grab' ? 'grab' : 'flip', dir: I.dir, def, special: true, t: S.time + K.wait }; } }

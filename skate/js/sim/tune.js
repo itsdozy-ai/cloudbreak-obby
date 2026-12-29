@@ -22,7 +22,7 @@ export const TUNE = {
     revertAfter: 1.1,     // backwards on flat ground this long with the stick up: turn around
   },
   pop: { low: 0.35, high: 0.75, charge: 0.45, tap: 0.10, flip: 0.55, // heights; time to a full crouch; least crouch; crouch of a one-button trick
-    coyote: 0.12, buffer: 0.15, wind: 0.075, grind: [0.28, 0.5], foot: 0.62, vertLow: 0.5, vertHigh: 1.55 }, // vert: extra speed up at the lip
+    coyote: 0.12, buffer: 0.15, wind: 0.05, grind: [0.28, 0.5], foot: 0.62, vertLow: 0.5, vertHigh: 1.55 }, // vert: extra speed up at the lip
   vert: {
     steep: 0.64, steepBare: 0.52, // lips steeper than this (up part of the normal) send the rider back down the ramp; bare: without coping
     depth: 0.30,          // touch down this far under the coping

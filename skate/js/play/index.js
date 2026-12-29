@@ -12,7 +12,7 @@ const IDLE = { x: 0, y: 0, cx: 0, cy: 0, dir: 0, pressed: {}, released: {} };
 
 export function createPlay({ park, store = null }) {
   const bus = createBus(), world = createWorld(park.solid, park.edges), rules = createRules({ bus, park, store });
-  const sim = createSim({ world, spawns: park.spawns, bus, rules, bounds: park.bounds }), S = sim.state, cam = createCamera({ world });
+  const sim = createSim({ world, spawns: park.spawns, bus, rules, bounds: park.bounds, low: park.low }), S = sim.state, cam = createCamera({ world });
   const anim = createAnimator(), R = createRagdoll({ world, bus }), LB = createLooseBoard({ world, bus });
   const pose = newPose(), seen = newPose(), before = newPose(); let falling = false, rest = 0, wheel = 0, shut = 0, lastDt = 1 / 60, turned = 0;
   bus.on('bail', () => {
@@ -24,6 +24,8 @@ export function createPlay({ park, store = null }) {
   bus.on('respawn', () => { falling = false; if (R.settled === false) R.settled = true; cam.reset(S); });
   bus.on('combo', c => { if (c.points > 8000) anim.celebrate(); });
   const G = { bus, world, rules, sim, S, cam, anim, R, LB, pose, view: null, wheel: 0, eyes: 0 };
+  /** Goes to another map. */
+  G.setPark = p => { Object.assign(world, createWorld(p.solid, p.edges)); sim.setPark(p); rules.setPark(p); cam.reset(S); };
   G.frame = (dt, I = IDLE, scoring = true) => {
     const P = I.pressed; if (S.mode === 'bail' && falling && S.modeT > 0.35 && (P.board || P.ollie)) sim.getup(R.lying); // no need to wait until he lies still
     sim.advance(I, cam.yaw, dt); const n = Math.max(1, Math.round(dt * 120)), h = dt / n;

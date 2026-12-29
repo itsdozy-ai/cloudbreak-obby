@@ -1,5 +1,5 @@
 {
-  "name": "Dozy Skate",
+  "name": "SK8TE",
   "tree": {
     "$className": "DataModel",
     "Workspace": { "$properties": { "StreamingEnabled": false, "FallenPartsDestroyHeight": -500, "Gravity": 196.2 } },

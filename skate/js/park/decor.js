@@ -22,16 +22,18 @@ export function steelwork(V, K, info) {
     V.tube('steel', t.pts, t.r, t.sides === 10 && t.pts.length > 30 ? 6 : t.sides, [...t.tint, 1], { closed: t.closed, square: flat });
     if (t.foot) V.tube('steel', [[t.pts[0][0], t.pts[0][1] + 0.001, t.pts[0][2]], [t.pts[0][0], t.pts[0][1] + 0.012, t.pts[0][2]]], 0.06, 8, [t.tint[0] * 0.8, t.tint[1] * 0.8, t.tint[2] * 0.8, 0.7]);
   }
-  // Guard rails along the backs of the high platforms.
-  const guard = (a, b, name = 'Guard rail') => {
-    const l = hyp(b[0] - a[0], b[2] - a[2], b[1] - a[1]), n = Math.max(1, Math.round(l / 1.9)), at = (t, h) => [mix(a[0], b[0], t), mix(a[1], b[1], t) + h, mix(a[2], b[2], t)];
-    for (const h of [0.36, 0.72, 1.07]) V.tube('steel', [at(0, h), at(1, h)], h > 1 ? 0.024 : 0.012, h > 1 ? 6 : 4, STEEL, { caps: false }); for (let i = 0; i <= n; i++) { V.tube('steel', [at(i / n, 0), at(i / n, 1.07)], 0.02, 5, STEEL, { caps: false }); K.posts.push({ a: at(i / n, 0), b: at(i / n, 1.07), r: 0.02 }); } K.posts.push({ a: at(0, 1.07), b: at(1, 1.07), r: 0.024 });
-  };
+  if (!info.vert) return; const guard = (a, b) => guardRail(V, K, a, b);
   const v = info.vert, x = v.half + v.R + 2.42, [vx, vz] = v.at; for (const k of [-1, 1]) { guard([vx + k * x, v.H, vz - v.w + 0.1], [vx + k * x, v.H, vz + v.w - 0.1]); for (const s of [-1, 1]) guard([vx + k * (v.half + v.R + 0.5), v.H, vz + s * (v.w - 0.08)], [vx + k * x, v.H, vz + s * (v.w - 0.08)]); }
   guard([30.4, 6, -38.9], [30.4, 6, -31.1]); for (const z of [-38.9, -31.1]) { guard([info.megaQuarter + 0.6, 6, z], [30.4, 6, z]); guard([-51.4, 12, z], [-48.7, 12, z]); } guard([-51.4, 12, -38.9], [-51.4, 12, -31.1]);
   const q = info.eastQ, P = q.path; for (const [s, d] of [[q, 4.82], [info.westQ, 4.52]]) { let a = null; for (let i = 0; i < s.us.length; i += 4) { const b = s.place(s.us[i], d, s.h(s.us[i])); if (a) guard(a, b); a = b; } const e = s.us[s.us.length - 1]; if (a) guard(a, s.place(e, d, s.h(e))); }
   guard([52.8, 3, 4.7], [52.8, 3, 9.1]);
 }
+
+/** A guard rail along the back of a high platform. */
+export function guardRail(V, K, a, b) {
+    const l = hyp(b[0] - a[0], b[2] - a[2], b[1] - a[1]), n = Math.max(1, Math.round(l / 1.9)), at = (t, h) => [mix(a[0], b[0], t), mix(a[1], b[1], t) + h, mix(a[2], b[2], t)];
+    for (const h of [0.36, 0.72, 1.07]) V.tube('steel', [at(0, h), at(1, h)], h > 1 ? 0.024 : 0.012, h > 1 ? 6 : 4, STEEL, { caps: false }); for (let i = 0; i <= n; i++) { V.tube('steel', [at(i / n, 0), at(i / n, 1.07)], 0.02, 5, STEEL, { caps: false }); K.posts.push({ a: at(i / n, 0), b: at(i / n, 1.07), r: 0.02 }); } K.posts.push({ a: at(0, 1.07), b: at(1, 1.07), r: 0.024 });
+  }
 
 /** Posts, joists and ribs under a wooden ramp, seen through its open sides. top(a): height of the surface. */
 function frame(V, { at, yaw = 0, a0, a1, b0, b1, top, breaks, step = 1.2, rib = 2.4, steel = false }) {
@@ -95,9 +97,14 @@ export function yard(V, K, info, EDGE) {
 }
 
 // ---- plants ---------------------------------------------------------------------------------------------
-const LEAF = [[0.96, 0.52, 0.16], [0.98, 0.76, 0.22], [0.82, 0.24, 0.14], [0.70, 0.74, 0.28]];
+export const LEAF = [[0.96, 0.52, 0.16], [0.98, 0.76, 0.22], [0.82, 0.24, 0.14], [0.70, 0.74, 0.28]];
+/** One round bush of leaf cards. */
+export function bushMesh() {
+  const B = new Vis(), P = B.part('leaves', 0, 0); { const q = rng(5); for (let i = 0; i < 26; i++) { const a = q() * 6.28, e = q(), h = 0.12 + 0.62 * e, d = 0.52 * Math.sqrt(1 - e * 0.8) * (0.6 + 0.4 * q()), p = [cos(a) * d, h, sin(a) * d], n = [cos(a) * 0.7, 0.75, sin(a) * 0.7], s = 0.34 + q() * 0.12, t = q() * 3.14, X = [cos(t), 0.3 * (q() - 0.5), sin(t)], Y = [-sin(t) * 0.5, 0.85, cos(t) * 0.5], o = q() * 4 | 0, k = 0.75 + q() * 0.4, c = [0.44 * k, 0.56 * k, 0.24 * k, 0.45 + 0.55 * e], id = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([g, w]) => B.v(P, p.map((v, j) => v + X[j] * g * s + Y[j] * w * s), n, (o % 2) * 0.5 + (g + 1) * 0.246 + 0.004, (o >> 1) * 0.5 + (w + 1) * 0.246 + 0.004, c)); P.index.push(id[0], id[1], id[2], id[0], id[2], id[3]); } }
+  return B;
+}
 /** One tree: a trunk that forks, and leaf cards around the ends of its branches. */
-function tree(seed, { height = 6.4, crown = 2.5, cards = 92, card = 1.6, color, forks = 6 }) {
+export function tree(seed, { height = 6.4, crown = 2.5, cards = 92, card = 1.6, color, forks = 6 }) {
   const T = new Vis(), r = rng(seed), bark = [0.36, 0.29, 0.24, 1], tips = [], h0 = height * 0.36, lean = [(r() - 0.5) * 0.3, (r() - 0.5) * 0.3];
   const mid = [lean[0], h0, lean[1]], top = [lean[0] * 2.2, height * 0.74, lean[1] * 2.2]; T.tube('bark', [[0, -0.1, 0], [0.02, 0.35, 0], mid, top], [0.23, 0.155, 0.12, 0.035], 7, bark, { caps: false });
   for (let i = 0; i < forks; i++) { const a = i / forks * 6.28 + r() * 0.7, f = 0.1 + 0.8 * i / forks, s = [mix(mid[0], top[0], f), mix(mid[1], top[1], f), mix(mid[2], top[2], f)], l = crown * (0.75 - 0.25 * f) * (0.8 + r() * 0.4), e = [s[0] + cos(a) * l, s[1] + l * (0.55 + r() * 0.4), s[2] + sin(a) * l]; T.tube('bark', [s, [(s[0] + e[0]) / 2, (s[1] + e[1]) / 2 - 0.1, (s[2] + e[2]) / 2], e], [0.065, 0.045, 0.015], 5, bark, { caps: false }); tips.push(e); }
@@ -112,7 +119,7 @@ function tree(seed, { height = 6.4, crown = 2.5, cards = 92, card = 1.6, color, 
   }
   return Object.fromEntries(T.chunks().map(q => [q.material, q]));
 }
-const turn = (x, y, z, a, s, sy = s) => [cos(a) * s, 0, -sin(a) * s, 0, 0, sy, 0, 0, sin(a) * s, 0, cos(a) * s, 0, x, y, z, 1];
+export const turn = (x, y, z, a, s, sy = s) => [cos(a) * s, 0, -sin(a) * s, 0, 0, sy, 0, 0, sin(a) * s, 0, cos(a) * s, 0, x, y, z, 1];
 export function plants(info, EDGE) {
   const out = [], [x0, z0, x1, z1] = EDGE, r = rng(7), near = [[], [], [], []], far = [[], []];
   for (const [x, y, z, s, k] of info.trees) near[k].push(...turn(x, y, z, r() * 6.28, s)); for (const [x, y, z, q] of info.planters) near[q > 1.5 ? 2 : 1].push(...turn(x, y - 0.05, z, r() * 6.28, 0.62, 0.66));
@@ -124,7 +131,7 @@ export function plants(info, EDGE) {
   LEAF.forEach((color, k) => { if (!near[k].length) return; const t = tree(31 + k * 7, { color, crown: [2.6, 2.4, 2.5, 2.3][k], height: [6.6, 6.2, 7.0, 5.8][k] }), m = new Float32Array(near[k]); out.push({ name: `tree ${k}`, mesh: t.leaves, material: 'leaves', matrices: m }, { name: `trunk ${k}`, mesh: t.bark, material: 'bark', matrices: m }); });
   [[0.92, 0.55, 0.20], [0.66, 0.62, 0.26]].forEach((color, k) => { const t = tree(77 + k, { color, crown: 3.0, height: 5.6, cards: 22, card: 3.4, forks: 0 }); out.push({ name: `far tree ${k}`, mesh: t.leaves, material: 'leaves', matrices: new Float32Array(far[k]), castShadow: false }); });
   // Bushes along the beds.
-  const B = new Vis(), P = B.part('leaves', 0, 0); { const q = rng(5); for (let i = 0; i < 26; i++) { const a = q() * 6.28, e = q(), h = 0.12 + 0.62 * e, d = 0.52 * Math.sqrt(1 - e * 0.8) * (0.6 + 0.4 * q()), p = [cos(a) * d, h, sin(a) * d], n = [cos(a) * 0.7, 0.75, sin(a) * 0.7], s = 0.34 + q() * 0.12, t = q() * 3.14, X = [cos(t), 0.3 * (q() - 0.5), sin(t)], Y = [-sin(t) * 0.5, 0.85, cos(t) * 0.5], o = q() * 4 | 0, k = 0.75 + q() * 0.4, c = [0.44 * k, 0.56 * k, 0.24 * k, 0.45 + 0.55 * e], id = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([g, w]) => B.v(P, p.map((v, j) => v + X[j] * g * s + Y[j] * w * s), n, (o % 2) * 0.5 + (g + 1) * 0.246 + 0.004, (o >> 1) * 0.5 + (w + 1) * 0.246 + 0.004, c)); P.index.push(id[0], id[1], id[2], id[0], id[2], id[3]); } }
+  const B = bushMesh();
   const bush = []; for (let x = -32; x < 2.6; x += 0.95) bush.push(...turn(x, 0, -29.6 + (r() - 0.5) * 0.3, r() * 6.28, 0.9 + r() * 0.35)); for (let x = 35.4; x < 54; x += 1.0) bush.push(...turn(x, 0, -39.1 + (r() - 0.5) * 0.3, r() * 6.28, 0.95 + r() * 0.4)); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.28; bush.push(...turn(37.4 + cos(a) * 8.2, 0, -5.2 + sin(a) * 1.3, r() * 6.28, 0.6 + r() * 0.4)); } for (let z = -28; z < 3; z += 1.0) bush.push(...turn(54.9, 0, z, r() * 6.28, 0.8 + r() * 0.3)); for (let i = 0; i < 14; i++) bush.push(...turn(-26 + r() * 13, 0, -13 + r() * 6.4, r() * 6.28, 0.6 + r() * 0.5));
   out.push({ name: 'bushes', mesh: B.chunks()[0], material: 'leaves', matrices: new Float32Array(bush), castShadow: false });
   return out;

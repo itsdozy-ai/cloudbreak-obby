@@ -137,6 +137,7 @@ export class Kit {
         if (hit[0] - x > 1 || hit[1] - y > 1) {
           const loop = [...X.slice(x, hit[0] + 1), ...Y.slice(y + 1, hit[1]).reverse()]; let area = 0;
           loop.forEach((c, k) => { const d = loop[(k + 1) % loop.length]; area += c[0] * d[1] - c[1] * d[0]; });
+          if (Math.abs(area) < 2e-3) { [x, y] = hit; continue; } // the same line with other points on it
           const k = area < 0 ? 1 : -1, high = all[area < 0 ? i : i + 1]; // the wall belongs to the higher strip and looks at the lower one
           this.face(loop.map(c => M.pid(...w(c[0], b, c[1]))), [B[0] * k, 0, B[1] * k], { mat: high.wall?.mat || wall.mat || mat, tint: high.wall?.tint || wall.tint || high.tint || tint, tag: tag || high.name, grid: 0.9 });
         }

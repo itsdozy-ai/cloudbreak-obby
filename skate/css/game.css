@@ -17,13 +17,13 @@ canvas{display:block}
 /* logo */
 .logo{display:block;width:100%;overflow:visible}
 .lg-back path{fill:var(--ink);stroke:var(--ink);stroke-linejoin:round}.lg-edge{fill:var(--bone);stroke:var(--bone);stroke-linejoin:round}
-.lg-red{fill:var(--red)}.lg-gold{fill:var(--gold)}.lg-teal{fill:var(--teal)}
+.lg-red{fill:var(--red);stroke:var(--red)}.lg-gold{fill:var(--gold);stroke:var(--gold)}.lg-teal{fill:var(--teal);stroke:var(--teal)}.lg-fat{stroke-linejoin:round}.lg-back circle{fill:var(--ink)}
 .lg-wheel{fill:#2c2458}.lg-core{fill:var(--bone)}.lg-iris{fill:#36b795}.lg-pupil{fill:var(--ink)}.lg-lid{fill:#9a6bdb}.lg-lash{fill:none;stroke:var(--ink);stroke-width:9;stroke-linecap:round}
 .lg-shine{fill:none;stroke:var(--bone);stroke-width:7;stroke-linecap:round;opacity:.9}
 .lg-deck{fill:var(--gold);stroke:var(--ink);stroke-width:9;stroke-linejoin:round}.lg-truck{fill:#b9b4a8;stroke:var(--ink);stroke-width:7}.lg-board circle{fill:var(--bone);stroke:var(--ink);stroke-width:9}.lg-board .lg-hub{fill:var(--red);stroke-width:5}
 .lg-sk-edge{fill:var(--ink);stroke:var(--ink);stroke-linejoin:round}.lg-sk{fill:var(--bone)}
 @keyframes blink{0%,86%,100%{transform:none}90%{transform:translateY(26px) scaleY(1.32)}93%{transform:translateY(26px) scaleY(1.32)}}
-.ui:not(.calm) .t-logo .lg-lid,.ui:not(.calm) .t-logo .lg-lash{transform-origin:276px 54px;animation:blink 6.5s 2s infinite}
+.ui:not(.calm) .t-logo .lg-lid,.ui:not(.calm) .t-logo .lg-lash{transform-origin:384px 19px;animation:blink 6.5s 2s infinite}
 
 /* ---------------------------------------------------------------- touch controls */
 .touch{position:absolute;inset:0;z-index:2;touch-action:none;padding:var(--st) var(--sr) var(--sb) var(--sl);contain:strict;transition:opacity .15s}

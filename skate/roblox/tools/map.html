@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf-8><title>map</title><style>body{margin:0}canvas{width:100vw;height:100vh}</style><canvas id=c></canvas><script type=module>
+// Looks at one of the maps: map.html?map=school   window.shot(eye, at) draws it.
+import { createEngine } from '../../js/engine/index.js'; import { buildMap } from '../../js/park/maps.js';
+const P = window.P = buildMap(new URLSearchParams(location.search).get('map')), E = createEngine(document.getElementById('c'), { quality: 'high' }), mats = new Map(), look = n => { if (!mats.has(n)) mats.set(n, E.material(P.materials[n] || {})); return mats.get(n); };
+E.sun(P.light.sun); for (const c of P.chunks) E.add(E.mesh(c), look(c.material), { castShadow: c.castShadow }); for (const i of P.instances) E.add(E.mesh(i.mesh), look(i.material), { instances: i.matrices, castShadow: i.castShadow !== false });
+window.shot = (eye, at, fovY = 1.0) => { for (let i = 0; i < 3; i++) E.render({ eye, at, up: [0, 1, 0], fovY }, 1); }; window.ready = 1;
+</script>

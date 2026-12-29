@@ -434,7 +434,7 @@ m.fly.extra = body
 if (body and body ~= 0 and body ~= "") then m.fly.used = true
 end
 m.startTime = S.time
-m.bus.emit("trick", {def = def, kind = S.trick.kind}) end
+m.bus.emit("trick", {def = def, kind = S.trick.kind, instead = (not not J.T(q.instead))}) end
 tricks = function(m, I, dt, leftT) local S = m.S
 local T = m.T
 local A = m.A
@@ -452,7 +452,7 @@ end
 for _, kind in J.each({[0] = "flip", "grab"}) do if J.T(I.pressed[kind]) then local q = bufferTrick(m, kind, I)
 if ((((((t and t ~= 0 and t ~= "") and (t.by == kind)) and (q.taps == 2)) and (t.p < 0.45)) and ((S.time - m.startTime) < K.twoTap)) and not J.T(q.special)) then local def = pick(m, kind, q.dir, 2)
 local at = t.p
-if ((def and def ~= 0 and def ~= "") and (def.id ~= t.def.id)) then startTrick(m, J.assign({}, q, J.all({def = def}, {"def"})), leftT)
+if ((def and def ~= 0 and def ~= "") and (def.id ~= t.def.id)) then startTrick(m, J.assign({}, q, J.all({def = def, instead = true}, {"def"})), leftT)
 t = S.trick
 if (t.kind ~= "grab") then t.p = (at * 0.6)
 t.t = (t.p * t.dur)
@@ -680,7 +680,7 @@ mad = v3.mad
 level = function(d) return norm({[0] = d[0], 0, d[2]}) end
 fallTime = function(vy, dy, g) local q = ((vy * vy) + ((2 * g) * dy))
 return (if (q < 0) then 0 else ((vy + math.sqrt(q)) / g)) end
-bufferTrick = function(m, kind, I) return {kind = kind, dir = I.dir, taps = _t3.taps(m, kind), special = I.special} end
+bufferTrick = function(m, kind, I) return {kind = kind, dir = I.dir, taps = (if J.T(I.taps) then I.taps else _t3.taps(m, kind)), special = I.special} end
 local out = require(script.Parent.Parent.links)("sim/air")
 out.launch = launch
 out.takeoff = takeoff

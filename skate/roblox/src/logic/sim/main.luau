@@ -47,12 +47,15 @@ local rules = _t9.rules
 local bounds = _t9.bounds
 local _t11 = _t9.joint; if _t11 == nil then _t11 = 3 end
 local joint = _t11
-local step, advance, m, S, J_, low, sim
+local _t12 = _t9.low; if _t12 == nil then _t12 = (world.bounds[1] - 4) end
+local low = _t12
+local step, advance, m, S, J_, sim
 step = function(I, camYaw, dt) if camYaw == nil then camYaw = 0 end
 if dt == nil then dt = (1 / 120) end
 J_.x = clamp(J.either(J.num(I.x), 0), -1, 1)
 J_.y = clamp(J.either(J.num(I.y), 0), -1, 1)
 J_.dir = (if J.T(I.dir) then I.dir else 0)
+J_.taps = (if J.T(I.taps) then I.taps else 0)
 local p = (if J.T(I.pressed) then I.pressed else NONE)
 local r = (if J.T(I.released) then I.released else NONE)
 for _, n in J.each(NAMES) do J_[n] = (not not J.T(I[n]))
@@ -82,13 +85,13 @@ return S
 end
 if J.T(J_.pressed.board) then boardButton(m, J_)
 end
-local _t12 = S.mode
-if _t12 == "bail" then bailStep(m, J_, dt)
-elseif _t12 == "getup" then getupStep(m, J_, dt)
-elseif _t12 == "walk" then walk(m, J_, dt)
-elseif _t12 == "grind" then grind(m, J_, dt)
-elseif _t12 == "lip" or _t12 == "plant" then lip(m, J_, dt)
-elseif _t12 == "wall" then wall(m, J_, dt)
+local _t13 = S.mode
+if _t13 == "bail" then bailStep(m, J_, dt)
+elseif _t13 == "getup" then getupStep(m, J_, dt)
+elseif _t13 == "walk" then walk(m, J_, dt)
+elseif _t13 == "grind" then grind(m, J_, dt)
+elseif _t13 == "lip" or _t13 == "plant" then lip(m, J_, dt)
+elseif _t13 == "wall" then wall(m, J_, dt)
 else if J.T(m.fly) then air(m, J_, dt)
 else ride(m, J_, dt)
 end
@@ -115,10 +118,13 @@ return S end
 m = createMover({world = world, bus = bus, rules = rules, spawns = spawns, bounds = bounds, joint = joint})
 S = m.S
 J_ = {x = 0, y = 0, dir = 0, pressed = {}, released = {}}
-low = (world.bounds[1] - 4)
-sim = {state = S, step = step, advance = advance, m = m, respawn = function(i) return respawn(m, i) end, set = function(_t13) if _t13 == nil then _t13 = {} end
-local stance = _t13.stance
-local assists = _t13.assists
+sim = {state = S, step = step, advance = advance, m = m, respawn = function(i) return respawn(m, i) end, setPark = function(p) spawns = p.spawns; m.spawns = spawns
+bounds = p.bounds; m.bounds = bounds
+low = (if p.low ~= nil then p.low else (world.bounds[1] - 4))
+m.safe = {}
+respawn(m, 0) end, set = function(_t14) if _t14 == nil then _t14 = {} end
+local stance = _t14.stance
+local assists = _t14.assists
 if (stance and stance ~= 0 and stance ~= "") then S.stance = stance
 end
 if ((assists and assists ~= 0 and assists ~= "") and J.T(TUNE.assist[assists])) then m.level = assists

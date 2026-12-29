@@ -1,6 +1,7 @@
 -- Score, trick names, balance, goals and the menu.
 local J = require(game:GetService("ReplicatedStorage").Logic.js)
 local GuiService = game:GetService("GuiService")
+local Flick = require(script.Parent.Flick)
 local Screen = {}
 local HEAVY, BOLD = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy), Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium)
 local PAPER, INK, MINT, GOLD, RED = Color3.fromRGB(255, 244, 220), Color3.fromRGB(18, 17, 22), Color3.fromRGB(98, 214, 165), Color3.fromRGB(242, 181, 68), Color3.fromRGB(228, 87, 46)
@@ -42,7 +43,7 @@ function Screen.new(gui, G, park, controls, act, sounds)
   -- ---------------------------------------------------------------- the menu
   local shade = make("Frame", gui, { Name = "Menu", Size = UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 0.35, Visible = false, ZIndex = 10, Active = true })
   local card = make("Frame", shade, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.94, 0, 0.92, 0), BackgroundColor3 = Color3.fromRGB(30, 28, 36) }); round(card, 16); make("UISizeConstraint", card, { MaxSize = Vector2.new(760, 560) })
-  local title = words(card, { Position = UDim2.fromOffset(20, 12), Size = UDim2.new(1, -40, 0, 36), TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left, Text = "DOZY SKATE", TextColor3 = GOLD })
+  local title = words(card, { Position = UDim2.fromOffset(20, 12), Size = UDim2.new(1, -40, 0, 36), TextSize = 30, TextXAlignment = Enum.TextXAlignment.Left, Text = "SK8TE", TextColor3 = GOLD })
   local go = make("TextButton", card, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 12), Size = UDim2.fromOffset(110, 38), BackgroundColor3 = MINT, FontFace = HEAVY, TextSize = 18, TextColor3 = INK, Text = "SKATE" }); round(go)
   local tabs = make("ScrollingFrame", card, { Position = UDim2.fromOffset(16, 58), Size = UDim2.new(1, -32, 0, 38), BackgroundTransparency = 1, ScrollBarThickness = 0, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.X }); make("UIListLayout", tabs, { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder })
   local page = make("ScrollingFrame", card, { Position = UDim2.fromOffset(16, 104), Size = UDim2.new(1, -32, 1, -118), BackgroundTransparency = 1, ScrollBarThickness = 5, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new() })
@@ -71,13 +72,19 @@ function Screen.new(gui, G, park, controls, act, sounds)
   end
   pages["How to play"] = function()
     clear(); local keys, pad = controls.kind == "keys", controls.kind == "pad"; local function key(t, k, p) return "<b>" .. (if keys then k elseif pad then p else t) .. "</b>  " .. dim end
-    row(key("Left thumb", "W A S D", "Left stick") .. "Push forward, steer and brake. On ramps, hold up to pump higher.</font>"); row(key("OLLIE", "Space", "A") .. "Hold to crouch, let go to jump. Longer is higher.</font>")
+    row(key("Left thumb", "W A S D", "Left stick") .. "Push forward, steer and brake. On ramps, hold up to pump higher.</font>")
+    if settings.flick then
+      row(key("FLICK pad", "Left mouse button", "Right stick") .. (if controls.kind == "keys" then "Hold it and drag: " else "") .. "Pull down to crouch, then flick. Pull up first to pop off the nose. In the air, flick once more for a late trick.</font>")
+      local WHERE = { [1] = "up", [2] = "up right", [3] = "right", [7] = "left", [8] = "up left" }
+      for _, p in { { 5, "Pull down" }, { 6, "Pull down left" }, { 4, "Pull down right" } } do local t = "<b>" .. p[2] .. ", then flick</b>  " .. dim; for i, d in { 1, 8, 2, 7, 3 } do t ..= (if i > 1 then ", " else "") .. WHERE[d] .. ": " .. Flick.LIST[p[1]][d][1] end row(t .. "</font>") end
+    end
+    row(key("OLLIE", "Space", "A") .. "Hold to crouch, let go to jump. Longer is higher.</font>")
     row(key("FLIP", "J", "X") .. "Flip the board. Add a direction for another trick, tap twice for more. On touch you can also swipe from the button.</font>"); row(key("GRAB", "K", "B") .. "In the air: hold to grab the board. On the ground: foot tricks.</font>"); row(key("GRIND", "L", "Y") .. "Near a rail or ledge: grind it. On flat ground: a manual. At the edge of a ramp: a stall. Steer against the needle to stay up.</font>")
     row(key("PICK UP", "E", "R1") .. "The board jumps into your hand, and back under your feet. It works at any time.</font>", Color3.fromRGB(40, 70, 60)); row(key("STANCE", "Q", "L1") .. "Swap which end of the board you pop from.</font>"); row(key("SPECIAL", "F", "R2") .. "When the green bar is full: signature tricks, with a direction.</font>")
-    row(key("Right thumb", "Right mouse button", "Right stick") .. "Look around.</font>"); if keys then row("<b>C</b>  " .. dim .. "camera</font>    <b>R</b>  " .. dim .. "start again</font>    <b>P</b>  " .. dim .. "menu</font>") end
+    if not (settings.flick and controls.kind == "pad") then row(key("Right thumb", "Right mouse button", "Right stick") .. "Look around.</font>") end if keys then row("<b>C</b>  " .. dim .. "camera</font>    <b>R</b>  " .. dim .. "start again</font>    <b>P</b>  " .. dim .. "menu</font>") end
   end
   function pages.Settings()
-    clear(); local list = { { "assists", "Help", { { "easy", "Easy" }, { "normal", "Normal" }, { "real", "Real" } } }, { "stance", "Front foot", { { "regular", "Left (regular)" }, { "goofy", "Right (goofy)" } } }, { "camera", "Camera", { { "close", "Close" }, { "normal", "Normal" }, { "far", "Far" }, { "filmer", "Low" } } }, { "invert", "Look up and down", { { false, "Normal" }, { true, "Turned round" } } }, { "sound", "Sound", { { true, "On" }, { false, "Off" } } } }
+    clear(); local list = { { "flick", "Tricks", { { true, "Flick" }, { false, "Buttons" } } }, { "assists", "Help", { { "easy", "Easy" }, { "normal", "Normal" }, { "real", "Real" } } }, { "stance", "Front foot", { { "regular", "Left (regular)" }, { "goofy", "Right (goofy)" } } }, { "camera", "Camera", { { "close", "Close" }, { "normal", "Normal" }, { "far", "Far" }, { "filmer", "Low" } } }, { "invert", "Look up and down", { { false, "Normal" }, { true, "Turned round" } } }, { "sound", "Sound", { { true, "On" }, { false, "Off" } } } }
     for _, l in list do local at = 1; for i, o in l[3] do if o[1] == settings[l[1]] then at = i end end row(l[2] .. ":  <b>" .. l[3][at][2] .. "</b>", nil, function() local o = l[3][at % #l[3] + 1]; settings[l[1]] = o[1]; act.set(l[1], o[1]); pages.Settings() end) end
     row("Start my progress again", Color3.fromRGB(96, 42, 34), function() clear(); row("This forgets your goals, landed tricks and best line. Are you sure?"); row("<b>Yes, start again</b>", Color3.fromRGB(150, 50, 36), function() act.reset(); pages.Settings() end); row("<b>No, keep it</b>", nil, pages.Settings) end)
   end
@@ -91,7 +98,7 @@ function Screen.new(gui, G, park, controls, act, sounds)
 
   -- ---------------------------------------------------------------- the first minute: one short hint at a time
   local STEPS = {
-    { "Hold up on the stick to push off and roll.", "Hold W to push off and roll.", function() return (S.speed or 0) > 3 end }, { "Hold OLLIE, then let go to jump.", "Hold Space, then let go to jump.", "pop" }, { "Tap FLIP to kickflip. Add a direction for other tricks.", "Press J to kickflip. Add a direction for other tricks.", "catch" },
+    { "Hold up on the stick to push off and roll.", "Hold W to push off and roll.", function() return (S.speed or 0) > 3 end }, { "Hold OLLIE, then let go to jump.", "Hold Space, then let go to jump.", "pop", "Pull FLICK down, then flick it up to ollie." }, { "Tap FLIP to kickflip. Add a direction for other tricks.", "Press J to kickflip. Add a direction for other tricks.", "catch", "Pull FLICK down, then flick it up and left to kickflip. Every angle is another trick." },
     { "Hold GRIND on flat ground for a manual, or near a rail to grind.", "Hold L on flat ground for a manual, or near a rail to grind.", { "manualStart", "grindStart", "lipStart" } }, { "Tap PICK UP: the board jumps into your hand. Tap again to get back on.", "Press E: the board jumps into your hand. Press again to get back on.", "boardHand" },
   }
   local step, stepT, passed = 1, 0, false
@@ -115,7 +122,7 @@ function Screen.new(gui, G, park, controls, act, sounds)
     local m = S.mode; local on = m == "grind" or m == "manual" or m == "lip" or m == "plant"; meter.Visible = on; if on then local b = math.clamp(S.balance or 0, -1, 1); angle += (b - angle) * (1 - math.exp(-30 * dt)); needle.Position = UDim2.fromScale(0.5 + angle * 0.48, 0.5); needle.BackgroundColor3 = if math.abs(angle) > 0.72 then RED else PAPER end
     local b = if S.mode == "bail" then "GET UP" elseif S.board == "hand" or S.board == "fly" then "GET ON" elseif S.board == "loose" then "FETCH IT" else "PICK UP"; if b ~= boardWord then boardWord = b; controls.buttons.board.gui.Text = b end
     if step <= #STEPS then
-      local s = STEPS[step]; stepT += dt; tip.Visible = true; tip.Text = if controls.kind == "keys" then s[2] else s[1]; if type(s[3]) == "function" and s[3]() then passed = true end
+      local s = STEPS[step]; stepT += dt; tip.Visible = true; tip.Text = if controls.kind == "keys" then s[2] elseif settings.flick and s[4] then (if controls.kind == "pad" then string.gsub(s[4], "FLICK", "the right stick") else s[4]) else s[1]; if type(s[3]) == "function" and s[3]() then passed = true end
       if passed and stepT > 1.2 or stepT > 40 then step += 1; stepT, passed = 0, false; if step > #STEPS then tip.Visible = false; settings.taught = true; act.set("taught", true); say("Nice. Go skate!", MINT, 2) end end
     elseif tip.Visible then tip.Visible = false end
   end

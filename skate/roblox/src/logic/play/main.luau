@@ -30,7 +30,7 @@ local store = _t9
 local bus = createBus()
 local world = createWorld(park.solid, park.edges)
 local rules = createRules({bus = bus, park = park, store = store})
-local sim = createSim({world = world, spawns = park.spawns, bus = bus, rules = rules, bounds = park.bounds})
+local sim = createSim({world = world, spawns = park.spawns, bus = bus, rules = rules, bounds = park.bounds, low = park.low})
 local S = sim.state
 local cam = createCamera({world = world})
 local anim = createAnimator()
@@ -62,6 +62,10 @@ cam.reset(S) end)
 bus.on("combo", function(c) if (c.points > 8000) then anim.celebrate()
 end end)
 local G = {bus = bus, world = world, rules = rules, sim = sim, S = S, cam = cam, anim = anim, R = R, LB = LB, pose = pose, view = nil, wheel = 0, eyes = 0}
+G.setPark = function(p) J.assign(world, createWorld(p.solid, p.edges))
+sim.setPark(p)
+rules.setPark(p)
+cam.reset(S) end
 G.frame = function(dt, I, scoring) if I == nil then I = IDLE end
 if scoring == nil then scoring = true end
 local P = I.pressed

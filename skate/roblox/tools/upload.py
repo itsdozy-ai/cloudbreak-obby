@@ -1,4 +1,4 @@
-"""Uploads models (.glb) and sounds (.ogg) for Dozy Skate and notes their numbers in ids.json.
+"""Uploads models (.glb) and sounds (.ogg) for SK8TE and notes their numbers in ids.json.
 
     ROBLOX_USER=<account number> python tools/upload.py <file> [<file> ...]
 
@@ -34,7 +34,7 @@ def upload(path, known):
     if known.get(name, {}).get("Mark") == mark:
         return name, known[name], "is already up"
     what, mime = {".glb": ("Model", "model/gltf-binary"), ".ogg": ("Audio", "audio/ogg")}[kind]
-    request = {"assetType": what, "displayName": "Dozy Skate " + name, "description": "Made for Dozy Skate.", "creationContext": {"creator": {"userId": os.environ["ROBLOX_USER"]}}}
+    request = {"assetType": what, "displayName": "SK8TE " + name, "description": "Made for SK8TE.", "creationContext": {"creator": {"userId": os.environ["ROBLOX_USER"]}}}
     answer = ask("-X", "POST", API + "assets", "--form-string", "request=" + json.dumps(request), "-F", "fileContent=@" + path + ";type=" + mime)
     operation = answer.get("operationId") or (answer.get("path") or "").split("/")[-1]
     if not operation:

@@ -12,14 +12,13 @@ export { TUNE };
 const NAMES = ['ollie', 'flip', 'grab', 'grind', 'board', 'stanceKey', 'special', 'camera', 'pause', 'respawn'], NONE = {};
 
 /** world: from createWorld. bounds: [minx,minz,maxx,maxz]; outside it the skater comes back by itself. joint: metres between saw cuts (0: none). */
-export function createSim({ world, spawns = [], bus, rules, bounds, joint = 3 }) {
+export function createSim({ world, spawns = [], bus, rules, bounds, joint = 3, low = world.bounds[1] - 4 }) { // low: whoever falls below it comes back
   const m = createMover({ world, bus, rules, spawns, bounds, joint }), S = m.S;
   const J = { x: 0, y: 0, dir: 0, pressed: {}, released: {} };
-  const low = world.bounds[1] - 4;
 
   function step(I, camYaw = 0, dt = 1 / 120) {
     J.x = clamp(+I.x || 0, -1, 1); J.y = clamp(+I.y || 0, -1, 1); J.dir = I.dir || 0;
-    const p = I.pressed || NONE, r = I.released || NONE; for (const n of NAMES) { J[n] = !!I[n]; J.pressed[n] = !!p[n]; J.released[n] = !!r[n]; }
+    J.taps = I.taps || 0; const p = I.pressed || NONE, r = I.released || NONE; for (const n of NAMES) { J[n] = !!I[n]; J.pressed[n] = !!p[n]; J.released[n] = !!r[n]; }
     m.cam = camYaw; S.time += dt; S.modeT += dt; S.boardT += dt; S.popT += dt; S.land.t += dt; m.noLock -= dt;
     if (m.want && (m.want.t -= dt) < 0) m.want = null;
     if (rules && rules.hud && rules.hud.special !== undefined) S.special = +rules.hud.special || 0;
@@ -52,6 +51,8 @@ export function createSim({ world, spawns = [], bus, rules, bounds, joint = 3 })
   const sim = {
     state: S, step, advance, m,
     respawn: i => respawn(m, i),
+    /** Another map: the world has already been changed. */
+    setPark(p) { m.spawns = spawns = p.spawns; m.bounds = bounds = p.bounds; low = p.low ?? world.bounds[1] - 4; m.safe = []; respawn(m, 0); },
     set({ stance, assists } = {}) { if (stance) S.stance = stance; if (assists && TUNE.assist[assists]) { m.level = assists; m.A = TUNE.assist[assists]; } },
     bail: cause => bail(m, cause || 'asked'),
     /** While the ragdoll runs: where its hips are, so that S.pos and the camera follow. */
