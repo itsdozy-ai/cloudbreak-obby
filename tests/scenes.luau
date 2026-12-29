@@ -184,6 +184,7 @@ for _, d in E.workspace.Stage:GetDescendants() do if d:IsA("ProximityPrompt") th
 E.client("Table").play = function() return "interrupted" end
 E.event(prompt, "Triggered"):Fire(); E.step(0.5)
 click(button("Pull up a seat", "Play the whole story"))
+E.step(4); E.press(roblox.Enum.KeyCode.X) -- not the opening again
 E.step(1.2); E.step(2); dump("window")
 for _ = 1, 80 do E.step(0.25) if not E.workspace.Stage:FindFirstChild("Window") then break end end
 E.step(1.5); dump("notice")
