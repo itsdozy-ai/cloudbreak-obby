@@ -21,7 +21,7 @@ from scipy.spatial import cKDTree
 HERE = os.path.dirname(os.path.abspath(__file__))
 rng = np.random.default_rng(4)
 # Details nobody sees from far away.
-FINE = {"Print", "Beard", "BeardCurl", "Glint", "Pupil", "EarIn", "Nostril", "Socket", "UnderLid", "Lid", "Straps", "Chain", "Pendant", "Stud", "CordL", "CordR", "Glasses", "NeckBand", "HemEdge", "Badge", "CapBadge", "ZipPull", "PoliceFront", "MouthRest"}
+FINE = {"Print", "Beard", "BeardCurl", "Glint", "Pupil", "EarIn", "Nostril", "Socket", "UnderLid", "Lid", "Straps", "Chain", "Pendant", "Stud", "Hoops", "CordL", "CordR", "Glasses", "NeckBand", "HemEdge", "Badge", "CapBadge", "ZipPull", "PoliceFront", "MouthRest"}
 
 
 def turned(q):

@@ -18,6 +18,7 @@ CROPS = {
     "arm": ((0.500, 0.100, 0.260, 0.175), (604, 608, 420, 200)),
     "neck": ((0.000, 0.030, 0.660, 0.185), (604, 812, 420, 120)),
 }
+USUAL = CROPS
 PATCHES = {"mouth": (606, 940, 90, 80), "hair": (712, 940, 90, 80), "skin": (818, 940, 90, 80), "white": (924, 940, 90, 80)}
 
 
@@ -55,7 +56,7 @@ def quads_of(which):
     # Wrists sit on the arms' part of the picture.
     for side in "LR":
         region = out == "Hand" + side
-        (a, b, c, d), _ = CROPS["Hand" + side]
+        (a, b, c, d), _ = USUAL["Hand" + side]
         out[region & ~((u > a) & (u < a + c) & (w > b) & (w < b + d))] = "Arm" + side
     return np.isin(out, which), out
 
@@ -121,6 +122,7 @@ def used():
         _used = np.zeros((SIZE, SIZE), bool)
         v, vt, quads, uvs, _ = H.base()
         for name in ("face", "neck", "HandL", "HandR", "ArmL", "ArmR"):
+            if ("arm" if name.startswith("Arm") else name) not in CROPS: continue
             q = uvs[region == name]
             uv = np.stack([vt[q][..., 0], 1 - vt[q][..., 1]], -1)
             flat = skin_uv(uv.reshape(-1, 2), np.repeat(region[region == name], 4)).reshape(-1, 4, 2) * SIZE
@@ -140,6 +142,34 @@ def hairline(place, dark):
     sides = (z < 0.74) & (z > 0.2) & (y > 7.42)
     painted = (dark < 0.115) & (y > 6.8) & (z < 0.6)
     return grown | sides | painted
+
+
+class close_up:
+    """While this is open, the head has a picture all to itself, with almost twice the
+    detail. Hands and arms stay on the usual one."""
+    LAYOUT = ({"face": ((0.634, 0.190, 0.361, 0.740), (0, 0, 1024, 900)), "neck": ((0.000, 0.030, 0.660, 0.185), (0, 904, 600, 118))},
+              {"mouth": (612, 916, 90, 96), "hair": (714, 916, 90, 96), "skin": (816, 916, 90, 96), "white": (918, 916, 90, 96)})
+    kept = {}
+
+    def swap(self):
+        global CROPS, PATCHES, _canon, _used, _sources
+        now = CROPS, PATCHES, _canon, _used, _sources
+        CROPS, PATCHES, _canon, _used, _sources = self.other
+        self.other = now
+
+    def __enter__(self):
+        self.other = close_up.kept.get("head", (*close_up.LAYOUT, None, None, {}))
+        self.swap()
+
+    def __exit__(self, *_):
+        close_up.kept["head"] = (CROPS, PATCHES, _canon, _used, _sources)
+        self.swap()
+
+
+def on_face(uv):
+    """Which picture corners lie on the part that shows the face."""
+    x, y, w, h = CROPS["face"][1]
+    return (uv[:, 0] < (x + w) / SIZE) & (uv[:, 1] < (y + h) / SIZE)
 
 
 _sources = {}
@@ -166,7 +196,9 @@ def streaks(across, along, seed):
 
 def skin_picture(tone, o):
     """tone: the cheek color. o: hair (color or None), hairline, brow, brow_color,
-    stubble, mustache, goatee, beard, lips, old, shine."""
+    stubble, mustache, goatee, beard, lips, old, shine. With hand, a function, the face
+    is finished by that instead (see portrait.py)."""
+    if o.get("hand"): return by_hand(np.array(tone) / 255.0, o)
     dark, light = source("young_darkskinned_male"), source(o.get("base", "young_lightskinned_male"))
     tone = np.array(tone) / 255.0
     bright = tone.mean()
@@ -247,11 +279,29 @@ def skin_picture(tone, o):
     grown = bleed(a, keep, 6)
     edge = np.asarray(Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9))) > 0
     a = np.where(edge[..., None], grown, tone)
-    # Flat patches: inside the mouth, hair, plain skin, teeth.
-    for name, color in (("mouth", (58, 18, 20)), ("hair", beard), ("skin", tone * 255), ("white", (226, 218, 204))):
+    return patches(a, tone, beard)
+
+
+def patches(a, tone, beard, mouth=(58, 18, 20)):
+    """Flat patches: inside the mouth, hair, plain skin, teeth."""
+    for name, color in (("mouth", mouth), ("hair", beard), ("skin", tone * 255), ("white", (226, 218, 204))):
         px, py, w, h = PATCHES[name]
         a[py - 4:py + h + 4, px - 4:px + w + 4] = np.array(color) / 255.0 * (1 if name == "skin" else 0.85 + 0.3 * noise((h + 8, w + 8), 6, 4, 2)[..., None])
     return picture(a)
+
+
+def by_hand(tone, o):
+    """Bare skin from the source pictures, for o["hand"] to finish."""
+    place, facing, on = canon()
+    x, y, z = np.abs(place[..., 0]), place[..., 1], place[..., 2]
+    a = source(o.get("base", "young_lightskinned_male"))
+    cheek = on & (x > 0.2) & (x < 0.55) & (y > 6.55) & (y < 7.1) & (z > 0.9)
+    a = np.clip(tone * np.clip(a / np.median(a[cheek], axis=0), 0, 3), 0, 1)
+    a = o["hand"](a, place, facing, on, tone)
+    keep = used()
+    grown = bleed(a, keep, 6)
+    edge = np.asarray(Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9))) > 0
+    return patches(np.where(edge[..., None], grown, tone), np.clip(tone * o.get("under", 1), 0, 1), o["hair"], (150, 60, 55))
 
 
 def patch_uv(name, count, seed=1):
@@ -283,7 +333,7 @@ def moving():
 
 # ---------------------------------------------------------------- hair
 def tube(path, radius, sides=4, twist=0.0, flat=1.0, frame=None):
-    """A tube along a path; radius is a number or one per point."""
+    """A tube along a path, outside out; radius is a number or one per point."""
     path = np.asarray(path, float)
     n = len(path)
     radius = np.broadcast_to(radius, (n,))
@@ -303,9 +353,9 @@ def tube(path, radius, sides=4, twist=0.0, flat=1.0, frame=None):
     for k in range(n - 1):
         for j in range(sides):
             a, b, c, d = k * sides + j, k * sides + (j + 1) % sides, (k + 1) * sides + (j + 1) % sides, (k + 1) * sides + j
-            f += [[a, d, c], [a, c, b]]
+            f += [[a, c, d], [a, b, c]]
     for j in range(1, sides - 1):
-        f += [[0, j, j + 1], [(n - 1) * sides, (n - 1) * sides + j + 1, (n - 1) * sides + j]]
+        f += [[0, j + 1, j], [(n - 1) * sides, (n - 1) * sides + j, (n - 1) * sides + j + 1]]
     return np.array(v), np.array(f)
 
 
@@ -323,11 +373,11 @@ class Scalp:
         place, _, on = canon()
         px = np.clip((uv * SIZE).astype(int), 0, SIZE - 1)
         spot = place[px[:, 1], px[:, 0]]
-        hairy = hairline(spot, dark[px[:, 1], px[:, 0]]) & on[px[:, 1], px[:, 0]] & (uv[:, 0] < 600 / SIZE)
+        hairy = hairline(spot, dark[px[:, 1], px[:, 0]]) & on[px[:, 1], px[:, 0]] & on_face(uv)
         # How far in from the edge of the hair each corner is, from 0 to 1.
         far, _ = cKDTree(spot[~hairy & on[px[:, 1], px[:, 0]]]).query(spot)
         self.inner = smooth(0.0, 0.30, far) * hairy
-        keep_ = (on[px[:, 1], px[:, 0]] & (uv[:, 0] < 600 / SIZE) & (spot[:, 1] > 7.3) & ((np.abs(spot[:, 0]) < 0.75) | (spot[:, 1] > 7.5)))
+        keep_ = (on[px[:, 1], px[:, 0]] & on_face(uv) & (spot[:, 1] > 7.3) & ((np.abs(spot[:, 0]) < 0.75) | (spot[:, 1] > 7.5)))
         self.points, self.canon = points[keep_], spot[keep_]
         self.hairy, self.v, self.f = hairy, points, f[hairy[f].all(1)]
         self.n = normals(points, f)
@@ -449,18 +499,18 @@ def twists(s, count, long, thick=0.024, seed=4):
     return merge(items)
 
 
-def waves(s, count, long, seed=6):
+def waves(s, count, long, seed=6, lock=0.029, sides=4, steps=8, lift=0.0, loose=1.0):
     """Thick wavy hair pushed up and back off the forehead, a bit of a mess."""
     rng = np.random.default_rng(seed)
     puff = lambda h: 0.035 + 0.10 * max(0.0, h - 0.4)
     items = [s.shell(lambda p, n, h: puff(h), seed, 0.25)]
     half = np.array([0.42, 0.42, 0.42])
     spots, out, high = s.roots(count, seed)
-    for p, n, h in zip(spots, out, high):
+    for p, n, h, near in zip(spots, out, high, s.near):
+        p = p + n * puff(h) * lift * near # rooted near the top of the heart, or it hides them
         front = np.clip((s.middle[2] - p[2]) / 0.3, 0, 1)
         size = long * (0.45 + 0.6 * h) * (0.8 + 0.4 * rng.random())
         phase, swing = rng.random() * 6, 0.026 * (0.6 + rng.random())
-        steps = 8
         at, up = p.copy(), n.copy()
         path = [at - n * 0.01]
         # Each lock lifts off, then lies back along the head.
@@ -470,6 +520,7 @@ def waves(s, count, long, seed=6):
             back -= up * (back @ up)
             back /= max(np.linalg.norm(back), 1e-6)
             rise = 1.5 * (1 - t) ** 2 * (0.35 + 0.65 * h) + 0.25 * front * h - 0.25 * t
+            rise *= loose
             way = back + up * rise
             way /= np.linalg.norm(way)
             side = np.cross(up, back)
@@ -477,8 +528,8 @@ def waves(s, count, long, seed=6):
             up = at - s.middle
             up /= np.linalg.norm(up)
             path.append(at.copy())
-        width = 0.029 * np.array([0.8, 1.05, 1.15, 1.12, 1.0, 0.8, 0.5, 0.14]) * (0.8 + 0.4 * rng.random())
-        items.append(tube(path, width, 4, 0, 0.42, n))
+        width = lock * np.interp(np.linspace(0, 7, steps), np.arange(8), [0.8, 1.05, 1.15, 1.12, 1.0, 0.8, 0.5, 0.14]) * (0.8 + 0.4 * rng.random())
+        items.append(tube(path, width, sides, 0, 0.42, n))
     return merge(items)
 
 

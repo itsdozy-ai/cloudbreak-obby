@@ -5,8 +5,10 @@
 The friends are shaped by hand to suggest the real people, with their hair and
 clothes. No photographs are used in any picture.
 """
+from functools import partial
 import json
 import sys
+from contextlib import nullcontext
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -18,6 +20,7 @@ import cloth
 import figure
 import human as H
 import looks as L
+import portrait
 from pack import Piece, join, normals, save
 from paint import noise, picture, spread
 
@@ -59,7 +62,7 @@ def curl(v, amount, thumb=0.4):
 
 
 class Person:
-    def __init__(self, name, tone, body, face=None, skin=None, eyes="brown"):
+    def __init__(self, name, tone, body, face=None, skin=None, eyes="brown", close=None, joined=False):
         self.name, self.pieces = name, []
         details = dict(face or {})
         self.v = H.shape(details=details, **body)
@@ -72,7 +75,12 @@ class Person:
         self.body = self.rest.pose(H.studs(self.relaxed, 0), self.share)
         self.tone = tone
         self.skin = L.skin_picture(tone, skin or {})
-        self.eyes = eyes
+        if close:
+            # The head has its own picture, so on this one only arms and hands are left.
+            for part in ("face", "neck"):
+                x, y, w, h = L.CROPS[part][1]
+                self.skin.paste(tuple(int(c) for c in tone), (x, y, x + w, y + h))
+        self.eyes, self.close, self.joined = eyes, close, joined
         self.head_extra = []
         self.sits = name in ("Kyree", "Damari", "Mike", "Raman", "Driver")
 
@@ -106,54 +114,27 @@ class Person:
     def flesh(self, arms=False, faces=("Rest", "Ah", "Oh", "Ee", "Blink", "Shock"), beard=None):
         color = {"Color": [int(c) for c in self.tone], "Material": "SmoothPlastic"}
         # Neck, throat and scalp.
+        if self.close:
+            with L.close_up(): L.canon(), L.used()
         moving = L.moving()
         _, region = L.quads_of(["face"])
-        quads = H.base()[2]
+        base_v, _, quads, _, body_ = H.base()
         lively = np.zeros(len(quads), bool)
         lively[(region == "face") | (region == "mouth")] = moving[quads].any(1)[(region == "face") | (region == "mouth")]
         hold = L.quads_of
         def pick(mask):
             L.quads_of = lambda which: (mask, region)
         try:
-            pick(np.isin(region, ["face", "mouth", "neck", "skin"]) & ~lively)
-            v, f, uv, share, _ = L.skin_mesh(self.relaxed, None, 0, self.rest)
-            # Bits of painted hair that would land on the neck become plain skin.
-            low = (v[:, 1] < self.rest.at["Head"][1] + 0.10)
-            seen = np.asarray(self.skin)[np.clip((uv[:, 1] * 1024).astype(int), 0, 1023), np.clip((uv[:, 0] * 1024).astype(int), 0, 1023)].mean(1) / 255.0
-            odd = low & (seen < np.mean(self.tone) / 255.0 * 0.62)
-            odd[np.unique(f[odd[f].any(1) & low[f].all(1)])] = True
-            uv[odd] = L.patch_uv("skin", odd.sum())
-            self.skull = (v, f, uv)
-            head = np.zeros_like(share)
-            deep = share[:, J["Head"]] > 0.02
-            head[:, J["Head"]] = 1
-            n = normals(v, f)
-            still = deep[f].any(1)
-            # The bottom of the neck that turns with the head is a plain stub inside
-            # the throat, so it never shows through a collar.
-            part, pivot = share[:, J["Head"]], self.rest.at["Head"]
-            off = (v - pivot) * [1, 0, 1]
-            far = np.linalg.norm(off, axis=1)
-            ring = (part > 0.55) & (part < 0.85) & (v[:, 1] < pivot[1] + 0.25)
-            r = np.percentile(far[ring], 40) if ring.sum() > 5 else 0.2
-            pull = np.clip((0.7 - part) / 0.25, 0, 1)
-            stub = v - off + off * (1 + (np.minimum(1, r * 0.93 / np.maximum(far, 1e-6)) - 1) * pull)[:, None]
-            self.pieces.append(Piece(self.name, "Skull", stub, f[still], uv, n, self.skin, {"Joint": "Head", **color}))
-            low = share[:, J["Head"]] < 0.6
-            chest = low[f].all(1)
-            if chest.any():
-                self.pieces.append(Piece(self.name, "Throat", v * 1.0, f[chest], uv, n, self.skin, {"Joint": "Chest", **color}))
-            pick(lively)
-            for face in faces:
-                shaped = H.express(self.relaxed, "african", **L.FACES[face])
-                v, f, uv, share, source = L.skin_mesh(shaped, None, 0, self.rest)
-                if face == "Rest":
-                    self.face_source, self.face_mesh = source, (v, f, uv)
-                parts = [Piece(self.name, "Face" + face, v, f, uv, normals(v, f), self.skin, {"Joint": "Head", "Face": face, **color})]
-                if beard:
-                    parts.append(beard(self, v, f, uv))
-                whole = join(parts)
-                self.pieces.append(whole)
+            if self.close or self.joined:
+                # Skin goes on under the collar, so nobody sees into an empty shirt.
+                spot = base_v[quads].mean(1)
+                region[(region == "") & (body_ == "body") & (spot[:, 1] > 5.0) & (np.abs(spot[:, 0]) < 0.95)] = "skin"
+            still = np.isin(region, ["face", "mouth", "neck", "skin"]) & ~lively
+            if self.close:
+                with L.close_up():
+                    self.close_head(pick, still, lively, faces, color)
+            else:
+                self.plain_head(pick, still, lively, faces, beard, color)
             pick(np.char.startswith(region.astype(str), "Hand") | (np.char.startswith(region.astype(str), "Arm") if arms else np.zeros(len(quads), bool)))
             v, f, uv, share, _ = L.skin_mesh(self.relaxed, None, 0, self.rest)
             hands = [H.JOINTS[i] for i in range(len(H.JOINTS)) if H.JOINTS[i].startswith("Hand" if not arms else ("Hand", "Fore", "Arm"))]
@@ -172,7 +153,7 @@ class Person:
         i, uv, f = H.corners(w.quads, w.uvs, w.uv)
         for side, s in (("L", -1), ("R", 1)):
             mine = f[np.sign(ev[i][f].mean(1)[:, 0]) == s]
-            self.pieces.append(Piece(self.name, "Eye" + side, ev[i], mine, uv, normals(ev[i], f), EYES[self.eyes], {"Joint": "Head", "Eye": True, "Color": [230, 226, 220]}))
+            self.pieces.append(Piece(self.name, "Eye" + side, ev[i], mine, uv, normals(ev[i], f), EYES[self.eyes] if not self.close else CLOSE_EYES, {"Joint": "Head", "Eye": True, "Color": [230, 226, 220]}))
         w = H.Wear(H.EXTRAS + "/teeth/teeth_base/teeth_base.mhclo")
         tv = w.on(self.v)
         i, uv, f = H.corners(w.quads, w.uvs, w.uv)
@@ -184,7 +165,148 @@ class Person:
         self.pieces.append(Piece(self.name, "Teeth", v2, f2, uv2, normals(v2, f2), TEETH, {"Joint": "Head", "Color": [226, 218, 204]}))
         v, f, uv = self.skull
         fv, ff, fuv = self.face_mesh
-        self.scalp = L.Scalp(np.concatenate([v, fv]), np.concatenate([f, ff + len(v)]), np.concatenate([uv, fuv]))
+        with L.close_up() if self.close else nullcontext():
+            self.scalp = L.Scalp(np.concatenate([v, fv]), np.concatenate([f, ff + len(v)]), np.concatenate([uv, fuv]))
+
+    def plain_head(self, pick, still, lively, faces, beard, color):
+        pick(still)
+        v, f, uv, share, source = L.skin_mesh(self.relaxed, None, 0, self.rest)
+        c = H.base()[0][source]
+        # Bits of painted hair that would land on the neck become plain skin.
+        low = (v[:, 1] < self.rest.at["Head"][1] + 0.10)
+        seen = np.asarray(self.skin)[np.clip((uv[:, 1] * 1024).astype(int), 0, 1023), np.clip((uv[:, 0] * 1024).astype(int), 0, 1023)].mean(1) / 255.0
+        odd = low & (seen < np.mean(self.tone) / 255.0 * 0.62)
+        odd[np.unique(f[odd[f].any(1) & low[f].all(1)])] = True
+        uv[odd] = L.patch_uv("skin", odd.sum())
+        self.skull = (v, f, uv)
+        def rest():
+            return L.skin_mesh(H.express(self.relaxed, "african", **L.FACES["Rest"]), None, 0, self.rest)
+        if self.joined: # no line where the face meets the rest of the head
+            pick(lively)
+            fv, ff = rest()[:2]
+            self.neck(v, f, uv, share, portrait.shared_normals(v, f, [(fv, ff)]), self.skin, color, None, 0.95)
+        else:
+            self.neck(v, f, uv, share, normals(v, f), self.skin, color)
+        pick(lively)
+        for face in faces:
+            shaped = H.express(self.relaxed, "african", **L.FACES[face])
+            v, f, uv, share, source = L.skin_mesh(shaped, None, 0, self.rest)
+            if face == "Rest":
+                self.face_source, self.face_mesh = source, (v, f, uv)
+                sv, sf = self.skull[:2]
+                self.crown = portrait.Crown(np.concatenate([sv, v]), np.concatenate([sf, f + len(sv)]), normals(np.concatenate([sv, v]), np.concatenate([sf, f + len(sv)])), np.concatenate([c, H.base()[0][source]]))
+            n = normals(v, f)
+            if self.joined:
+                v = portrait.held(v, self.face_mesh[0], self.skull[0])
+                n = portrait.shared_normals(v, f, [self.skull[:2]])
+            parts = [Piece(self.name, "Face" + face, v, f, uv, n, self.skin, {"Joint": "Head", "Face": face, **color})]
+            if beard:
+                parts.append(beard(self, v, f, uv))
+            whole = join(parts)
+            self.pieces.append(whole)
+
+    def neck(self, v, f, uv, share, n, image, color, showing=None, up_to=0.6):
+        """The skull, and the part of the neck that stays with the chest."""
+        deep = share[:, J["Head"]] > 0.02
+        still = deep[f].any(1)
+        if showing is not None: still &= showing
+        # The bottom of the neck that turns with the head is a plain stub inside
+        # the throat, so it never shows through a collar.
+        part, pivot = share[:, J["Head"]], self.rest.at["Head"]
+        off = (v - pivot) * [1, 0, 1]
+        far = np.linalg.norm(off, axis=1)
+        ring = (part > 0.55) & (part < 0.85) & (v[:, 1] < pivot[1] + 0.25)
+        r = np.percentile(far[ring], 40) if ring.sum() > 5 else 0.2
+        pull = np.clip((0.7 - part) / 0.25, 0, 1)
+        stub = v - off + off * (1 + (np.minimum(1, r * 0.93 / np.maximum(far, 1e-6)) - 1) * pull)[:, None]
+        self.pieces.append(Piece(self.name, "Skull", stub, f[still], uv, n, image, {"Joint": "Head", **color}))
+        low = share[:, J["Head"]] < up_to
+        chest = low[f].all(1)
+        if chest.any():
+            self.pieces.append(Piece(self.name, "Throat", v * 1.0, f[chest], uv, n, image, {"Joint": "Chest", **color}))
+
+    def close_head(self, pick, still, lively, faces, color):
+        """The head of somebody the camera comes near: see portrait.py."""
+        base = H.base()[0]
+        pick(still)
+        v, f, uv, share, source = L.skin_mesh(self.relaxed, None, 0, self.rest)
+        c = base[source]
+        pick(lively)
+        masks = {}
+        for face in faces:
+            masks[face] = L.skin_mesh(H.express(self.relaxed, "african", **L.FACES[face]), None, 0, self.rest)
+        fv, ff, fuv, _, fsource = masks["Rest"]
+        masks = {face: (portrait.held(m[0], fv, v), *m[1:]) for face, m in masks.items()}
+        fc = base[fsource]
+        self.lobes = source[(np.abs(c[:, 0]) > 0.70) & (c[:, 1] < 7.0) & (c[:, 1] > 6.6)]
+        self.face_source, self.face_mesh, self.skull = fsource, (fv, ff, fuv), (v, f, uv)
+        n = portrait.shared_normals(v, f, [(fv, ff)])
+        whole = np.concatenate([v, fv]), np.concatenate([f, ff + len(v)]), np.concatenate([n, portrait.shared_normals(fv, ff, [(v, f)])]), np.concatenate([c, fc])
+        self.crown = portrait.Crown(*whole)
+        # The skull: finer where it shows, and nothing where the hair is thick.
+        inside, full = portrait.fringe(c)
+        buried = ((inside > 0.10) & (full > 0.95))[f].all(1)
+        mouth = lambda uv, f: (np.ptp(uv[f], axis=1).max(1) < 1e-6)
+        m = c[f].mean(1)
+        fine = ~buried & ~mouth(uv, f) & (m[:, 2] > 1.0)
+        old = len(v)
+        v2, f2, uv2, c2 = portrait.finer(v, f, uv, n, c, fine)
+        near = cKDTree(v).query(v2)[1]
+        share2 = share[near]
+        n2 = portrait.shared_normals(v2, f2, [(fv, ff)])
+        inside, full = portrait.fringe(c2)
+        showing = ~((inside > 0.10) & (full > 0.95))[f2].all(1)
+        done = {}
+        for face, (av, af, auv, _, _) in masks.items():
+            an = portrait.shared_normals(av, af, [(v, f)])
+            want = ~mouth(auv, af) & (fc[af][..., 2].mean(1) > 1.12) & (np.abs(fc[af][..., 0].mean(1)) < 0.52)
+            bv, bf, buv, bc = portrait.finer(av, af, auv, an, fc, want)
+            bn = portrait.shared_normals(bv, bf, [(v2, f2)])
+            # A deep crease can turn a triangle over; those are given a back.
+            over = np.einsum("ij,ij->i", np.cross(bv[bf[:, 1]] - bv[bf[:, 0]], bv[bf[:, 2]] - bv[bf[:, 0]]), bn[bf].sum(1)) < 0
+            if face == "Rest": usual = np.cross(bv[bf[:, 1]] - bv[bf[:, 0]], bv[bf[:, 2]] - bv[bf[:, 0]])
+            over |= np.einsum("ij,ij->i", np.cross(bv[bf[:, 1]] - bv[bf[:, 0]], bv[bf[:, 2]] - bv[bf[:, 0]]), usual) < 0
+            done[face] = bv, np.concatenate([bf, bf[over][:, ::-1]]), buv, bn, bc
+        rv, rf, ruv, rn, rc = done["Rest"]
+        bvh = portrait.tree(np.concatenate([v2, rv]), np.concatenate([f2, rf + len(v2)]))
+        sky = np.concatenate([portrait.hollows(v2, n2, bvh), portrait.hollows(rv, rn, bvh)])
+        sky = portrait.sky_picture(np.concatenate([v2, rv]), np.concatenate([f2, rf + len(v2)]), np.concatenate([uv2, ruv]), sky)
+        image = L.skin_picture(self.tone, {**self.close, "under": portrait.UNDER, "hand": portrait.paint(self.close, sky)})
+        portrait.tongue_patch(image)
+        self.head_skin = image
+        at = {int(k): i for i, k in enumerate(fsource)}
+        self.neck(v2, f2, uv2, share2, n2, image, color, showing, 0.82)
+        for face, (bv, bf, buv, bn, bc) in done.items():
+            wv, wf, wn = portrait.whiskers(bv, bf, bn, bc, (rv, rf, rc), self.close)
+            lv, lf = portrait.lashes(bv, bn, at)
+            mouth = self.tongue(face, image) if L.FACES[face].get("mouth_open") else []
+            self.pieces.append(join([Piece(self.name, "Face" + face, bv, bf, buv, bn, image, {"Joint": "Head", "Face": face, **color}),
+                Piece(self.name, "", wv, wf, L.patch_uv("hair", len(wv)), wn, image), Piece(self.name, "", lv, lf, L.patch_uv("hair", len(lv)), normals(lv, lf), image), *mouth]))
+
+    def tongue(self, face, image):
+        """What an open mouth shows: the lower teeth and the tongue, moved with the jaw."""
+        shaped = H.express(self.relaxed, "african", **L.FACES[face])
+        head = lambda v: self.rest.pose(H.studs(v, 0), np.tile(np.eye(15)[J["Head"]], (len(v), 1)))
+        w = H.Wear(H.EXTRAS + "/teeth/teeth_base/teeth_base.mhclo")
+        now, was = w.on(shaped), w.on(self.relaxed)
+        label = islands(w.quads, len(was))
+        low = np.array([was[label == l][:, 1].mean() < np.median(was[:, 1]) for l in range(label.max() + 1)])[label]
+        drop = (now - was)[low].min(0)
+        # They peep over the lower lip, and stay clear of the upper teeth.
+        flat = H.base()[0]
+        near = (np.abs(flat[:, 0]) < 0.03) & (flat[:, 1] > 6.45) & (flat[:, 1] < 6.63) & (flat[:, 2] > 1.30)
+        fell = (shaped - self.relaxed)[:, 1]
+        lip = shaped[near & (fell < 0.6 * fell[near].min())][:, 1].max()
+        above = now[~low & (np.abs(now[:, 0]) < 0.10) & (now[:, 2] > now[:, 2].max() - 0.08)][:, 1].min()
+        v, f, uv = portrait.lower_teeth(was[low] + drop, min(lip + 0.030, above - 0.012))
+        v = head(v)
+        if normals(v, f)[:, 2].mean() > 0: f = f[:, ::-1] # they show from the front
+        out = [Piece(self.name, "", v, f, uv, normals(v, f), image)]
+        w = H.Wear(H.EXTRAS + "/tongue/tongue01/tongue01.mhclo")
+        v = head(w.on(self.relaxed) + drop * 0.75)
+        v, f, _ = cloth.thin(v, np.concatenate([w.quads[:, [0, 1, 2]], w.quads[:, [0, 2, 3]]]), np.zeros((len(v), 2)), 150)
+        out.append(Piece(self.name, "", v, f, portrait.tongue_uv(v), normals(v, f), image))
+        return out
 
     def lighter(self, v, f, uv, share, goal):
         a, b, c = cloth.thin(v, f, uv, goal)
@@ -198,8 +320,21 @@ class Person:
             HAIRS[key] = L.hair_picture(color, curly=self.name not in ("Raman", "OfficerA", "OfficerB", "OfficerC"))
         self.fixed(name, "Head", v, f, color, L.round_uv(v, self.scalp.middle), HAIRS[key])
 
+    def curls(self, count, color, seed=3, **more):
+        """A round head of tight curls."""
+        heart, made = portrait.afro(self.crown, count, seed, **more)
+        image = portrait.hair_picture(color)
+        v, f, uv, n = made
+        # Roblox takes no more than so many triangles in one mesh, so the curls are shared out.
+        room = 19800 - len(heart[1])
+        for name, part in (("Hair", f[:room]), ("HairMore", f[room:])):
+            if len(part):
+                one = Piece(self.name, name, v, part, uv, n, image, {"Joint": "Head", "Color": [int(c) for c in color], "Material": "Fabric"})
+                if name == "Hair": one = join([one, Piece(self.name, name, *heart, image)])
+                self.pieces.append(one)
+
     # ---- clothes
-    def suit(self, top, pants, paint, top_goal=3200, pants_goal=2000, extra=0.045, loose=0.012, pants_extra=0.02, pants_loose=0.006, material="Fabric"):
+    def suit(self, top, pants, paint, top_goal=3200, pants_goal=2000, extra=0.045, loose=0.012, pants_extra=0.02, pants_loose=0.006, material="Fabric", smooth_at=()):
         """A top and pants from MakeHuman's wardrobe, hung on this body and painted.
         paint(self, place, facing, on, folds, which) gives the picture."""
         # Hands would press dents into the pants, so clothes do not feel them.
@@ -232,6 +367,8 @@ class Person:
                 pin = np.maximum(pin, np.clip((0.62 - collar) / 0.14, 0, 1))
             else:
                 pin = np.maximum(np.clip(1 - (high - v[:, 1]) / 0.30, 0, 1), np.clip(1 - (v[:, 1] - low) / 0.14, 0, 1))
+                for joint in smooth_at: # no folds where two stiff pieces meet
+                    pin = np.maximum(pin, 0.97 * np.clip(1.6 - np.abs(v[:, 1] - self.rest.at[joint][1]) / 0.17, 0, 1))
             v, quads, uv, share = cloth.drape(v, quads, self.body, tri, pin, uv, share, extra if which == "top" else pants_extra, loose if which == "top" else pants_loose)
             made.append((which, v, quads, uv, share))
         sheet, done = None, []
@@ -290,7 +427,7 @@ class Person:
         sv, sn = figure.sitting(out[used], n[used], s[used], self.rest)
         self.pieces.append(Piece(self.name, "Sit" + name, sv, back.reshape(-1, 3), uv[used], sn, image, {"Joint": "Seat", "Sit": True, **more}))
 
-    def shoes(self, name, tint=None):
+    def shoes(self, name, tint=None, draw=None):
         w = self.wear("clothes", name)
         c = self.rest.pose(H.studs(w.on(self.v), 0), w.weights())
         for foot in ("FootL", "FootR"):
@@ -301,6 +438,11 @@ class Person:
             c[:, 0] += (ankle[0] - c[:, 0]) * tight
             c[:, 2] += (ankle[2] - c[:, 2]) * tight
         i, uv, f = H.corners(w.quads, w.uvs, w.uv)
+        if draw:
+            # Both shoes use the same picture, so it is drawn on one of them.
+            one = Piece("", "", c[i], f[c[i][f].mean(1)[:, 0] > 0], uv, normals(c[i], f))
+            place, facing, on = spread(one, 1024)
+            SHOES[(name, tint)] = picture(L.bleed(draw(place, facing, on), on, 6))
         if (name, tint) not in SHOES:
             SHOES[(name, tint)] = shoe_picture(name, tint)
         v, f, uv = cloth.thin(c[i], f, uv, 1500)
@@ -463,11 +605,87 @@ def weave(color, folds, strength=0.75, grain=0.10, cell=2, seed=2):
     return c * lift * fuzz * broad + np.clip(folds, 0, 1)[..., None] * 0.05
 
 
-def denim(place, folds, base):
-    im = Image.open(H.EXTRAS + "/clothes/male_casualsuit02/male_casualsuit02_diffuse.png").convert("RGB").resize((1024, 1024), Image.LANCZOS)
-    a = np.asarray(im) / 255.0
-    gray = a.mean(2, keepdims=True)
-    return np.clip((0.55 * a / a[600:900, 60:300].mean((0, 1)) + 0.45 * gray / gray[600:900, 60:300].mean()) * np.array(base) / 255.0 * (1 + folds[..., None] * 0.9), 0, 1)
+def jeans(s, place, facing, on, folds, base):
+    """Washed denim drawn from nothing: twill, fading, seams and plain pockets."""
+    rng = np.random.default_rng(12)
+    x, y, z = place[..., 0], place[..., 1], place[..., 2]
+    ys = [s.rest.at[k][1] for k in ("FootR", "ShinR", "LegR", "Body")]
+    cx = np.interp(y, ys, [abs(s.rest.at[k][0]) for k in ("FootR", "ShinR", "LegR")] + [0.12])
+    cz = np.interp(y, ys, [s.rest.at[k][2] for k in ("FootR", "ShinR", "LegR", "Body")])
+    way = np.degrees(np.arctan2(np.abs(x) - cx, -(z - cz))) # 0 in front, 90 outside, -90 inside
+    far = np.hypot(np.abs(x) - cx, z - cz)
+    waist, hip, knee = y[on].max(), ys[2], ys[1]
+    line = lambda d, wide: np.exp(-(d / wide) ** 2)
+    rows, cols = np.mgrid[0:1024, 0:1024]
+    twill = 0.5 + 0.5 * np.sin((rows + cols) * 1.35 + 1.5 * noise(on.shape, 5, 61, 1))
+    fuzz = noise(on.shape, 3, 62, 2) - 0.5
+    slub = noise((1024, 64), 6, 63, 2)[:, (cols[0] * 64 // 1024)] - 0.5
+    worn = line(way - 4, 38) * L.smooth(knee - 0.35, knee + 0.05, y) * L.smooth(hip + 0.10, hip - 0.25, y) + 0.55 * line(way - 4, 34) * line(y - knee, 0.16)
+    worn = worn + 0.5 * line(np.abs(way) - 180, 45) * L.smooth(knee + 0.2, hip, y)
+    light = 1 + 0.42 * worn + 0.10 * (twill - 0.5) + 0.14 * fuzz + 0.12 * slub + 0.16 * (noise(on.shape, 60, 64, 3) - 0.5)
+    # Creases that fan out from the hips, and behind the knees.
+    fan = np.sin((y - hip) * 105 + np.abs(x) * 60) * line(y - hip + 0.10, 0.10) * line(way, 55)
+    light += 0.10 * fan + 0.10 * np.sin((y - knee) * 130) * line(np.abs(way) - 180, 60) * line(y - knee, 0.09)
+    light *= np.clip(1 + folds * 0.85, 0.62, 1.4)
+    c = np.array(base) / 255.0
+    a = c * light[..., None] + (np.clip(light - 1, 0, 1) ** 1.3)[..., None] * 0.22
+    # Seams: a dark valley with pale wear beside it and a row of stitches.
+    def seam(d, stitch=0.010, k=1.0):
+        nonlocal a
+        a = a * (1 - k * 0.45 * line(d, 0.0045))[..., None] + (k * 0.05 * line(np.abs(d) - 0.011, 0.005))[..., None]
+        dots = (np.sin((place @ np.array([90.0, 150.0, 90.0])) * 2.2) > -0.35) * line(d - stitch, 0.0028) * k
+        a = a * (1 - 0.6 * dots[..., None]) + np.array([0.60, 0.47, 0.30]) * 0.6 * dots[..., None]
+    below = y < hip - 0.02
+    seam(np.where(on, np.radians(way - 92) * far, 9))
+    seam(np.where(on & below, np.radians(way + 92) * far, 9), 99)
+    low = np.where(on, y, 9)[on].min()
+    seam(np.where(on, y - low - 0.040, 9), 0.0, 0.7)
+    front, ax = on & (facing[..., 2] < 0) & (y > hip - 0.05), np.abs(x)
+    seam(np.where(front, (waist - 0.05 - 0.17 * np.clip((ax - 0.13) / 0.17, 0, 1) ** 0.6 - y) * 0.7, 9), 0.010)
+    seam(np.where(front & (y > hip + 0.02), x - 0.004, 9), 0.034)
+    # Back pockets: plain five-sided patches.
+    back = on & (facing[..., 2] > 0.1) & (y > hip - 0.25)
+    px, py = np.abs(ax - 0.185), y - (hip + 0.02)
+    edge = np.maximum(np.maximum(px - 0.092, py - 0.115), -(py + 0.115) + px * 0.35 - 0.0)
+    seam(np.where(back, edge, 9), -0.010)
+    seam(np.where(on, y - waist + 0.050, 9), 0.0, 0.8)
+    return np.clip(a, 0.02, 1)
+
+
+def sneaker(place, facing, on, color=(0.90, 0.89, 0.865), sole=(0.93, 0.92, 0.88)):
+    """A plain leather sneaker, drawn by where each spot is on the shoe."""
+    x, y, z = place[..., 0], place[..., 1], place[..., 2]
+    low, toe, heel, mid = y[on].min(), z[on].min(), z[on].max(), np.median(x[on])
+    h, t, w = y - low, (z - toe) / (heel - toe), x - mid
+    line = lambda d, wide: np.exp(-(d / wide) ** 2)
+    a = np.array(color) * (0.97 + 0.07 * noise(on.shape, 4, 71, 2) + 0.05 * (noise(on.shape, 50, 72, 2) - 0.5))[..., None]
+    def cut(d, k=0.42):
+        nonlocal a
+        a = a * (1 - k * line(d, 0.0035))[..., None]
+        a = a * (1 - 0.22 * line(d - 0.010, 0.0022) * (np.sin(z * 420 + y * 420) > 0))[..., None]
+    side = facing[..., 1] > -0.5
+    # Panels: toe cap, the lace panel, the quarter behind it and a heel tab.
+    cut(np.where(side & (h > 0.07), (t - 0.27 - 0.5 * h + 6 * w ** 2) * 0.5, 9))
+    cut(np.where(side & (t > 0.27) & (t < 0.70) & (h > 0.10), np.abs(w) - 0.062 - 0.05 * (t - 0.27), 9))
+    cut(np.where(side & (h > 0.07) & (t > 0.45), (t - 0.70 + 0.7 * (h - 0.08)) * 0.5, 9))
+    tab = on & (t > 0.90) & (h > 0.10)
+    a[tab] = a[tab] * [0.78, 0.77, 0.75]
+    # Laces across the tongue, with eyelets either side.
+    tongue = side & (t > 0.30) & (t < 0.66) & (np.abs(w) < 0.058) & (facing[..., 1] > 0.15)
+    bars = 0.5 + 0.5 * np.cos((t + np.abs(w) * 0.06) * 2 * np.pi / 0.046)
+    a[tongue] = (a * (0.76 + 0.26 * L.smooth(0.20, 0.6, bars))[..., None])[tongue]
+    a *= (1 - 0.7 * side * (line(np.abs(w) - 0.068, 0.0045) * (bars > 0.8) * (t > 0.30) * (t < 0.66) * (facing[..., 1] > 0)))[..., None]
+    # A few air holes on the toe.
+    holes = (np.sin(z * 330) > 0.75) & (np.sin(w * 330) > 0.75) & (t > 0.10) & (t < 0.24) & (np.abs(w) < 0.05) & (facing[..., 1] > 0.5)
+    a[holes] *= 0.55
+    # The rubber: one clean band with a groove, and a wavy tread underneath.
+    band = on & (h < 0.062)
+    a[band] = (np.array(sole) * (0.96 + 0.06 * noise(on.shape, 3, 73, 1))[..., None])[band]
+    a *= (1 - 0.45 * line(h - 0.063, 0.004) - 0.25 * line(h - 0.040, 0.003))[..., None]
+    under = on & (facing[..., 1] < -0.6)
+    a[under] = (np.array([0.70, 0.68, 0.63]) * (0.82 + 0.22 * (np.sin(z * 190 + 1.2 * np.sin(x * 120)) > 0))[..., None])[under]
+    a *= (0.80 + 0.20 * L.smooth(0.0, 0.05, h))[..., None]
+    return np.where(on[..., None], np.clip(a, 0, 1), 0.85)
 
 
 def slacks(folds, color):
@@ -478,6 +696,7 @@ def slacks(folds, color):
 
 EYES = {k: Image.open(f"{H.EXTRAS}/eyes/materials/{k}_eye.png").convert("RGB").resize((256, 256), Image.LANCZOS) for k in ("brown", "brownlight", "blue")}
 EYES["brown"] = picture(np.asarray(EYES["brown"]) / 255.0 * [0.86, 0.80, 0.78])
+CLOSE_EYES = portrait.eye_picture(Image.open(H.EXTRAS + "/eyes/materials/brown_eye.png"))
 TEETH = Image.open(H.EXTRAS + "/teeth/materials/teeth.png").convert("RGB").resize((256, 256), Image.LANCZOS)
 HAIRS, SHOES = {}, {}
 CAST = {}
@@ -488,57 +707,103 @@ def cast(f):
 
 # ---------------------------------------------------------------- the four friends
 def brush():
-    """The two brush characters on Kyree's shirt, one above the other."""
-    im = Image.new("L", (200, 420))
+    """Four loose brush strokes for Kyree's shirt: made up, and not writing."""
+    rng = np.random.default_rng(12)
+    im = Image.new("L", (400, 840))
     d = ImageDraw.Draw(im)
-    def s(points, wide):
-        for a, b in zip(points, points[1:]):
-            steps = 24
-            for i in range(steps + 1):
-                t = i / steps
-                x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
-                r = wide * (0.75 + 0.35 * np.sin(t * 3.1))
-                d.ellipse([x - r, y - r, x + r, y + r], fill=255)
-    s([(52, 34), (150, 24)], 8); s([(60, 84), (140, 78)], 7); s([(24, 142), (178, 128)], 10); s([(100, 30), (98, 132)], 7); s([(120, 96), (142, 110)], 7)
-    s([(56, 186), (136, 178)], 7); s([(96, 162), (96, 214)], 7); s([(30, 222), (176, 208)], 8); s([(160, 176), (104, 236), (26, 292)], 8)
-    s([(74, 266), (72, 392)], 7); s([(74, 268), (140, 262), (138, 386)], 7); s([(78, 322), (134, 318)], 6); s([(74, 384), (136, 380)], 7)
-    return np.asarray(im.filter(ImageFilter.GaussianBlur(1.2))) / 255.0
+    def stroke(points, wide, dry):
+        """A swept stroke of many bristles, that thins and dries out to its end."""
+        p = np.array(points, float)
+        t = np.linspace(0, 1, 160)
+        k = [[(1 - u) ** 3, 3 * u * (1 - u) ** 2, 3 * u * u * (1 - u), u ** 3] for u in t]
+        way = np.array(k) @ p
+        side = np.gradient(way, axis=0)[:, ::-1] * [-1, 1]
+        side /= np.linalg.norm(side, axis=1, keepdims=True)
+        press = np.clip(t * 9, 0, 1) ** 0.6 * (1 - 0.72 * t ** 1.8)
+        for at in np.linspace(-1, 1, 46):
+            line = way + side * (at * wide * press * (1 + 0.05 * np.sin(t * 9 + at * 4)))[:, None]
+            stop = int(160 * (1 - dry * rng.random() ** 1.4 * (0.4 + 0.6 * abs(at))))
+            d.line([tuple(q) for q in line[int(rng.random() * 5):stop]], fill=255, width=max(3, int(wide * 0.085)))
+    # Reeds bending in the wind, each its own length.
+    stroke([(150, 800), (120, 560), (150, 260), (330, 70)], 25, 0.45)
+    stroke([(185, 790), (190, 640), (240, 460), (372, 370)], 19, 0.55)
+    stroke([(118, 780), (70, 640), (50, 500), (110, 350)], 15, 0.50)
+    stroke([(215, 800), (235, 730), (285, 670), (360, 655)], 11, 0.40)
+    for x, y, r in ((66, 250, 6), (92, 222, 3.5), (330, 268, 5), (352, 246, 3), (330, 560, 4)):
+        d.ellipse([x - r, y - r, x + r, y + r], fill=255)
+    im = im.resize((200, 420), Image.LANCZOS)
+    return np.asarray(im.filter(ImageFilter.GaussianBlur(0.6))) / 255.0
 
 
 @cast
 def Kyree():
-    p = Person("Kyree", (188, 134, 100), dict(muscle=0.62, weight=0.60, height=0.60, race={"african": 0.75, "caucasian": 0.25}),
-        {"nose/nose-width2": 0.35, "mouth/mouth-scale-horiz": 0.25, "mouth/mouth-lowerlip-volume": 0.4, "chin/chin-width": 0.2, "head/head-oval": 0.4, "eyes/@eye-scale": 0.25, "neck/neck-scale-horiz": 0.2},
-        dict(hair=(26, 20, 19), mustache=0.62, goatee=0.9, stubble=0.10, brow=0.046, lips=(158, 92, 82)))
+    tone = (192, 130, 89)
+    p = Person("Kyree", tone, dict(muscle=0.62, weight=0.62, height=0.60, race={"african": 0.75, "caucasian": 0.25}),
+        {"head/head-oval": 0.30, "head/head-round": 0.22, "head/head-fat": 0.08, "head/head-invertedtriangular": 0.10, "head/head-scale-horiz": 0.05, "cheek/@cheek-volume": 0.65, "cheek/@cheek-bones": 0.15, "chin/chin-width": 0.0, "chin/chin-bones": -0.10, "chin/chin-jaw-drop": -0.25,
+         "nose/nose-width2": 0.25, "nose/nose-width3": 0.32, "nose/nose-volume": 0.30, "nose/nose-point-width": 0.40, "nose/nose-flaring": 0.15, "nose/nose-scale-depth": 0.12, "nose/nose-curve-concave": 0.10, "nose/nose-point-up": 0.18, "nose/nose-base-up": 0.10, "nose/nose-scale-vert": -0.12,
+         "mouth/mouth-scale-horiz": -0.02, "mouth/mouth-lowerlip-volume": 0.55, "mouth/mouth-upperlip-volume": 0.55, "mouth/mouth-lowerlip-height": 0.10, "mouth/mouth-upperlip-height": 0.30, "mouth/mouth-angles-up": 0.2,
+         "eyes/@eye-scale": 0.75, "eyes/@eye-trans-in": 0.12, "eyes/@eye-height2": 0.12, "neck/neck-scale-horiz": 0.40},
+        dict(lips=(158, 92, 82)),
+        close=dict(hair=(24, 18, 17), brow=0.038, brow_y=7.462, mustache=0.78, stubble=0.10, lips=((168, 96, 88), (204, 110, 104)), shine=0.05))
     ink = brush()
     def paint(s, place, facing, on, folds, which):
-        if which == "pants": return denim(place, folds, (66, 82, 112))
-        a = weave((234, 226, 204), folds, 0.42, 0.045)
+        if which == "pants": return jeans(s, place, facing, on, folds, (62, 78, 108))
+        a = weave((228, 220, 199), np.clip(folds, -0.6, 0.12), 0.42, 0.045)
         m = stamp(place, facing, on, ink, 0, s.rest.at["Chest"][1] + 0.66, 0.24)[..., None]
         return a * (1 - m * 0.95) + 0.07 * m
-    p.suit("male_casualsuit04", "male_casualsuit04", paint, extra=0.02, loose=0.016)
+    p.suit("male_casualsuit04", "male_casualsuit04", paint, top_goal=3600, pants_goal=3200, extra=0.02, loose=0.016, pants_extra=0.008, smooth_at=("LegL", "ShinL"))
     p.flesh(arms=True)
-    p.shoes("shoes05", (0.96, 0.96, 0.95))
-    p.hair(L.fro(p.scalp, 420, lambda a, n, h: 0.085 + 0.15 * h ** 1.3 + (0.03 if a[2] < p.scalp.middle[2] - 0.2 else 0)), (27, 21, 20))
-    stud(p)
+    p.shoes("shoes05", "white", sneaker)
+    p.curls(1500, (50, 41, 37), tufts=True, times=6, solid=10500)
+    stud(p, 0.011)
+    # Small gold hoops, and a silver rope chain with a little bar on it.
+    v = p.body[p.lobes]
+    hoops = []
+    for s in (-1, 1):
+        at = v[np.sign(v[:, 0]) == s]
+        at = at[np.argmin(at[:, 1])]
+        a = np.linspace(0, 2 * np.pi, 15)
+        hoops.append(L.tube(np.stack([at[0] + s * 0.004 + 0 * a, at[1] - 0.006 + 0.021 * np.cos(a), at[2] + 0.021 * np.sin(a)], 1), 0.0052, 6))
+    p.fixed("Hoops", "Head", *L.merge(hoops), (222, 176, 88), Material="Metal", Reflectance=0.2)
+    neck = p.top[0][:, 1].max()
+    t = np.linspace(-1, 1, 49)
+    line = np.array([[a * 0.262, neck - 0.03 - 0.31 * (1 - abs(a) ** 2.2), 0] for a in t])
+    line[:, 2] = [p.front(x, y) - 0.012 for x, y, _ in line]
+    # Round the back it lies along the top of the collar.
+    side = np.arctan2(line[-1, 0], p.rest.at["Head"][2] - line[-1, 2])
+    round_ = np.linspace(side, 2 * np.pi - side, 28)[1:-1]
+    y = np.interp(np.abs(np.degrees(round_) - 180), [0, 30, 60, 90, 120], [0.002, 0.006, 0.014, 0.010, -0.040]) + neck
+    r = np.array([max(p.around_neck(a, h)[0][0], p.around_neck(a, h, True)[0][0]) for a, h in zip(round_, y)]) + 0.008
+    line = np.concatenate([line, np.stack([np.sin(round_) * r, y, p.rest.at["Head"][2] - np.cos(round_) * r], 1)])
+    line = np.stack([np.convolve(np.pad(line[:, k], 3, "wrap"), np.ones(7) / 7, "valid") for k in range(3)], 1)
+    line = np.concatenate([line, line[:1]])
+    low = line[24]
+    turn = np.arange(len(line)) * 1.05
+    ahead = np.gradient(line, axis=0); ahead /= np.linalg.norm(ahead, axis=1, keepdims=True)
+    out = np.cross(ahead, [0, 0, 1]); out /= np.linalg.norm(out, axis=1, keepdims=True)
+    lift = np.cross(ahead, out)
+    rope = [L.tube(line + 0.0052 * (np.cos(turn + b)[:, None] * out + np.sin(turn + b)[:, None] * lift), 0.0058, 5) for b in (0, np.pi)]
+    p.fixed("Chain", "Chest", *L.merge(rope), (206, 210, 218), Material="Metal", Reflectance=0.25)
+    parts = [box(low + [0, -0.045, -0.004], (0.020, 0.062, 0.014)), box(low + [0, -0.012, -0.004], (0.012, 0.012, 0.012))]
+    p.fixed("Pendant", "Chest", *L.merge(parts), (214, 218, 226), crease=30, Material="Metal", Reflectance=0.25)
     return p
 
 
-def stud(p):
-    """A small stud on the side of the nose."""
+def stud(p, size=0.018, side=-1):
+    """A small stud on the side of the nose: 1 is the wearer's right, -1 the left."""
     v = p.body[H.body_corners()]
     face = v[(np.abs(v[:, 0]) < 0.10) & (v[:, 1] > p.rest.at["Head"][1])]
     tip = face[np.argmin(face[:, 2])]
-    near = v[(v[:, 0] < -0.045) & (v[:, 0] > -0.075) & (np.abs(v[:, 1] - tip[1]) < 0.03)]
+    near = v[(v[:, 0] * side > 0.045) & (v[:, 0] * side < 0.075) & (np.abs(v[:, 1] - tip[1]) < 0.03)]
     at = near[np.argmin(near[:, 2])]
-    p.fixed("Stud", "Head", *ball(at + [-0.004, 0.012, -0.004], (0.018, 0.018, 0.018), 5, 6), (226, 230, 238), Material="Metal")
+    p.fixed("Stud", "Head", *ball(at + [0.004 * side, 0.012, -0.004 + (0.018 - size) / 3], (size, size, size), 5, 6), (226, 230, 238), Material="Metal")
 
 
 @cast
 def Damari():
     p = Person("Damari", (166, 112, 80), dict(muscle=0.6, weight=0.72, height=0.58, race={"african": 0.9, "caucasian": 0.1}),
         {"nose/nose-width3": 0.4, "nose/nose-width2": 0.3, "mouth/mouth-scale-horiz": 0.35, "mouth/mouth-lowerlip-volume": 0.5, "mouth/mouth-upperlip-volume": 0.3, "head/head-round": 0.45, "cheek/@cheek-volume": 0.35, "eyes/@eye-height2": -0.25},
-        dict(hair=(24, 18, 17), mustache=0.42, stubble=0.05, goatee=0.12, brow=0.040, lips=(160, 88, 82), shine=0.14))
+        dict(hair=(24, 18, 17), mustache=0.42, stubble=0.05, goatee=0.12, brow=0.040, lips=(160, 88, 82), shine=0.14), joined=True)
     cross = Image.new("L", (300, 420)); d = ImageDraw.Draw(cross)
     def gem(points):
         d.line(points + [points[0], points[1]], fill=255, width=9, joint="curve")
@@ -558,7 +823,7 @@ def Damari():
         return a
     p.suit("male_casualsuit02", "male_casualsuit02", paint, extra=0.035, loose=0.018)
     p.flesh()
-    p.shoes("shoes05", (0.78, 0.80, 0.84))
+    p.shoes("shoes05", "pale", partial(sneaker, color=(0.80, 0.82, 0.86)))
     neck = p.top[0][:, 1].max()
     p.hood(neck - 0.05, (37, 37, 42))
     for s in (-1, 1):
@@ -596,30 +861,32 @@ def Mike():
         shell = f[(thick > 0.05)[f].all(1)]
         used, back = np.unique(shell, return_inverse=True)
         items = [(v[used] + n[used] * (0.026 * thick[used])[:, None] - n[used] * 0.002, back.reshape(-1, 3))]
-        tri = f[(thick > 0.35)[f].all(1)]
+        tri = f[(thick > 0.16)[f].all(1)]
         rng = np.random.default_rng(3)
         size = np.linalg.norm(np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]]), axis=1)
-        k = rng.choice(len(tri), 230, p=size / size.sum())
-        w = rng.dirichlet((1, 1, 1), 230)
+        size = size * (1 + 2.5 * (c[tri][:, :, 1].mean(1) > 6.26)) # the ones up here hang down
+        k = rng.choice(len(tri), 460, p=size / size.sum())
+        w = rng.dirichlet((1, 1, 1), 460)
+        lift = (thick[tri[k]] * w).sum(1) * 0.026 # out through the shell
         spots, out = (v[tri[k]] * w[..., None]).sum(1), (n[tri[k]] * w[..., None]).sum(1)
-        for q, m in zip(spots, out):
-            items.append(L.coil(q + m * 0.008, m + [0, -0.55, 0] + rng.normal(0, 0.3, 3), 0.045, 0.011, 0.0075, 1.2, rng, 6))
+        for q, m, up in zip(spots, out, lift):
+            items.append(L.coil(q + m * (up - 0.006), m + [0, -0.35, 0] + rng.normal(0, 0.4, 3), 0.036, 0.0085, 0.0046, 1.2, rng, 5))
         tv, tf = L.merge(items)
         return Piece(s.name, "Beard", tv, tf, L.patch_uv("hair", len(tv)), normals(tv, tf), s.skin)
     p = Person("Mike", (112, 70, 50), dict(muscle=0.68, weight=0.70, height=0.68, race={"african": 1}),
         {"nose/nose-width3": 0.5, "nose/nose-width2": 0.4, "mouth/mouth-scale-horiz": 0.35, "mouth/mouth-lowerlip-volume": 0.6, "mouth/mouth-upperlip-volume": 0.5, "head/head-oval": 0.3, "forehead/forehead-scale-vert": 0.3, "neck/neck-scale-horiz": 0.35},
-        dict(hair=(18, 14, 14), mustache=0.85, goatee=1, stubble=0.12, beard=0.35, brow=0.044, lips=(134, 76, 74), beard_color=(17, 13, 13), shine=0.2))
+        dict(hair=(18, 14, 14), mustache=0.85, goatee=1, stubble=0.12, beard=0.35, brow=0.044, lips=(134, 76, 74), beard_color=(17, 13, 13), shine=0.2), joined=True)
     def paint(s, place, facing, on, folds, which):
         if which == "pants": return slacks(folds, (84, 82, 72))
         a = weave((33, 34, 38), folds, 1.05, 0.10)
         return zipper(s, a, place, facing, on, 0.42)
     p.suit("male_casualsuit02", "male_casualsuit02", paint, extra=0.016, loose=0.010)
     p.flesh(beard=beard)
-    p.shoes("shoes05", (0.62, 0.16, 0.15))
+    p.shoes("shoes05", "red", partial(sneaker, color=(0.56, 0.12, 0.11)))
     neck = p.top[0][:, 1].max()
     p.collar(neck - 0.05, 0.15, 0.16, (36, 37, 42))
     pull(p, neck - 0.17)
-    p.hair(L.fro(p.scalp, 520, lambda a, n, h: 0.075 + 0.085 * h, 0.017, 0.0145, 5, 1.5, 0.3), (22, 17, 17))
+    p.curls(860, (44, 35, 31), 5, shape=(portrait.round_fringe, portrait.round_height), big=1.55, solid=7000)
     return p
 
 
@@ -644,17 +911,17 @@ def pull(p, y):
 def Raman():
     p = Person("Raman", (198, 148, 114), dict(muscle=0.55, weight=0.76, height=0.56, race={"caucasian": 0.6, "asian": 0.4}),
         {"head/head-round": 0.5, "head/head-fat": 0.35, "nose/nose-width3": 0.2, "nose/nose-scale-vert": 0.2, "cheek/@cheek-volume": 0.35, "chin/chin-width": 0.25, "neck/neck-scale-horiz": 0.35},
-        dict(base="middleage_lightskinned_male", hair=(28, 21, 19), mustache=1, stubble=0.42, goatee=0.35, beard=0.22, brow=0.056, lips=(176, 104, 96), beard_color=(26, 19, 18)))
+        dict(base="middleage_lightskinned_male", hair=(28, 21, 19), mustache=1, stubble=0.42, goatee=0.35, beard=0.22, brow=0.056, lips=(176, 104, 96), beard_color=(26, 19, 18)), joined=True)
     def paint(s, place, facing, on, folds, which):
         if which == "pants": return slacks(folds, (128, 112, 88))
         return zipper(s, weave((34, 34, 38), folds, 1.05, 0.12), place, facing, on, 0.55)
     p.suit("male_casualsuit02", "male_casualsuit02", paint, extra=0.022, loose=0.012)
     p.flesh()
-    p.shoes("shoes05", (0.20, 0.20, 0.22))
+    p.shoes("shoes05", "dark", partial(sneaker, color=(0.13, 0.13, 0.145), sole=(0.20, 0.20, 0.21)))
     neck = p.top[0][:, 1].max()
     p.collar(neck - 0.06, 0.13, 0.42, (38, 38, 43), 0.035)
     pull(p, neck - 0.26)
-    p.hair(L.waves(p.scalp, 330, 0.40), (36, 26, 23))
+    p.hair(L.waves(p.scalp, 500, 0.36, lock=0.0205, sides=3, steps=7, lift=0.8, loose=0.62), (36, 26, 23))
     return p
 
 

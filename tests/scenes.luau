@@ -64,7 +64,9 @@ local function drawn(part)
 	end
 	return out
 end
+local quiet = process.args[4] == "late" -- the second half of the story: no pictures until the car comes
 local function dump(name)
+	if quiet then return end
 	local parts, lights = {}, {}
 	local cam = E.camera
 	local at, look = cam.CFrame.Position, cam.CFrame.LookVector
@@ -184,6 +186,8 @@ E.step(0.4); dump("turn")
 _G.glide = true
 E.press(roblox.Enum.KeyCode.ButtonY); E.step(1.5)
 for i = 1, 12 do dump("run" .. i); E.step(i == 1 and 1 or 5.6) end
+if mode == "all" then print("warnings", #E.warnings) for i = 1, math.min(8, #E.warnings) do print(E.warnings[i]) end return end
+quiet = false
 for _ = 1, 80 do if E.workspace.Stage:FindFirstChild("Ride") then break end E.step(0.25) end
 for i = 1, 3 do E.step(0.8); dump("ride" .. i) end
 E.step(2); E.press(roblox.Enum.KeyCode.X) -- the rest of the talking in the car

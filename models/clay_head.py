@@ -6,12 +6,14 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
 # How many strands, pieces to a strand, how fat, and how much the hair under them puffs out.
-CURLY = {"Kyree": (190, 1, 1.75, 0.055), "Mike": (130, 1, 2.0, 0.045), "Raman": (62, 3, 1.85, 0.03), "Damari": (69, 3, 1.9, 0.02), "Neighbor": (80, 1, 2.1, 0.07), "OfficerB": (20, 1, 1.8, 0)}
+CURLY = {"Kyree": (190, 1, 1.75, 0), "Mike": (130, 1, 2.0, 0.045), "Raman": (62, 3, 1.85, 0.03), "Damari": (69, 3, 1.9, 0.02), "Neighbor": (80, 1, 2.1, 0.07), "OfficerB": (20, 1, 1.8, 0)}
+# Hair that is one full shape already takes more eggs than the usual 7.
+FULL = {"Kyree": 18}
 
 
 # How thick the hair is above the lip, beside the mouth and on the chin.
 BEARDS = {
-    "Kyree": {"lip": 0.62, "side": 0.55, "chin": 0.78}, "Damari": {"lip": 0.42, "chin": 0.30}, "Mike": {"lip": 0.75, "side": 0.6, "chin": 0.85},
+    "Kyree": {"lip": 0.62, "chin": 0.92}, "Damari": {"lip": 0.42, "chin": 0.30}, "Mike": {"lip": 0.75, "side": 0.6, "chin": 0.85},
     "Raman": {"lip": 0.9, "side": 0.35, "chin": 0.42}, "OfficerA": {"lip": 0.75, "tint": (96, 66, 44)}, "Driver": {"lip": 0.6, "chin": 0.6},
 }
 BROWS = {"Raman": 1.35, "Mike": 1.15, "OfficerB": 0.7, "Neighbor": 0.65}
@@ -226,6 +228,9 @@ def head(p):
         p.put("BeardCurl", "Head", clay.blob(face.v[np.unique(face.f[t])], 2.1), np.array([30, 23, 22]) * dice.uniform(0.7, 1.4), material="Fabric")
     # Hair cut close, on the smooth head.
     sides = (light(a[2]) < base * 0.60) & (a[0][:, 1] > mouth[1] + 0.02) & (a[1][:, 1] > -0.5) & ~((a[0][:, 1] < level + 0.20) & (a[0][:, 2] < front + 0.16))
+    if who in FULL: # painted shade inside the ears is not hair
+        for one in [q for q in p.parts if q["n"] == "Ear"]:
+            sides &= np.abs(a[0] - one["at"]).max(1) > np.max(one["size"]) * 0.62
     if sides.sum() > 100:
         q, n, c = a[0][sides], a[1][sides], np.minimum(a[2][sides], 70)
         _, mine = kmeans2(q, 26, minit="++", seed=2)
@@ -244,9 +249,9 @@ def hair(p, who):
     count, cut, fat, puff = CURLY.get(who, (60, 2, 1.8, 0))
     q = mesh.sample(4000, loose[0])
     color = np.array(mesh.color)
-    for one in clay.fit(q[0] + q[1] * puff, q[1], 7, 400, most=2.5, soft=0.02):
+    for one in clay.fit(q[0] + q[1] * puff, q[1], FULL.get(who, 7), 400, most=2.5, soft=0.02):
         p.put("Hair", "Head", one, color * 0.75, material="Fabric")
-    strands = [b for b in loose[1:] if len(b) > 20]
+    strands = [b for b in loose[1:] if len(b) > 20] or loose[1:]
     middles = np.array([mesh.v[np.unique(mesh.f[b])].mean(0) for b in strands])
     if len(strands) > count: # a spread of them: always the one farthest from those already picked
         chosen, gap = [0], np.linalg.norm(middles - middles[0], axis=1)
@@ -256,7 +261,7 @@ def hair(p, who):
         strands = [strands[i] for i in chosen]
     dice, middle = np.random.default_rng(7), middles.mean(0)
     for b in strands:
-        tone = color * dice.uniform(0.75, 1.9)
+        tone = color * dice.uniform(0.75, 1.9) * (0.62 if who in FULL else 1)
         for piece in along(mesh.v[np.unique(mesh.f[b])], cut):
             if len(piece) > 3:
                 c, r, t = clay.blob(piece, fat)
@@ -311,7 +316,7 @@ def extras(p):
         band = q[q[:, 1] > low + (high - low) * 0.5]
         cx, cz = np.percentile(np.abs(band[:, 0]), 90), np.percentile(band[:, 2], [6, 94])
         ring(p, "Collar", m.joint, m.color, np.array([0, (low + high) / 2 - 0.02, cz.mean()]), cx * 0.90, np.ptp(cz) * 0.45, (high - low) * 1.2, 20, 0.05)
-    for name, k in (("CordL", 4), ("CordR", 4), ("Chain", 0), ("Pendant", 1), ("Glasses", 0), ("Stud", 1)):
+    for name, k in (("CordL", 4), ("CordR", 4), ("Chain", 0), ("Pendant", 1), ("Glasses", 0), ("Stud", 1), ("Hoops", 2)):
         if name not in p.pieces:
             continue
         m = p.pieces[name]
