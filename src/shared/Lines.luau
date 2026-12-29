@@ -66,10 +66,10 @@ Lines.Episodes = {
 
 -- What Mr. Grumbley has to say about all this.
 Lines.Villain = {
-	Meet = { "I have a clipboard and I am NOT afraid to use it!", "This concert was not approved by the committee. I AM the committee!", "Do you know what time it is? It is QUIET time!" },
+	Meet = { "I have a clipboard and I am NOT afraid to use it!", "This concert was not approved by the committee. I AM the committee!", "Do you know what time it is? It is QUIET time!", "Nice sneakers. Mine cost more. Now turn it DOWN!" },
 	Shoot = { "That's a citation!", "Noise violation!", "I can hear that bass through my EARPLUGS!", "Section four, paragraph nine: NO FUN!", "Get off my cloud!", "Your sneakers are too loud!" },
-	Hurt = { "Paid in full!", "Sign here, please!", "Ha! That's going in the newsletter!", "And there's a late fee!" },
-	Angry = { "That's IT. I'm writing a second letter!", "You scratched the mower. THE MOWER!" },
+	Hurt = { "Paid in full!", "Sign here, please!", "Ha! That's going in the newsletter!", "And there's a late fee!", "Who do you think paid for this chain?" },
+	Angry = { "That's IT. I'm writing a second letter!", "You scratched the mower. THE MOWER!", "Not the fur! That is DRY CLEAN ONLY!" },
 	Chased = { "I'll be back with more paperwork!", "This mower has a WARRANTY!" },
 	Fall = { "Littering! Now you're LITTERING!", "And stay down there, quietly!" },
 } :: { [string]: { string } }

@@ -49,7 +49,7 @@ function Faces.start()
 			return true
 		end)
 	end
-	pose(Config.Villain.Name, CollectionService:GetTagged("Villain")[1], looking(CFrame.new(0, 0.9, 1.2), 1.15, 4.6), function(part)
+	pose(Config.Villain.Name, CollectionService:GetTagged("Villain")[1], looking(CFrame.new(0, -2.35, 1.2), 1.72, 4.6), function(part)
 		return part:GetAttribute("Pilot") == true and part:GetAttribute("Joint") ~= "Chute"
 	end)
 end

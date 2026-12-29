@@ -315,57 +315,99 @@ return function(part, disc, label, rng, themes)
 			add("Rim", side * 2.1, -1, 2.1, 1.2, 1.5, 1.5, rgb(255, 209, 82), { shape = tube })
 			add("Tyre", side * 1.9, -1.4, -3.2, 0.8, 1.9, 1.9, dark, { shape = tube })
 			add("Rim", side * 1.9, -1.4, -3.2, 0.9, 0.9, 0.9, rgb(255, 209, 82), { shape = tube })
-			add("Strut", side * 3.4, 1.6, -0.9, 0.24, 3.4, 0.24, chrome)
+			add("Strut", side * 3.4, 0.95, -0.9, 0.24, 2.1, 0.24, chrome)
 			-- A leaf blower under each wing. These do the shooting.
 			add("Blower", side * 3.6, -0.7, -1.4, 1.2, 1.2, 2.4, rgb(255, 150, 40))
 			add("Nozzle", side * 3.6, -0.7, -3.4, 1.8, 0.7, 0.7, dark, { shape = tube, turn = along })
 			add("Muzzle", side * 3.6, -0.7, -4.4, 0.7, 0.7, 0.7, rgb(255, 62, 36), { shape = ball, material = neon, attributes = { Joint = "Muzzle" } })
-			add("WingPatch", side * 4.8, 3.46, -0.9, 1.6, 0.1, 1.2, side < 0 and rgb(96, 172, 255) or rgb(255, 209, 82))
+			add("WingPatch", side * 4.8, 2.21, -0.9, 1.6, 0.1, 1.2, side < 0 and rgb(96, 172, 255) or rgb(255, 209, 82))
 		end
 		add("Deck", 0, -1.9, -0.6, 5.4, 0.6, 3.4, rgb(255, 209, 82))
-		add("WingTop", 0, 3.25, -0.9, 14, 0.3, 2.6, wood, { material = Enum.Material.WoodPlanks })
+		-- Low enough that everybody can see the outfit.
+		add("WingTop", 0, 2, -0.9, 14, 0.3, 2.6, wood, { material = Enum.Material.WoodPlanks })
 		add("Spinner", 0, 0.8, -4.9, 0.8, 0.8, 0.8, cream, { shape = ball })
 		add("Propeller", 0, 0.8, -5.1, 0.45, 5.6, 0.16, chrome, { attributes = { Joint = "Propeller" } })
-		add("Pipe", 1.1, 2.5, -3.2, 1.6, 0.4, 0.4, chrome, { shape = tube, turn = up })
+		add("Pipe", 1.15, 2.1, -3.4, 0.9, 0.4, 0.4, chrome, { shape = tube, turn = up })
 		add("Seat", 0, 0.8, 1.4, 1.9, 0.5, 1.8, dark)
 		add("SeatBack", 0, 1.8, 2.4, 1.9, 1.8, 0.4, dark)
 		add("Pole", -1.3, 3.2, 3.4, 0.18, 5, 0.18, chrome)
 		label(add("Sign", -1.3, 5.2, 3.4, 2.6, 1.5, 0.12, rgb(250, 250, 250)), Enum.NormalId.Front, "KEEP\nQUIET", rgb(214, 40, 44), 30)
 		add("GrassBag", 0, -0.2, 4.1, 2.6, 2.2, 1.6, rgb(74, 140, 76), { material = Enum.Material.Fabric })
-		-- The man himself: long, thin, silver-haired and disappointed.
+		-- The man himself: long, thin, silver-haired and dressed to be noticed.
 		local function he(name, x, y, z, sx, sy, sz, color, extra)
 			local props = extra or {}
 			props.attributes = props.attributes or {}
 			props.attributes.Pilot = true
 			return add(name, x, y, z, sx, sy, sz, color, props)
 		end
-		local skin, mint, gray, teal = rgb(112, 70, 48), rgb(150, 220, 190), rgb(206, 208, 216), rgb(30, 150, 150)
-		he("Cardigan", 0, 2.4, 1.3, 1.5, 2.6, 1, mint)
-		he("Shirt", 0, 2.7, 0.78, 0.5, 1.9, 0.1, rgb(250, 250, 250))
-		he("BowTie", 0, 3.6, 0.7, 0.8, 0.34, 0.16, rgb(255, 150, 40))
+		local metal, velvet = Enum.Material.Metal, Enum.Material.Fabric
+		local skin, gray, gold, shine = rgb(112, 70, 48), rgb(206, 208, 216), rgb(255, 196, 44), rgb(255, 226, 120)
+		local purple, plum, black, fur, spot = rgb(118, 38, 158), rgb(82, 22, 116), rgb(22, 20, 28), rgb(252, 244, 228), rgb(224, 200, 164)
+		-- A purple velvet coat over a black shirt, open at the neck.
+		he("Coat", 0, 2.4, 1.3, 1.5, 2.6, 1, purple, { material = velvet })
+		he("Shirt", 0, 2.6, 0.78, 0.7, 2.2, 0.1, black)
+		he("Open", 0, 3.62, 0.72, 0.4, 0.36, 0.1, skin)
 		he("Neck", 0, 4.1, 1.3, 0.9, 0.5, 0.5, skin, { shape = tube, turn = up })
-		he("Head", 0, 5.4, 1.2, 1.4, 2.1, 1.4, skin)
-		he("Nose", 0, 5.2, 0.4, 0.5, 0.38, 0.5, rgb(96, 58, 40))
-		he("Mouth", 0, 4.56, 0.46, 0.62, 0.12, 0.12, rgb(74, 34, 34))
-		he("ChinHair", 0, 4.34, 0.5, 0.36, 0.2, 0.16, gray)
-		he("Mustache", 0, 4.76, 0.34, 1.9, 0.3, 0.3, gray)
-		he("Visor", 0, 6.1, 1.2, 1.6, 0.34, 1.6, teal)
-		he("VisorBrim", 0, 6, 0, 1.6, 0.12, 1.1, rgb(110, 230, 220), { transparency = 0.2 })
-		he("FlatTop", 0, 6.86, 1.2, 1.5, 1.2, 1.5, gray)
-		he("FlatTopEdge", 0, 7.44, 1.2, 1.62, 0.16, 1.58, rgb(232, 234, 240))
-		for _, side in { -1, 1 } do
-			he("MustacheTip", side * 1.05, 4.96, 0.34, 0.26, 0.5, 0.26, gray)
-			he("Glasses", side * 0.4, 5.55, 0.42, 0.68, 0.62, 0.14, rgb(255, 200, 70))
-			he("Lens", side * 0.4, 5.55, 0.34, 0.5, 0.44, 0.1, rgb(250, 250, 250))
-			he("Pupil", side * 0.36, 5.52, 0.28, 0.2, 0.24, 0.06, rgb(40, 24, 18))
-			he("Ear", side * 0.76, 5.35, 1.2, 0.16, 0.42, 0.34, rgb(96, 58, 40))
-			he("Brow", side * 0.42, 5.98, 0.36, 0.7, 0.16, 0.16, gray, { turn = CFrame.Angles(0, 0, side * 0.35) })
-			he("SideHair", side * 0.73, 5.8, 1.3, 0.12, 0.5, 1.2, rgb(150, 152, 162))
-			he("Sleeve", side * 0.95, 2.7, 0.5, 0.5, 0.5, 1.9, mint, { turn = CFrame.Angles(math.rad(-14), side * 0.2, 0) })
-			he("Glove", side * 0.8, 2.5, -0.6, 0.5, 0.5, 0.5, rgb(250, 250, 250), { shape = ball })
+		he("Belt", 0, 1.5, 0.76, 1.3, 0.2, 0.12, black)
+		he("Buckle", 0, 1.5, 0.68, 0.42, 0.32, 0.1, gold, { material = metal })
+		-- Fur round the collar and down the front.
+		for i = 0, 10 do
+			local a = math.rad(-52 + i * 28.4)
+			he("Fur", math.cos(a) * 0.8, 3.86, 1.34 + math.sin(a) * 0.66, 0.78, 0.78, 0.78, i % 2 == 0 and fur or spot, { shape = ball })
 		end
-		he("Clipboard", 1.1, 3.1, -0.7, 1, 1.4, 0.1, wood, { turn = CFrame.Angles(math.rad(-20), 0, 0.1) })
-		he("Tie", 0, 3.4, 1.9, 1, 0.5, 0.3, mint)
+		for _, side in { -1, 1 } do
+			for i = 0, 3 do
+				he("Fur", side * (0.66 - i * 0.02), 3.4 - i * 0.4, 0.74, 0.56, 0.56, 0.56, i % 2 == 0 and fur or spot, { shape = ball })
+			end
+		end
+		-- The chain: fat gold links down to a medallion.
+		for _, side in { -1, 1 } do
+			for i = 0, 5 do
+				he("Link", side * (0.44 - i * 0.055), 3.74 - i * 0.12, 0.46 - i * 0.012, 0.25, 0.25, 0.16, i % 2 == 0 and gold or shine, { material = metal, turn = CFrame.Angles(0, 0, side * 0.4 + i % 2 * math.rad(45)) })
+			end
+		end
+		he("Medallion", 0, 2.84, 0.4, 0.12, 1, 1, gold, { shape = tube, turn = along, material = metal })
+		label(he("MedallionFace", 0, 2.84, 0.32, 0.7, 0.4, 0.05, rgb(74, 40, 10)), Enum.NormalId.Front, "HOA", shine, 17)
+		-- A long face with a wide grin and one gold tooth.
+		he("Head", 0, 5.4, 1.2, 1.4, 2.1, 1.4, skin)
+		he("Nose", 0, 5.16, 0.4, 0.5, 0.38, 0.5, rgb(96, 58, 40))
+		he("Mouth", 0, 4.52, 0.46, 0.86, 0.3, 0.1, rgb(74, 24, 28))
+		for i = -2, 2 do
+			local prize = i == 1
+			he(prize and "GoldTooth" or "Tooth", i * 0.15, 4.58, prize and 0.38 or 0.39, prize and 0.17 or 0.14, prize and 0.22 or 0.15, 0.06, prize and gold or rgb(250, 248, 240), prize and { material = metal } or nil)
+		end
+		he("ToothGlint", 0.18, 4.64, 0.335, 0.06, 0.06, 0.03, rgb(255, 252, 220), { material = neon })
+		he("ChinHair", 0, 4.26, 0.46, 0.4, 0.2, 0.2, gray)
+		he("Mustache", 0, 4.84, 0.36, 1.5, 0.22, 0.28, gray)
+		-- Big square shades. Nobody sees his eyes.
+		he("ShadesBridge", 0, 5.62, 0.36, 0.3, 0.12, 0.12, gold, { material = metal })
+		for _, side in { -1, 1 } do
+			he("MustacheTip", side * 0.82, 4.76, 0.36, 0.22, 0.42, 0.24, gray)
+			he("ShadesFrame", side * 0.4, 5.52, 0.42, 0.76, 0.6, 0.14, gold, { material = metal })
+			he("Shades", side * 0.4, 5.52, 0.34, 0.62, 0.46, 0.1, rgb(20, 16, 30))
+			he("ShadesGlint", side * 0.4 + 0.12, 5.6, 0.285, 0.07, 0.3, 0.02, rgb(176, 150, 214), { turn = CFrame.Angles(0, 0, -0.6) })
+			he("ShadesArm", side * 0.74, 5.6, 0.9, 0.08, 0.12, 0.9, gold, { material = metal })
+			he("Ear", side * 0.76, 5.3, 1.3, 0.16, 0.42, 0.34, rgb(96, 58, 40))
+			he("Earring", side * 0.8, 5.04, 1.24, 0.17, 0.17, 0.17, shine, { shape = ball, material = metal })
+			he("Brow", side * 0.42, 5.94, 0.42, 0.7, 0.12, 0.16, gray, { turn = CFrame.Angles(0, 0, side * 0.3) })
+			he("SideHair", side * 0.73, 5.86, 1.3, 0.14, 0.62, 1.24, rgb(180, 182, 192))
+			he("Sleeve", side * 1.05, 2.92, 0.45, 0.52, 0.52, 1.8, purple, { turn = CFrame.Angles(math.rad(-6), side * -0.16, 0), material = velvet })
+			he("Cuff", side * 1.18, 2.84, -0.32, 0.74, 0.74, 0.74, fur, { shape = ball })
+			he("Hand", side * 1.24, 2.84, -0.72, 0.5, 0.5, 0.5, skin, { shape = ball })
+			he("Ring", side * 1.24, 2.94, -0.95, 0.3, 0.13, 0.13, gold, { material = metal })
+		end
+		-- The hat, worn a little to one side, with a feather.
+		local tilt = CFrame.Angles(0.04, 0, -0.1)
+		he("HatBrim", 0, 6.4, 1.1, 0.16, 2.7, 2.7, purple, { shape = tube, turn = tilt * up, material = velvet })
+		he("HatBand", 0.03, 6.62, 1.16, 1.62, 0.3, 1.62, gold, { turn = tilt, material = metal })
+		he("HatCrown", 0.07, 7.02, 1.18, 1.52, 0.62, 1.52, purple, { turn = tilt, material = velvet })
+		he("HatDent", 0.1, 7.34, 1.18, 0.5, 0.06, 1.2, plum, { turn = tilt })
+		he("Feather", -1.0, 7.2, 1.1, 0.1, 1.5, 0.42, rgb(255, 92, 150), { turn = CFrame.Angles(0.55, 0, 0.24) })
+		he("FeatherTip", -1.18, 7.86, 1.5, 0.11, 0.42, 0.36, fur, { turn = CFrame.Angles(0.55, 0, 0.24) })
+		he("Clipboard", 1.72, 3.1, -0.85, 0.8, 1.2, 0.1, wood, { turn = CFrame.Angles(math.rad(-16), -0.5, -0.12) })
+		-- A black cane with a gold top.
+		he("Cane", -1.3, 3.15, -0.72, 2, 0.17, 0.17, black, { shape = tube, turn = CFrame.Angles(0, 0, 0.12) * up })
+		he("CaneTop", -1.43, 4.24, -0.72, 0.42, 0.42, 0.42, gold, { shape = ball, material = metal })
 		for i = 1, 3 do
 			-- Tickets flapping behind him.
 			add("Ticket", 0.9, 2, 2.6 + i * 0.95, 0.8, 0.1, 0.9, i % 2 == 0 and rgb(255, 209, 82) or rgb(250, 250, 250), { attributes = { Joint = "Scarf", Index = i } })
