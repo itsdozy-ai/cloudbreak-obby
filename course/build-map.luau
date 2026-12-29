@@ -18,6 +18,11 @@ local world = serde.decode("json", fs.readFile("course/world.json"))
 local rng = Kit.random(77)
 local Homes = require("./homes")(rng)
 local Details = require("./details")
+local CurbMaker = require("./curbs")
+local Street = require("./street")
+local Curbs
+-- Seats by the water between the lakes: how far along the way out, and on which side.
+local NOOKS = { { 1690, 1 }, { 1742, -1 }, { 1830, -1 }, { 1850, 1 }, { 1900, -1 } }
 
 local LEFT, TOP = -645, -855 -- the map's north-west corner
 local function V(x, y, z) return Vector3.new(x, y, z) end
@@ -45,6 +50,26 @@ for row, line in world.M do
 		for _ = 1, tonumber(count) or 1 do table.insert(covers[row], kind) end
 	end
 end
+-- The sign at the front stands on an island in the middle of the road, with a lane past it
+-- on either side.
+for row = 1, #covers do
+	for column = 1, #covers[row] do
+		local x, z = LEFT + (column - 0.5) * 4, TOP + (row - 0.5) * 4
+		if x > 196 and x < 306 and z > 537 + math.max(0, 214 - x) * 0.35 and z < 552 then covers[row][column] = "b" end
+		if x > 226 and x < 308 and math.abs(z - 562) < 11.4 * math.min(1, 0.35 + (x - 226) / 30, 0.45 + (308 - x) / 10) then covers[row][column] = "a" end
+	end
+end
+-- The strip between the two roads starts a little later, clear of where people run.
+for _, p in world.route do
+	if p[1] > -20 and p[1] < 20 and p[3] > 446 and p[3] < 492 then
+		for row = 326, 336 do
+			for column = 155, 167 do
+				local x, z = LEFT + (column - 0.5) * 4, TOP + (row - 0.5) * 4
+				if (x - p[1]) ^ 2 + (z - p[3]) ^ 2 < 9.5 ^ 2 then covers[row][column] = "b" end
+			end
+		end
+	end
+end
 local function cover(x, z)
 	local row = covers[math.floor((z - TOP) / 4) + 1]
 	return row and row[math.floor((x - LEFT) / 4) + 1] or "a"
@@ -63,6 +88,50 @@ local function fromRoute(x, z)
 	local best = math.huge
 	for _, p in routeAt do best = math.min(best, (p.X - x) ^ 2 + (p.Z - z) ^ 2) end
 	return math.sqrt(best)
+end
+-- How near a spot is to where people run, where cars drive in and out at the front, to the
+-- way the police walk in, and to the path the crew stroll along at the start.
+local room = {}
+do
+	local function line(points, last)
+		local list, along = {}, 0
+		for _, p in points do
+			local at = V(p[1], 0, p[#p])
+			if #list > 0 then along += (at - list[#list]).Magnitude end
+			table.insert(list, at)
+			if last and along > last then break end
+		end
+		-- In runs of twelve pieces, so far away ones can be passed over in one go.
+		local runs = {}
+		for first = 1, #list - 1, 12 do
+			local last, reach = math.min(#list, first + 12), 0
+			local middle = (list[first] + list[last]) / 2
+			for i = first, last do reach = math.max(reach, (list[i] - middle).Magnitude) end
+			table.insert(runs, { first, last - 1, middle.X, middle.Z, reach })
+		end
+		return function(x, z)
+			local best = math.huge
+			for _, run in runs do
+				if math.sqrt((run[3] - x) ^ 2 + (run[4] - z) ^ 2) - run[5] < best then
+					for i = run[1], run[2] do
+						local a, b = list[i], list[i + 1]
+						local dx, dz = b.X - a.X, b.Z - a.Z
+						local t = math.clamp(((x - a.X) * dx + (z - a.Z) * dz) / math.max(1e-6, dx * dx + dz * dz), 0, 1)
+						best = math.min(best, math.sqrt((a.X + dx * t - x) ^ 2 + (a.Z + dz * t - z) ^ 2))
+					end
+				end
+			end
+			return best
+		end
+	end
+	room.route = line(world.route)
+	room.drive = line(world.drive, 610)
+	room.police = line({ { -382, -190 }, { -405, -132 }, { -411, -114 }, { -416, -87 }, { -417, -30 } })
+	for _, path in world.paths do
+		for _, p in path do
+			if (p[1] + 296) ^ 2 + (p[3] - 2) ^ 2 < 100 then room.stroll = line(path) end
+		end
+	end
 end
 -- How far two pieces of path must overlap where the way bends here, and no further, so
 -- no ends stick up where it only goes over a rise.
@@ -269,7 +338,9 @@ local terrace = ground(4 * 3, 23 * 3) + 0.4
 do
 	-- The main pool sits on a curved terrace at the edge of the big lake, between
 	-- two cream-roofed shelters.
-	part(floor, { name = "Terrace", size = V(62, 1.4, 96), at = CFrame.new(28, terrace - 0.7, 76), color = rgb(206, 188, 164), material = M.Concrete })
+	-- (Deep slabs, so that it stands on the bank like a wall.)
+	part(floor, { name = "Terrace", size = V(42, 12, 96), at = CFrame.new(18, terrace - 6, 76), color = rgb(206, 188, 164), material = M.Concrete })
+	part(floor, { name = "Terrace", size = V(11, 9, 60), at = CFrame.new(-8.5, terrace - 4.52, 67), color = rgb(200, 182, 158), material = M.Concrete })
 	for _, shelter in { { -3.5, -34.5 }, { -4.8, -14.2 } } do
 		local at = CFrame.new(shelter[1] * 3, terrace, -shelter[2] * 3) * CFrame.Angles(0, 0.72, 0)
 		Kit.pyramid(scenery, at * CFrame.new(0, 7.2, 0), 8.8, 5.4, rgb(232, 222, 200), M.Fabric)
@@ -280,7 +351,21 @@ do
 		if i > 1 then
 			local x, z, wide, deep = bounds(pool)
 			local y = i == 4 and ground(x, z) + 0.5 or terrace
-			if math.abs(x + 213) < 40 then -- the stone water garden up the hill
+			if i == 2 then
+				-- The long pool lies at an angle on its own deck, a few steps up the bank.
+				local a, b, c = V(pool[1][1], 0, pool[1][2]), V(pool[2][1], 0, pool[2][2]), V(pool[3][1], 0, pool[3][2])
+				local high = ground(x, z) + 0.5
+				local at = CFrame.lookAt(V(x, high, z), V(x + a.X - b.X, high, z + a.Z - b.Z))
+				local long, across = (a - b).Magnitude, (c - b).Magnitude
+				part(floor, { name = "Terrace", size = V(across + 9, 4, long + 6), at = at * CFrame.new(0, -2, 0), color = rgb(206, 188, 164), material = M.Concrete })
+				local water = part(scenery, { name = "Pool", size = V(across - 1, 0.3, long - 6), at = at * CFrame.new(0, 0.06, 0), color = rgb(70, 196, 232), material = M.Neon, clear = 0.25, solid = false, shadow = false })
+				part(scenery, { name = "PoolRim", size = V(across + 1, 0.3, long - 4), at = at, color = rgb(238, 232, 220), material = M.Concrete, shadow = false })
+				Kit.light(water, rgb(90, 210, 250), 40, 1.4)
+				-- Lane lines on the bottom, and chairs along the sides.
+				for k = -1, 1 do part(scenery, { name = "Lane", size = V(0.5, 0.03, long - 12), at = at * CFrame.new(k * across * 0.25, 0.22, 0), color = rgb(30, 74, 120), solid = false, shadow = false }) end
+				for _, side in { -1, 1 } do for k = 0, 2 do lounger(at * CFrame.new(side * (across / 2 + 2.6), 0, (k - 1) * long * 0.27) * CFrame.Angles(0, side * math.pi / 2, 0)) end end
+				for k = 1, 3 do part(floor, { name = "Step", size = V(8, 1, 1.4), at = at * CFrame.new(-across / 2 - 4 - k * 1.3, -k * 0.55 - 0.4, long * 0.3), color = rgb(196, 180, 156), material = M.Concrete, shadow = false }) end
+			elseif math.abs(x + 213) < 40 then -- the stone water garden up the hill
 				local at = CFrame.new(x, y, z)
 				for k = 1, 22 do
 					local a = k * math.pi / 11
@@ -468,21 +553,37 @@ do
 	for _, p in routeAt do
 		if p.Z > 78 and p.Z < 385 and p.X > -12 then table.insert(lane, p) end
 	end
+	local seats = {}
+	do
+		local far = 0
+		for i = 2, #routeAt do
+			for _, n in NOOKS do if far <= n[1] and far + (routeAt[i] - routeAt[i - 1]).Magnitude > n[1] then table.insert(seats, { routeAt[i], n[2] }) end end
+			far += (routeAt[i] - routeAt[i - 1]).Magnitude
+		end
+	end
 	for i = 1, #lane - 1 do
 		local a, b = lane[i], lane[i + 1]
 		local side = (b - a).Unit:Cross(Vector3.yAxis)
 		for _, s in { -1, 1 } do
 			local function edge(p, out, up) local q = p + side * s * out; return V(q.X, ground(q.X, q.Z) + up, q.Z) end
-			strip(floor, edge(a, 14.6, 0.5), edge(b, 14.6, 0.5), 5, 1.6, TAN, { name = "Walk", material = M.Brick, over = 0.6, shadow = false })
-			strip(floor, edge(a, 11.8, 0.45), edge(b, 11.8, 0.45), 0.8, 1.6, rgb(206, 202, 192), { name = "Curb", material = M.Concrete, over = 0.2, shadow = false })
+			-- Not yet where the pavement is still wide, by the parking spaces.
+			local wide = edge(a, 21, 0)
+			local bare = cover(wide.X, wide.Z) == "b"
+			if not bare then
+				strip(floor, edge(a, 14.6, 0.5), edge(b, 14.6, 0.5), 5, 1.6, TAN, { name = "Walk", material = M.Brick, over = 0.6, shadow = false })
+				strip(floor, edge(a, 11.8, 0.45), edge(b, 11.8, 0.45), 0.8, 1.6, rgb(206, 202, 192), { name = "Curb", material = M.Concrete, over = 0.2, shadow = false })
+			end
+			local seat = bare
+			for _, n in seats do if n[2] == s and (n[1] - a).Magnitude < 9 then seat = true end end
 			if i % 2 == 0 then
 				-- A clipped hedge in short pieces, which the detailed shrubs stand in for.
 				local from, to = edge(a, 18.6, -0.1), edge(b, 18.6, -0.1)
 				local pieces = math.max(1, math.floor((to - from).Magnitude / 3.7 + 0.5))
 				for k = 1, pieces do
 					local foot = CFrame.lookAt(from:Lerp(to, (k - 0.5) / pieces), to + (to - from))
-					local piece = Kit.group("HedgeRow", scenery)
 					local tone = Kit.shade(rgb(56, 84, 48), rng(0.9, 1.1))
+					if seat then continue end -- left open
+					local piece = Kit.group("HedgeRow", scenery)
 					part(piece, { name = "Hedge", size = V(2.2, 2.7, (to - from).Magnitude / pieces + 0.3), at = foot * CFrame.new(0, 1.2, 0), color = tone, material = M.LeafyGrass, shadow = false, solid = false })
 					Kit.looks(piece, "Shrub", foot * CFrame.Angles(0, k % 2 * math.pi, 0), V(1.02, 0.98, 1.6))
 					piece:SetAttribute("Leaves", tone)
@@ -498,26 +599,37 @@ do
 		end
 	end
 	-- The sign at the entrance, with a brick base and flowers.
-	local x, z = 288, 560
+	local x, z = 288, 562
 	local at = CFrame.new(x, ground(x, z), z) * CFrame.Angles(0, math.rad(-90), 0)
 	local add = within(scenery, at, true)
-	add("SignBase", 0, 1.6, 0, 26, 3.6, 3, rgb(150, 98, 80), { material = M.Brick })
-	local board = add("Sign", 0, 6, 0, 22, 5.6, 1.2, rgb(34, 58, 84))
-	Kit.sign(board, "Front", "Lakeside", rgb(246, 236, 206), 190, roblox.Enum.Font.Merriweather)
-	Kit.sign(board, "Back", "Lakeside", rgb(246, 236, 206), 190, roblox.Enum.Font.Merriweather)
+	add("SignBase", 0, 1.6, 0, 18, 3.6, 2.6, rgb(150, 98, 80), { material = M.Brick })
+	add("SignLedge", 0, 3.5, 0, 18, 0.3, 3, rgb(196, 190, 176), { material = M.Concrete, shadow = false })
+	add("SignFrame", 0, 6.2, 0, 16.4, 5.2, 0.9, rgb(222, 210, 178), { shadow = false })
+	local board = add("Sign", 0, 6.2, 0, 15.8, 4.6, 1.2, rgb(34, 58, 84))
+	Kit.sign(board, "Front", "Lakeside", rgb(246, 236, 206), 170, roblox.Enum.Font.Merriweather)
+	Kit.sign(board, "Back", "Lakeside", rgb(246, 236, 206), 170, roblox.Enum.Font.Merriweather)
 	for _, s in { -1, 1 } do
-		add("SignPost", s * 12, 5, 0, 2.4, 10, 2.8, rgb(150, 98, 80), { material = M.Brick })
-		local lamp = add("SignLamp", s * 12, 10.8, 0, 1.4, 1.6, 1.4, rgb(255, 226, 170), { material = M.Neon })
+		add("SignPost", s * 9.4, 4.7, 0, 2.4, 9.8, 2.8, rgb(150, 98, 80), { material = M.Brick })
+		add("SignFoot", s * 9.4, 0.5, 0, 2.9, 1.4, 3.3, rgb(196, 190, 176), { material = M.Concrete, shadow = false })
+		add("SignCap", s * 9.4, 9.8, 0, 3.1, 0.5, 3.5, rgb(196, 190, 176), { material = M.Concrete, shadow = false })
+		local lamp = add("SignLamp", s * 9.4, 10.9, 0, 1.1, 1.6, 1.1, rgb(255, 226, 170), { material = M.Neon, shadow = false })
+		add("SignLampHat", s * 9.4, 11.8, 0, 1.6, 0.26, 1.6, rgb(30, 32, 34), { material = M.Metal, shadow = false })
 		Kit.light(lamp, rgb(255, 216, 150), 30, 1.4)
 	end
-	for i = -6, 6 do add("Flower", i * 2, 0.8, -2.6, 1.6, 1.6, 1.6, ({ rgb(226, 80, 110), rgb(250, 200, 70), rgb(240, 240, 246) })[i % 3 + 1], { shape = "Ball", solid = false, shadow = false }) end
+	for i = -4, 4 do -- mums, planted a little unevenly
+		local s = 1 + i * 37 % 5 * 0.1
+		add("Flower", i * 1.9 + i * 23 % 3 * 0.2, s * 0.25, -2.9 + i * 29 % 4 * 0.2, s, s, s, ({ rgb(196, 142, 44), rgb(150, 54, 40), rgb(226, 220, 204) })[i % 3 + 1], { shape = "Ball", material = M.Grass, solid = false, shadow = false })
+	end
 end
 
 ---------------------------------------------------------------- buildings, trees, cars, lamps
-Homes.fromRoute = fromRoute
+Homes.close = fromRoute
 for _, b in world.buildings do
 	local home = { x = b[2], z = b[3], turn = b[4], long = b[5], deep = b[6], base = b[7], eave = b[8], ridge = b[9], near = b[10] }
-	if b[1] == "home" then Homes.block(scenery, home, b[10] < 75)
+	-- The path the crew walk in on at the start is seen from close up as well.
+	if b[1] == "home" and b[10] < 75 and room.stroll(b[2], b[3]) < 80 and fromRoute(b[2], b[3]) > 110 then
+		Homes.closer(scenery, home, 34, function(x, z) return math.min(fromRoute(x, z), room.stroll(x, z) + 14) end)
+	elseif b[1] == "home" then Homes.block(scenery, home, b[10] < 75)
 	elseif b[1] == "shed" then Homes.shed(scenery, home)
 	elseif b[1] == "club" then Homes.club(scenery, home)
 	else Homes.plain(scenery, home) end
@@ -528,13 +640,17 @@ for i, t in world.trees do
 	for _, spot in { { -398, -306, 46 }, { -330, -456, 26 }, { -462, 324, 60 }, { 278, -152, 52 }, { 261, -90, 52 }, { 288, 560, 20 }, { 212, -147, 22 }, { 28, 76, 40 } } do
 		if (t[1] - spot[1]) ^ 2 + (t[2] - spot[2]) ^ 2 < spot[3] ^ 2 then clear = false end
 	end
-	if clear then Homes.tree(scenery, t, i < 190, fromRoute(t[1], t[2])) end
+	-- One stood right in front of the sign. (Still made, so the others stay as they are.)
+	if t[1] == 253 and t[2] == 572 then Homes.tree(Kit.group("Gone"), t, true, 20)
+	elseif clear then Homes.tree(scenery, t, i < 190, fromRoute(t[1], t[2])) end
 end
 -- The color of each block car, and the model that stands in for it.
 local garage = { { rgb(222, 223, 220), "SedanWhite" }, { rgb(24, 25, 28), "SedanBlack" }, { rgb(82, 86, 91), "SedanGray" }, { rgb(158, 162, 168), "HatchSilver" }, { rgb(34, 50, 88), "HatchBlue" },
 	{ rgb(112, 22, 24), "HatchRed" }, { rgb(26, 27, 30), "SuvBlack" }, { rgb(56, 66, 54), "SuvGreen" }, { rgb(218, 219, 214), "TruckWhite" }, { rgb(26, 34, 54), "TruckNavy" }, { rgb(98, 18, 20), "TruckRed" } }
 for _, c in world.cars do
 	local kind = garage[1 + math.floor(rng() ^ 1.2 * #garage)]
+	-- None where the island with the sign is, nor in the way of the ride.
+	if math.abs(c[2] - 562) < 14 and math.abs(c[1] - 278) < 40 or (c[1] - 243) ^ 2 + (c[2] - 606) ^ 2 < 16 then continue end
 	Rides.car(scenery, CFrame.new(c[1], ground(c[1], c[2]) + 0.1, c[2]) * CFrame.Angles(0, math.rad(c[4] - 90), 0), kind[1], false, kind[2])
 end
 do
@@ -634,7 +750,7 @@ do
 		end
 	end)
 	-- Stop signs where the lake road meets the others.
-	for _, spot in { { 0.455, 1 }, { 0.6, -1 }, { 0.93, 1 } } do
+	for _, spot in { { 0.455, 1 }, { 0.6, -1 }, { 0.865, 1 } } do
 		local i = math.floor(spot[1] * #routeAt)
 		local along = ((routeAt[i + 2] - routeAt[i - 2]) * V(1, 0, 1)).Unit
 		local side = along:Cross(Vector3.yAxis) * spot[2]
@@ -654,7 +770,13 @@ do
 		end
 	end
 	print(count .. " street things")
+	Curbs = CurbMaker({ left = LEFT, top = TOP, covers = covers, floor = floor, scenery = scenery, world = world, ground = ground, cover = cover, room = room })
 	Details({ scenery = scenery, floor = floor, street = street, world = world, route = routeAt, ground = ground, cover = cover, fromRoute = fromRoute })
+	-- What was put down for the cars and the tree that made way for the sign goes too.
+	for _, p in scenery.Details:GetChildren() do
+		if p:IsA("BasePart") and p.Name ~= "Litter" and p.Name ~= "Crack" and math.abs(p.CFrame.X - 278) < 42 and math.abs(p.CFrame.Z - 562) < 15 then p:Destroy() end
+	end
+	Street({ scenery = scenery, floor = floor, lights = lights, world = world, route = routeAt, ground = ground, cover = cover, room = room, curbs = Curbs, terrace = terrace, nooks = NOOKS, left = LEFT, top = TOP })
 end
 
 -- Where players start: on the lake path, looking toward the gazebo.
@@ -677,6 +799,18 @@ local function quoted(list)
 	local out = {}
 	for _, line in list do table.insert(out, string.format("%q", line)) end
 	return "{" .. table.concat(out, ",\n") .. "}"
+end
+-- The land follows the smoothed edges of the streets.
+for _, square in Curbs.changed do covers[square[1]][square[2]] = square[3] end
+for row, kinds in covers do
+	local line, i = {}, 1
+	while i <= #kinds do
+		local j = i
+		while kinds[j + 1] == kinds[i] do j += 1 end
+		table.insert(line, (j > i and tostring(j - i + 1) or "") .. kinds[i])
+		i = j + 1
+	end
+	world.M[row] = table.concat(line)
 end
 local levels = {}
 for _, l in world.lakes do table.insert(levels, string.format("%s=%g", ({ A = "e", B = "f", C = "g" })[l.name], l.level)) end

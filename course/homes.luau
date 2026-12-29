@@ -63,7 +63,7 @@ return function(rng)
 		local core = deep * 0.66
 		local q = { solid = false, shadow = false }
 		local line = Kit.shade(siding, 0.7)
-		local function near(x, z) local p = frame:PointToWorldSpace(Vector3.new(x, 0, z)); return Homes.fromRoute(p.X, p.Z) end
+		local function near(x, z) local p = frame:PointToWorldSpace(Vector3.new(x, 0, z)); return Homes.close(p.X, p.Z) end
 		-- One wall, seen from the front: z is out.
 		local function wall(face, wide, out, laps)
 			local add = Kit.within(m, face, false)
@@ -80,7 +80,7 @@ return function(rng)
 				for _, w in { { 0.4, 0.2, deep / 2, true }, { 0.165, 0.16, deep * 0.43, false }, { 0.2725, 0.053, core / 2, false } } do
 					local away = near(side * face * w[1] * long, face * w[3])
 					if away < 62 then
-						local add = wall(view * CFrame.new(side * w[1] * long, 0, 0), w[2] * long, w[3], true)
+						local add = wall(view * CFrame.new(side * w[1] * long, 0, 0), w[2] * long, w[3], b.near < 30)
 						if w[4] then for floor = 1, floors - 1 do add("Band", 0, floor * step + 0.2, w[3] + 0.06, w[2] * long, 0.5, 0.26, TRIM, table.clone(q)) end end
 					end
 				end
@@ -123,7 +123,7 @@ return function(rng)
 		for _, side in { -1, 1 } do
 			local away = near(side * long / 2, 0)
 			local face = frame * CFrame.Angles(0, side * math.pi / 2, 0)
-			local add = wall(face, deep, long / 2, away < 62)
+			local add = wall(face, deep, long / 2, away < 62 and b.near < 30)
 			local keep = rng
 			rng = fine
 			for floor = 1, floors do
@@ -162,7 +162,8 @@ return function(rng)
 		local long, deep, tall = b.long, b.deep, eave - base
 		local frame = CFrame.new(b.x, base, b.z) * CFrame.Angles(0, math.rad(b.turn), 0)
 		local add = Kit.within(m, frame, true)
-		local siding = SIDING[1 + math.floor(rng() * #SIDING)]
+		local siding = b.siding or SIDING[1 + math.floor(rng() * #SIDING)]
+		b.siding = siding
 		local core = deep * 0.66
 		number += 1
 		-- Close to the way the boards are made one by one, so the wall behind is plain.
@@ -336,6 +337,56 @@ return function(rng)
 				Kit.gable(m, spot * CFrame.new(0, 2.2, 0) * CFrame.Angles(0, math.pi / 2, 0), 6.4, 6.4, 2.6, ROOF, M.RoofShingles, { solid = false })
 			end
 		end
+		-- White trim: corner boards, a band between floors, gutters and downspouts.
+		local q = { solid = false, shadow = false }
+		local siding = rgb(214, 208, 196)
+		for _, side in { -1, 1 } do
+			for _, face in { -1, 1 } do
+				add("Corner", side * (b.long / 2 - 1), tall / 2, face * (b.deep / 2 - 1), 0.9, tall, 0.9, TRIM, table.clone(q))
+				add("Downspout", side * (b.long / 2 - 2.2), tall / 2, face * (b.deep / 2 - 0.75), 0.4, tall, 0.36, TRIM, { solid = false, shadow = false, material = M.Metal })
+			end
+			add("Gutter", 0, tall + 0.1, side * (b.deep / 2 + 1.5), b.long + 2.6, 0.5, 0.5, TRIM, { solid = false, shadow = false, material = M.Metal })
+		end
+		Kit.gable(m, frame * CFrame.new(0, tall, 0), b.long - 1.6, b.deep - 1, b.ridge - b.eave + 1.6, siding, M.WoodPlanks, { solid = false, shadow = false, name = "Gable" })
+		-- The two ends: a stone chimney up the middle, tall windows either side, boards.
+		for _, side in { -1, 1 } do
+			local view = frame * CFrame.Angles(0, side * -math.pi / 2, 0) * CFrame.new(0, 0, 1 - b.long / 2)
+			local put = Kit.within(m, view, false)
+			local wide, top = b.deep - 2, b.ridge - b.base + 6
+			put("ChimneyStack", 0, top / 2 - 1, -1.1, 5.4, top + 2, 2.4, rgb(140, 128, 116), { solid = true, material = M.Cobblestone })
+			put("ChimneyStack", 0, 3, -1.5, 7.6, 10, 2.8, rgb(134, 122, 110), { solid = true, shadow = false, material = M.Cobblestone })
+			put("ChimneyCap", 0, top + 0.2, -1.1, 6.2, 0.6, 3.2, rgb(196, 190, 176), { solid = false, shadow = false, material = M.Concrete })
+			for y = 3.9, tall, 1.5 do put("Lap", 0, y, -0.02, wide, 0.1, 0.1, Kit.shade(siding, 0.72), table.clone(q)) end
+			put("Band", 0, tall * 0.52, -0.1, wide, 0.7, 0.3, TRIM, table.clone(q))
+			put("Band", 0, tall - 0.3, -0.1, wide, 0.7, 0.3, TRIM, table.clone(q))
+			for _, x in { -wide * 0.35, -wide * 0.19, wide * 0.19, wide * 0.35 } do
+				for row = 0, 1 do
+					local y = tall * (0.31 + row * 0.44)
+					local lit = (row == 0) == (x < 0)
+					put("Frame", x, y, -0.12, 4.5, 7.3, 0.3, TRIM, table.clone(q))
+					put("Window", x, y, -0.24, 3.8, 6.6, 0.2, lit and LIT[2] or GLASS, { solid = false, shadow = false, material = lit and M.Neon or M.Glass })
+					put("Bar", x, y + 0.9, -0.38, 3.8, 0.2, 0.1, TRIM, table.clone(q))
+					put("Bar", x, y, -0.38, 0.2, 6.6, 0.1, TRIM, table.clone(q))
+					put("Sill", x, y - 3.8, -0.4, 5, 0.3, 0.7, TRIM, table.clone(q))
+				end
+			end
+		end
+		-- A porch along the pool side, on white columns.
+		local out = b.deep / 2
+		add("PorchRoof", 0, tall * 0.86, -out - 2.6, b.long - 4, 0.5, 8, ROOF, { solid = false, material = M.RoofShingles, turn = CFrame.Angles(-0.12, 0, 0) })
+		add("PorchBeam", 0, tall * 0.81, -out - 5.6, b.long - 4, 1, 0.7, TRIM, { solid = false, shadow = false })
+		for i = 0, 6 do add("Column", (i / 6 - 0.5) * (b.long - 6), tall * 0.4, -out - 5.6, 0.9, tall * 0.82, 0.9, TRIM, { shadow = false }) end
+		add("PorchFloor", 0, -0.1, -out - 2.6, b.long - 4, 1.6, 7.4, rgb(168, 160, 148), { material = M.Concrete, shadow = false })
+	end
+
+	-- The same block with more on it than its place along the way out would give it. The
+	-- plain one is made first and thrown away, so that all the others stay as they were.
+	function Homes.closer(parent, b, near, close)
+		local before, usual, keep = number, Homes.close, rng
+		Homes.block(Kit.group("Gone"), b, b.near < 75)
+		b.near, number, Homes.close, rng = math.min(b.near, near), before, close, fine
+		Homes.block(parent, b, true)
+		Homes.close, rng = usual, keep
 	end
 
 	local LEAVES = { rgb(66, 88, 50), rgb(76, 98, 54), rgb(58, 78, 46), rgb(122, 108, 60), rgb(134, 98, 58), rgb(86, 98, 56) }
