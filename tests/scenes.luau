@@ -213,5 +213,4 @@ E.step(4); E.press(roblox.Enum.KeyCode.X) -- not the opening again
 E.step(1.2); E.step(2); dump("window")
 for _ = 1, 80 do E.step(0.25) if not E.workspace.Stage:FindFirstChild("Window") then break end end
 E.step(1.5); dump("notice")
-bust()
 print("warnings", #E.warnings) for i = 1, math.min(8, #E.warnings) do print(E.warnings[i]) end

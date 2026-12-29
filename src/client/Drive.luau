@@ -1105,7 +1105,7 @@ function Drive.home()
 	end
 	creep(0)
 	local yard = frame * Vector3.new(14, 9, -58)
-	kit.watch(function(t: number): CFrame
+	kit.watch(function(): CFrame
 		return CFrame.lookAt(yard, (frame * Vector3.new(-16, 5, -22)):Lerp(here.Position, 0.45))
 	end, 62)
 	kit.reveal()
