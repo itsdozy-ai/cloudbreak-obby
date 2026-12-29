@@ -1,0 +1,42 @@
+<!doctype html><meta charset=utf-8><title>pack</title><script type=module>
+// Splits the skater, the board and the park into pieces that Roblox can take, with their pictures.
+import { buildPark } from '../../js/park/index.js'; import { loadSkater, createSkater } from '../../js/skater/index.js'; import { BONES, REST } from '../../js/core/rig.js';
+const got = { meshes: [], pics: new Map() }, linear = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; void linear;
+const pic = async (src, max = 1024) => { let s = typeof src === 'function' ? src() : src; if (s.w && s.data) { const c = new OffscreenCanvas(s.w, s.h); c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(s.data), s.w, s.h), 0, 0); s = c; } const w = Math.min(max, s.width), h = Math.round(s.height * w / s.width), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(s, 0, 0, w, h); return c; };
+const url = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let a = false; for (let i = 3; i < d.length; i += 4) if (d[i] < 250) { a = true; break; } return { data: c.toDataURL('image/png'), alpha: a }; };
+/** Colours of the corners become a small picture of colours, since Roblox drops them. */
+const palette = () => { const at = new Map(), list = []; return { cell(r, g, b) { const q = v => Math.min(255, Math.round(v / 8) * 8), k = [q(r), q(g), q(b)].join(); if (!at.has(k)) { at.set(k, list.length); list.push(k); } return at.get(k); }, uv: i => [((i % 32) + .5) / 32, ((i / 32 | 0) + .5) / 32], picture() { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); list.forEach((k, i) => { g.fillStyle = `rgb(${k})`; g.fillRect(i % 32 * 8, (i / 32 | 0) * 8, 8, 8); }); return c; }, get n() { return list.length; } }; };
+const piece = (name, tris, m, { uvs, info = {}, texture }) => { // tris: corners; every corner is written with its own uv if the uv depends on the triangle
+  const pos = [], nor = [], uv = [], index = [], map = new Map(); for (let t = 0; t < tris.length; t++) for (let k = 0; k < 3; k++) { const v = m.index[tris[t] * 3 + k], u = uvs(v, tris[t]), key = v + ':' + u[0].toFixed(5) + ':' + u[1].toFixed(5); let i = map.get(key); if (i === undefined) { i = pos.length / 3; map.set(key, i); pos.push(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]); nor.push(m.nor[v * 3], m.nor[v * 3 + 1], m.nor[v * 3 + 2]); uv.push(u[0], u[1]); } index.push(i); }
+  if (index.length) got.meshes.push({ name, pos, nor, uv, index, texture, info }); };
+window.make = async what => {
+  got.meshes = []; got.pics = new Map();
+  if (what === 'skater') {
+    const files = await loadSkater('../../assets/'); const parts = []; const fake = { texture: s => s, material: o => o, mesh: m => m, add: (m, mat, o) => { const n = { m, mat, visible: true, ...o }; parts.push(n); return n; } }; const sk = createSkater(fake, files), names = Object.entries(sk.nodes);
+    const pal = palette(), D = [.79, .735, .70];
+    const tint = async (img, c, max) => { const p = await pic(img, max), g = p.getContext('2d'), im = g.getImageData(0, 0, p.width, p.height); for (let i = 0; i < im.data.length; i += 4) for (let k = 0; k < 3; k++) im.data[i + k] *= c[k]; g.putImageData(im, 0, 0); return p; };
+    for (const [k, i, c, max] of [['skin', files.skin, D.map(v => Math.min(1, v * 1.12)), 1024], ['hair', files.hair, [.75, .75, .78], 1024], ['tee', files.tee, [.85, .87, .93], 1024], ['denim', files.denim, [1, 1, 1], 512]]) got.pics.set(k, url(await tint(i, c, max)));
+    const G = { 0: 'hips' }; void G; const group = b => BONES[b];
+    for (const [mat, n] of names) {
+      if (mat === 'shadow') continue; const m = n.m, T = m.index.length / 3, W = Array.from({ length: BONES.length }, () => []), own = { skin: 'skin', lid1: 'skin', lid2: 'skin', hair: 'hair', tee: 'tee', denim: 'denim' }[mat];
+      for (let t = 0; t < T; t++) { const w = new Float32Array(BONES.length); for (let k = 0; k < 3; k++) { const v = m.index[t * 3 + k]; for (let j = 0; j < 4; j++) w[m.joints[v * 4 + j]] += m.weights[v * 4 + j] / 765; } let best = 0; for (let b = 0; b < w.length; b++) if (w[b] > w[best]) best = b; for (let b = 0; b < w.length; b++) if (b === best || w[b] > .16) W[b].push(t); }
+      const base = mat === 'arm' ? [.79, .735, .70].map(v => v * 1.12) : [1, 1, 1];
+      W.forEach((tr, b) => { if (!tr.length || tr.length < 6 && mat !== "silver" && mat !== "gold") return; const x = t => m.pos[m.index[t * 3] * 3]; tr.sort((a, c) => x(a) - x(c)); const cut = Math.ceil(tr.length / 16000), each = Math.ceil(tr.length / cut); for (let q = 0; q < cut; q++) piece(`${mat}_${group(b)}${q ? "_" + q : ""}`, tr.slice(q * each, q * each + each), m, { texture: own || 'palette', info: { bone: group(b), mat, lid: mat.startsWith('lid') ? +mat.slice(3) : 0 }, uvs: own ? v => [m.uv[v * 2], m.uv[v * 2 + 1]] : (v, t) => { let c = [0, 0, 0]; for (let k = 0; k < 3; k++) { const q = m.index[t * 3 + k]; for (let a = 0; a < 3; a++) c[a] += m.color[q * 4 + a] / 3 * base[a]; } return pal.uv(pal.cell(...c)); } }); });
+    }
+    const wheels = []; for (const n of parts.filter(p => !names.some(q => q[1] === p) && p !== sk.nodes.shadow)) { const m = n.m, i = sk.board.nodes.indexOf(n), T = m.index.length / 3, map = n.mat.map; if (i < 0) continue; if (map) got.pics.set('deck', url(await pic(map, 1024))); const by = new Map(); for (let t = 0; t < T; t++) { const j = m.joints ? m.joints[m.index[t * 3] * 4] : 0; (by.get(j) || by.set(j, []).get(j)).push(t); } for (const [j, tr] of by) piece(`board${i}_${j}`, tr, m, { texture: map ? 'deck' : 'palette', info: { bone: 'board' + j, mat: ['deck', 'truck', 'wheel'][i] || 'deck' }, uvs: map ? v => [m.uv[v * 2], m.uv[v * 2 + 1]] : (v, t) => { const c = [0, 0, 0]; for (let k = 0; k < 3; k++) for (let a = 0; a < 3; a++) c[a] += (m.color ? m.color[m.index[t * 3 + k] * 4 + a] : 200) / 3; return pal.uv(pal.cell(...c)); } }); } void wheels;
+    got.pics.set('palette', url(pal.picture())); console.log('colours', pal.n);
+  } else {
+    const P = buildPark(), pal = palette(), used = new Set(), SKIP = new Set(['marks', 'fence', 'post', 'tower', 'hills']);
+    for (const c of P.chunks) {
+      if (SKIP.has(c.material) && c.material !== 'post') continue; const M = P.materials[c.material], T = c.index.length / 3, s = M.uvScale || [1, 1], flat = !M.map; if (!flat) used.add(c.material);
+      const mean = [0, 0, 0]; for (let i = 0; i < c.color.length; i += 4) for (let a = 0; a < 3; a++) mean[a] += c.color[i + a] / (c.color.length / 4); const cells = 15000;
+      // Triangles near each other stay together when a chunk has to be split.
+      const order = Array.from({ length: T }, (_, i) => i).sort((a, b) => c.pos[c.index[a * 3] * 3] - c.pos[c.index[b * 3] * 3]);
+      for (let at = 0, k = 0; at < T; at += cells, k++) piece(`p${got.meshes.length}`, order.slice(at, at + cells), c, { texture: flat ? 'palette' : c.material, info: { mat: c.material, mean: mean.map(Math.round), shadow: c.castShadow !== false }, uvs: flat ? (v, t) => { const q = [0, 0, 0]; for (let j = 0; j < 3; j++) for (let a = 0; a < 3; a++) q[a] += c.color[c.index[t * 3 + j] * 4 + a] / 3; return pal.uv(pal.cell(...q)); } : v => [c.uv[v * 2] * s[0], c.uv[v * 2 + 1] * s[1]] });
+    }
+    for (const k of used) got.pics.set(k, url(await pic(P.materials[k].map, 1024))); got.pics.set('palette', url(pal.picture())); console.log('colours', pal.n); window.plants = P.instances.map(i => ({ name: i.name, matrices: [...i.matrices] }));
+  }
+  return { meshes: got.meshes.map((m, i) => ({ i, name: m.name, tris: m.index.length / 3, texture: m.texture, info: m.info })), pics: [...got.pics.keys()] };
+};
+window.mesh = i => got.meshes[i]; window.picture = k => got.pics.get(k); window.rest = { BONES, REST }; window.ready = 1;
+</script>
