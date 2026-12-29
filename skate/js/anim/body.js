@@ -100,7 +100,7 @@ export function solve(C, pose, dt = 1 / 60) {
   let fold = 0;
   for (let i = 0; i < 2; i++) {
     const d = rot(quat.inv(hq), sub(feet[i].p, add(hp, rot(hq, OFFSET[LEG[i].top])))), l = Math.max(LEGMIN, len(d));
-    const knee = Math.acos(clamp((up * up + l * l - low * low) / (2 * up * l), -1, 1)), a = Math.atan2(d[2], -d[1]) + knee; if (a < 3.6) fold = Math.max(fold, a - 2.15);
+    const knee = Math.acos(clamp((up * up + l * l - low * low) / (2 * up * l), -1, 1)), a = Math.atan2(d[2], -d[1]) + knee; fold = Math.max(fold, a < 2.95 ? a - 2.15 : (3.75 - a)); // past there the leg has gone round behind him
   }
   if (fold > 0) { const q = quat.x(-Math.min(0.75, fold * 0.8)); hq = qm(hq, q); reachLegs(2); }
 
@@ -120,7 +120,7 @@ export function solve(C, pose, dt = 1 / 60) {
       moved = true;
       const dir = mul(d, 1 / l), lever = sub(j, hp), ax = cross(lever, dir), al = len(ax);
       if (al > 0.02) {
-        const a = Math.min(0.35, 0.75 * over / al), turn = quat.axis(mul(ax, 1 / al), a);
+        const a = Math.min(0.35, 0.75 * over * al / (al * al + 0.02)), turn = quat.axis(mul(ax, 1 / al), a);
         cq = qm(turn, cq); hq = qm(quat.slerp([0, 0, 0, 1], turn, 0.45), hq);
       }
       hp = mad(hp, dir, over * 0.35);
@@ -186,11 +186,13 @@ export function solve(C, pose, dt = 1 / 60) {
     let hdq = w <= 0 ? loose : w >= 1 ? t.q : quat.slerp(loose, t.q, w);
     // The forearm rolls half of the hand's turn; a wrist only bends so far.
     let r = qm(quat.inv(fq), hdq); if (r[3] < 0) r = [-r[0], -r[1], -r[2], -r[3]];
-    const tw = nearTurn(2 * Math.atan2(r[0] * A.axis[0] + r[1] * A.axis[1] + r[2] * A.axis[2], r[3]), h.way.tw || 0), roll = clamp(tw, -1.9, 1.9);
+    let tw = nearTurn(2 * Math.atan2(r[0] * A.axis[0] + r[1] * A.axis[1] + r[2] * A.axis[2], r[3]), h.way.tw || 0), roll = clamp(tw, -1.9, 1.9), most = 17 * dt; // a wrist turns fast, but never all at once
+    if (h.way.roll !== undefined) roll = h.way.roll + clamp(roll - h.way.roll, -most, most); h.way.roll = roll;
     h.way.tw = clamp(tw, -3.6, 3.6);
     Q[A.mid] = qm(fq, quat.axis(A.axis, roll * 0.5));
     let bend = quat.toVec(qm(quat.axis(A.axis, -tw), r)); const bl = len(bend);
     if (bl > 1.25) bend = mul(bend, 1.25 / bl);
+    if (h.way.bend) { let d = sub(bend, h.way.bend); const l = len(d); if (l > most) bend = add(h.way.bend, mul(d, most / l)); } h.way.bend = bend;
     hdq = qm(fq, qm(quat.axis(A.axis, roll), quat.fromVec(bend)));
     Q[A.end] = hdq;
     P[A.tip] = add(T.end, rot(hdq, OFFSET[A.tip])); Q[A.tip] = qm(hdq, quat.z(-s * h.curl * RAD));

@@ -13,6 +13,9 @@ local _t2 = require(script.Parent.Parent.core.rig)
 local newPose = _t2.newPose
 local COUNT = _t2.COUNT
 local ANKLE = _t2.ANKLE
+local B = _t2.B
+local OFFSET = _t2.OFFSET
+local LENGTH = _t2.LENGTH
 local _t3 = require(script.Parent.Parent.anim.deck)
 local RAD = _t3.RAD
 local _t4 = require(script.Parent.Parent.anim.controls)
@@ -58,7 +61,7 @@ local stepOff = _t15.stepOff
 local flyOff = _t15.flyOff
 local _t16 = require(script.Parent.Parent.anim.stage)
 local stage = _t16.stage
-local createAnimator, add, sub, mul, len, rot, qm, BALL, HALF
+local createAnimator, add, sub, mul, len, rot, qm, LEG, BALL, HALF
 createAnimator = function() local read, move, boardWay, turnHead, update, life, pin, leave, C, blend, pose, P, M, K, book
 read = function(S, dt) K.S = S
 K.dt = dt
@@ -219,19 +222,24 @@ local a = len(quat.toVec(qm(g.q, inv)))
 if (len(sub(M.F.p, F.p)) > (1.5 + ((len(M.F.v) * dt) * 2))) then blend.reset()
 M.pins = {[0] = nil, nil, n = 2}
 M.F = nil
-else if ((len(d) > (0.03 + ((60 * dt) * dt))) or (a > (0.12 + ((120 * dt) * dt)))) then jump = {r = qm(inv, g.q), m = rot(inv, d)}
+else local now
+if (if (cut and cut ~= 0 and cut ~= "") then ((len(d) > 0.004) or (a > 0.01)) else ((len(d) > (0.03 + ((60 * dt) * dt))) or (a > (0.12 + ((120 * dt) * dt))))) then jump = {r = qm(inv, g.q), m = rot(inv, d)}
 end
-if (cut and cut ~= 0 and cut ~= "") then local dv = sub(M.F.v, vel)
-local l = len(dv)
-if (l > 7) then dv = mul(dv, (7 / l))
+now = {v = mul(sub(F.p, M.F.p), (1 / dt)), w = mul(quat.toVec(qm(F.q, quat.inv(M.F.q))), (1 / dt))}
+local cap = function(v, m) local l = len(v)
+return (if (l > m) then mul(v, (m / l)) else v) end
+if (((cut and cut ~= 0 and cut ~= "") and not J.T(M.fresh)) and J.T(M.F.now)) then M.held = M.F.now
+kick = {v = {[0] = 0, 0, 0}, w = {[0] = 0, 0, 0}}
+elseif ((J.T(M.fresh) and J.T(M.held)) and not (jump and jump ~= 0 and jump ~= "")) then kick = {v = rot(inv, cap(sub(M.held.v, now.v), 7)), w = rot(inv, cap(sub(M.held.w, now.w), 9))}
+M.held = nil
 end
-kick = rot(inv, dv)
-end
+M.fresh = cut
+F.now = (if (jump and jump ~= 0 and jump ~= "") then M.F.now else now)
 end
 end
 M.key = key
 blend.step(C, dt, {cut = cut, rate = K.rate, jump = jump, kick = kick})
-life(S, dt, F)
+life(S, dt, F, (not not (kick and kick ~= 0 and kick ~= "")))
 pin(dt, F)
 C.air = (S.mode == "air")
 solve(C, pose, dt)
@@ -240,11 +248,11 @@ pose.q[i] = quat.norm(qm(F.q, pose.q[i]))
 end
 pose.board.p = add(F.p, rot(F.q, pose.board.p))
 pose.board.q = quat.norm(qm(F.q, pose.board.q))
-M.F = {p = J.m_slice(F.p), q = J.m_slice(F.q), v = J.m_slice(vel), w = rot(F.q, {[0] = 0, (if J.T(S.spin) then S.spin else 0), 0})}
+M.F = {p = J.m_slice(F.p), q = J.m_slice(F.q), v = J.m_slice(vel), w = rot(F.q, {[0] = 0, (if J.T(S.spin) then S.spin else 0), 0}), now = (if J.T(F.now) then F.now else nil)}
 return (if J.T(M.old) then leave(dt) else pose) end
-life = function(S, dt, F) local t = M.time
+life = function(S, dt, F, kicked) local t = M.time
 local vel = (if J.T(S.vel) then S.vel else {[0] = 0, 0, 0})
-if J.T(M.vel) then local dv = rot(quat.inv(F.q), sub(vel, M.vel))
+if (J.T(M.vel) and not (kicked and kicked ~= 0 and kicked ~= "")) then local dv = rot(quat.inv(F.q), sub(vel, M.vel))
 local l = len(dv)
 if (l > 6) then dv = mul(dv, (6 / l))
 end
@@ -284,14 +292,18 @@ end end
 pin = function(dt, F) local inv = quat.inv(F.q)
 local swap = ((K.mx * K.mz) < 0)
 local tread = nil
+M.step = (if J.T(M.next) then M.next else {[0] = nil, nil, n = 2})
+M.next = {[0] = nil, nil, n = 2}
 if J.T(M.F) then local go = mul((if J.T(K.S.vel) then K.S.vel else {[0] = 0, 0, 0}), dt)
 if ((len(go) > (0.5 * dt)) and (len(sub(F.p, M.F.p)) < (0.2 * len(go)))) then tread = {[0] = go[0], 0, go[2]}
 end
 end
-for i = 0, 1 do local ball, q, p
+for i = 0, 1 do local ball, q, p, l
 local f = C.foot[i]
 local heel = K.pins[(if (swap and swap ~= 0 and swap ~= "") then (1 - i) else i)]
 local n = M.pins[i]
+if (heel == nil) then M.next[i] = (if (f.w > 0) then nil else add(F.p, rot(F.q, add(f.free.p, rot(f.free.q, {[0] = 0, -ANKLE, BALL})))))
+end
 if (heel == nil) then if (n and n ~= 0 and n ~= "") then M.pins[i] = nil
 blend.letGo(i, n.p, n.v, n.q)
 f.free.p = J.m_slice(n.p)
@@ -307,14 +319,36 @@ local q0 = f.free.q
 local z = rot(q0, {[0] = 0, 0, 1})
 if not (n and n ~= 0 and n ~= "") then local ball = add(f.free.p, rot(q0, {[0] = 0, -ANKLE, BALL}))
 ball[1] = 0
-M.pins[i] = {at = add(F.p, rot(F.q, ball)), face = qm(F.q, quat.y(math.atan2(z[0], z[2]))), t = 0, y0 = f.free.p[1], tilt = math.asin(clamp(-(z[1]), -1, 1)), v = {[0] = 0, 0, 0}, p = f.free.p, q = q0}; n = M.pins[i]
+M.pins[i] = {at = add(F.p, rot(F.q, ball)), face = qm(F.q, quat.y(math.atan2(z[0], z[2]))), t = 0, y0 = f.free.p[1], tilt = math.asin(clamp(-(z[1]), -1, 1)), v = {[0] = 0, 0, 0}, p = f.free.p, q = q0, o = {[0] = 0, 0, 0}, ov = {[0] = 0, 0, 0}}; n = M.pins[i]
+if (J.T(M.step) and J.T(M.step[i])) then local v = mul(sub(n.at, M.step[i]), (1 / dt))
+local l = J.hypot(v[0], v[2])
+local c = (if (l > 7) then (7 / l) else 1)
+if (l < 20) then n.ov = {[0] = (v[0] * c), 0, (v[2] * c)}
+end
+end
+end
+if (n.t > 0) then local w = 30
+local e = math.exp((-w * dt))
+for _, j in J.each({[0] = 0, 2}) do local u = (n.ov[j] + (w * n.o[j]))
+n.o[j] = ((n.o[j] + (u * dt)) * e)
+n.ov[j] = ((n.ov[j] - ((u * w) * dt)) * e)
+end
 end
 n.t = (n.t + dt)
-ball = rot(inv, sub(n.at, F.p))
+ball = rot(inv, sub(add(n.at, n.o), F.p))
 local k = smooth(0, 0.06, n.t)
 q = qm(qm(inv, n.face), quat.x((((heel * RAD) * k) + (n.tilt * (1 - k)))))
 p = add(ball, rot(q, {[0] = 0, ANKLE, -BALL}))
 p[1] = (p[1] + ((1 - k) * math.max(0, (n.y0 - p[1]))))
+local top = add(C.hips.p, rot(C.hips.q, OFFSET[(if (i and i ~= 0 and i ~= "") then B.thighR else B.thighL)]))
+local d = sub(p, top)
+l = len(d)
+local far = (LEG * 0.95)
+if (l > far) then local m = mul(d, (-((l - far)) / l))
+m[1] = 0
+p = add(p, m)
+n.at = add(n.at, rot(F.q, m))
+end
 n.v = mul(sub(p, n.p), (1 / dt))
 n.p = p
 n.q = q
@@ -322,6 +356,8 @@ f.free.p = J.m_slice(p)
 f.free.q = q
 f.plant = 1
 f.toe = (heel * k)
+end
+for i = 0, 1 do M.toes[i] = (M.toes[i] + ((C.foot[i].toe - M.toes[i]) * (1 - math.exp((-32 * dt))))); C.foot[i].toe = M.toes[i]
 end end
 leave = function(dt) local O = M.old
 O.t = (O.t + dt)
@@ -337,7 +373,7 @@ C = newControls()
 blend = Blend.new()
 pose = newPose()
 P = J.assign({}, NEUTRAL)
-M = {F = nil, key = "", time = 0, half = false, pins = {[0] = nil, nil, n = 2}, turn = 0, bank = 0, look = 0, arms = J.m_map({[0] = 0, 1}, function() return {p = {[0] = 0, 0, 0}, v = {[0] = 0, 0, 0}} end), nod = 0, swapped = false, walk = {phase = 0}, old = nil}
+M = {F = nil, key = "", time = 0, half = false, pins = {[0] = nil, nil, n = 2}, turn = 0, bank = 0, look = 0, arms = J.m_map({[0] = 0, 1}, function() return {p = {[0] = 0, 0, 0}, v = {[0] = 0, 0, 0}} end), nod = 0, toes = {[0] = 0, 0}, swapped = false, walk = {phase = 0}, old = nil}
 K = {S = nil, dt = 0, time = 0, posts = {}, pins = {[0] = nil, nil, n = 2}, M = M}
 K.pin = function(i, on, heel) if heel == nil then heel = 0 end
 K.pins[i] = (if (on and on ~= 0 and on ~= "") then heel else nil) end
@@ -366,6 +402,7 @@ mul = v3.mul
 len = v3.len
 rot = quat.rot
 qm = quat.mul
+LEG = (LENGTH[B.shinL] + LENGTH[B.footL])
 BALL = 0.115
 HALF = {[0] = 0, 1, 0, 0}
 return {createAnimator = createAnimator}

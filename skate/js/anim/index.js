@@ -3,7 +3,7 @@
 // 2. the figure becomes places and turns, is mirrored for goofy or nose tricks, and is smoothed over changes (blend.js);
 // 3. breathing, small sway and springy hands are added, feet on the ground are pinned, and body.js solves the skeleton.
 import { v3, quat, clamp, smooth, damp, TAU } from '../core/math.js';
-import { newPose, COUNT, ANKLE } from '../core/rig.js';
+import { newPose, COUNT, ANKLE, B, OFFSET, LENGTH } from '../core/rig.js';
 import { RAD } from './deck.js';
 import { newControls, mirror } from './controls.js';
 import { NEUTRAL, build } from './figure.js';
@@ -20,12 +20,12 @@ import { stepOff, flyOff } from './footplants.js';
 import { stage } from './stage.js';
 
 const { add, sub, mul, len } = v3, rot = quat.rot, qm = quat.mul;
-const BALL = 0.115, HALF = [0, 1, 0, 0];
+const LEG = LENGTH[B.shinL] + LENGTH[B.footL], BALL = 0.115, HALF = [0, 1, 0, 0];
 
 export function createAnimator() {
   const C = newControls(), blend = new Blend(), pose = newPose(), P = { ...NEUTRAL };
   // What is remembered from frame to frame.
-  const M = { F: null, key: '', time: 0, half: false, pins: [null, null], turn: 0, bank: 0, look: 0, arms: [0, 1].map(() => ({ p: [0, 0, 0], v: [0, 0, 0] })), nod: 0, swapped: false, walk: { phase: 0 }, old: null };
+  const M = { F: null, key: '', time: 0, half: false, pins: [null, null], turn: 0, bank: 0, look: 0, arms: [0, 1].map(() => ({ p: [0, 0, 0], v: [0, 0, 0] })), nod: 0, toes: [0, 0], swapped: false, walk: { phase: 0 }, old: null };
   const K = { S: null, dt: 0, time: 0, posts: [], pins: [null, null], M };
   // A movement asks for a foot (0 front, 1 back) to stay on its spot of the ground, with the heel raised by so much.
   K.pin = (i, on, heel = 0) => { K.pins[i] = on ? heel : null; };
@@ -133,26 +133,30 @@ export function createAnimator() {
       const d = sub(g.p, F.p), a = len(quat.toVec(qm(g.q, inv)));
       if (len(sub(M.F.p, F.p)) > 1.5 + len(M.F.v) * dt * 2) { blend.reset(); M.pins = [null, null]; M.F = null; } // put somewhere else: no blending
       else {
-        if (len(d) > 0.03 + 60 * dt * dt || a > 0.12 + 120 * dt * dt) jump = { r: qm(inv, g.q), m: rot(inv, d) };
-        if (cut) { let dv = sub(M.F.v, vel); const l = len(dv); if (l > 7) dv = mul(dv, 7 / l); kick = rot(inv, dv); }
+        if (cut ? len(d) > 0.004 || a > 0.01 : len(d) > 0.03 + 60 * dt * dt || a > 0.12 + 120 * dt * dt) jump = { r: qm(inv, g.q), m: rot(inv, d) };
+        // The body keeps the speed and the turning the frame had when the movement changed: added now, and what the frame does from here on taken off again next time.
+        const now = { v: mul(sub(F.p, M.F.p), 1 / dt), w: mul(quat.toVec(qm(F.q, quat.inv(M.F.q))), 1 / dt) }, cap = (v, m) => { const l = len(v); return l > m ? mul(v, m / l) : v; };
+        if (cut && !M.fresh && M.F.now) { M.held = M.F.now; kick = { v: [0, 0, 0], w: [0, 0, 0] }; }
+        else if (M.fresh && M.held && !jump) { kick = { v: rot(inv, cap(sub(M.held.v, now.v), 7)), w: rot(inv, cap(sub(M.held.w, now.w), 9)) }; M.held = null; }
+        M.fresh = cut; F.now = jump ? M.F.now : now;
       }
     }
     M.key = key;
     blend.step(C, dt, { cut, rate: K.rate, jump, kick });
-    life(S, dt, F); pin(dt, F);
+    life(S, dt, F, !!kick); pin(dt, F);
 
     C.air = S.mode === 'air'; solve(C, pose, dt);
     for (let i = 0; i < COUNT; i++) { pose.p[i] = add(F.p, rot(F.q, pose.p[i])); pose.q[i] = quat.norm(qm(F.q, pose.q[i])); }
     pose.board.p = add(F.p, rot(F.q, pose.board.p)); pose.board.q = quat.norm(qm(F.q, pose.board.q));
-    M.F = { p: F.p.slice(), q: F.q.slice(), v: vel.slice(), w: rot(F.q, [0, S.spin || 0, 0]) };
+    M.F = { p: F.p.slice(), q: F.q.slice(), v: vel.slice(), w: rot(F.q, [0, S.spin || 0, 0]), now: F.now || null };
     return M.old ? leave(dt) : pose;
   }
 
   /** What never stops: breath, sway, hands that lag behind, a nod to the music. */
-  function life(S, dt, F) {
+  function life(S, dt, F, kicked) {
     const t = M.time, vel = S.vel || [0, 0, 0];
     // Hands on springs: they keep their speed when the body stops or starts.
-    if (M.vel) { let dv = rot(quat.inv(F.q), sub(vel, M.vel)); const l = len(dv); if (l > 6) dv = mul(dv, 6 / l); for (const a of M.arms) a.v = sub(a.v, mul(dv, 0.34)); }
+    if (M.vel && !kicked) { let dv = rot(quat.inv(F.q), sub(vel, M.vel)); const l = len(dv); if (l > 6) dv = mul(dv, 6 / l); for (const a of M.arms) a.v = sub(a.v, mul(dv, 0.34)); }
     M.vel = vel.slice();
     for (let i = 0; i < 2; i++) {
       const a = M.arms[i], h = C.hand[i], w = 13 + i, z = 0.55, n = Math.ceil(dt / 0.012), e = dt / n;
@@ -176,24 +180,30 @@ export function createAnimator() {
 
   /** Feet on the ground stay where they touched, whatever the body does. */
   function pin(dt, F) {
-    const inv = quat.inv(F.q), swap = K.mx * K.mz < 0; let tread = null;
+    const inv = quat.inv(F.q), swap = K.mx * K.mz < 0; let tread = null; M.step = M.next || [null, null]; M.next = [null, null];
     // Shown rolling on the spot (the trick book): the ground slides by under him instead.
     if (M.F) { const go = mul(K.S.vel || [0, 0, 0], dt); if (len(go) > 0.5 * dt && len(sub(F.p, M.F.p)) < 0.2 * len(go)) tread = [go[0], 0, go[2]]; }
     for (let i = 0; i < 2; i++) {
-      const f = C.foot[i], heel = K.pins[swap ? 1 - i : i]; let n = M.pins[i];
+      const f = C.foot[i], heel = K.pins[swap ? 1 - i : i]; let n = M.pins[i]; if (heel === null) M.next[i] = f.w > 0 ? null : add(F.p, rot(F.q, add(f.free.p, rot(f.free.q, [0, -ANKLE, BALL]))));
       if (heel === null) { if (n) { M.pins[i] = null; blend.letGo(i, n.p, n.v, n.q); f.free.p = n.p.slice(); f.free.q = n.q.slice(); } continue; }
       if (n && tread) n.at = sub(n.at, tread);
       if (f.w > 0) continue;
       const q0 = f.free.q, z = rot(q0, [0, 0, 1]);
       if (!n) { // take the spot under the ball of the foot, as the foot is now
         const ball = add(f.free.p, rot(q0, [0, -ANKLE, BALL])); ball[1] = 0;
-        n = M.pins[i] = { at: add(F.p, rot(F.q, ball)), face: qm(F.q, quat.y(Math.atan2(z[0], z[2]))), t: 0, y0: f.free.p[1], tilt: Math.asin(clamp(-z[1], -1, 1)), v: [0, 0, 0], p: f.free.p, q: q0 };
+        n = M.pins[i] = { at: add(F.p, rot(F.q, ball)), face: qm(F.q, quat.y(Math.atan2(z[0], z[2]))), t: 0, y0: f.free.p[1], tilt: Math.asin(clamp(-z[1], -1, 1)), v: [0, 0, 0], p: f.free.p, q: q0, o: [0, 0, 0], ov: [0, 0, 0] };
+        if (M.step && M.step[i]) { const v = mul(sub(n.at, M.step[i]), 1 / dt), l = Math.hypot(v[0], v[2]), c = l > 7 ? 7 / l : 1; if (l < 20) n.ov = [v[0] * c, 0, v[2] * c]; } // it comes down moving: a short slide, not a dead stop
       }
+      if (n.t > 0) { const w = 30, e = Math.exp(-w * dt); for (const j of [0, 2]) { const u = n.ov[j] + w * n.o[j]; n.o[j] = (n.o[j] + u * dt) * e; n.ov[j] = (n.ov[j] - u * w * dt) * e; } }
       n.t += dt;
-      const ball = rot(inv, sub(n.at, F.p)), k = smooth(0, 0.06, n.t), q = qm(qm(inv, n.face), quat.x(heel * RAD * k + n.tilt * (1 - k)));
-      const p = add(ball, rot(q, [0, ANKLE, -BALL])); p[1] += (1 - k) * Math.max(0, n.y0 - p[1]);
+      const ball = rot(inv, sub(add(n.at, n.o), F.p)), k = smooth(0, 0.06, n.t), q = qm(qm(inv, n.face), quat.x(heel * RAD * k + n.tilt * (1 - k)));
+      let p = add(ball, rot(q, [0, ANKLE, -BALL])); p[1] += (1 - k) * Math.max(0, n.y0 - p[1]);
+      // The spot goes along with him before the leg is stretched out dead straight.
+      const top = add(C.hips.p, rot(C.hips.q, OFFSET[i ? B.thighR : B.thighL])), d = sub(p, top), l = len(d), far = LEG * 0.95;
+      if (l > far) { const m = mul(d, -(l - far) / l); m[1] = 0; p = add(p, m); n.at = add(n.at, rot(F.q, m)); }
       n.v = mul(sub(p, n.p), 1 / dt); n.p = p; n.q = q; f.free.p = p.slice(); f.free.q = q; f.plant = 1; f.toe = heel * k;
     }
+    for (let i = 0; i < 2; i++) C.foot[i].toe = M.toes[i] += (C.foot[i].toe - M.toes[i]) * (1 - Math.exp(-32 * dt)); // toes bend, they do not click
   }
 
   /** After a fall: the whole body eases from the pose it lay in to the pose it should have. */

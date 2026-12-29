@@ -8,7 +8,7 @@ local function smooth(a, b, x) x = math.clamp((x - a) / (b - a), 0, 1); return x
 
 function Sounds.new(G)
   local me, S, group = { on = true }, G.S, Instance.new("SoundGroup"); group.Name, group.Volume, group.Parent = "Skating", 0.9, SoundService
-  -- Music: the game's own quiet tracks (tools/music.mjs), one after another, in a new order each time.
+  -- Music: the game's own quiet tracks (tools/music.py), one after another, in a new order each time.
   local band = Instance.new("SoundGroup"); band.Name, band.Volume, band.Parent = "Music", 1, SoundService
   local tracks, playing, wants, started = {}, 0, true, false
   for _, id in Ids.music or {} do local s = Instance.new("Sound"); s.SoundId, s.SoundGroup, s.Volume, s.Looped = "rbxassetid://" .. id, band, 0.32, #Ids.music == 1; s.Parent = band; table.insert(tracks, s) end

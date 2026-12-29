@@ -80,9 +80,12 @@ const PUSH = track([
   [1, { ...FORWARD, bfOn: 1 }],
 ]);
 const Q = {};
+const SWING = (PUSH(0.295, {}).bpZ - PUSH(0.285, {}).bpZ) / 0.01; // how fast the foot comes forward at the end
 export function pushing(P, K) {
   const { t, dur } = K.S.push, s = clamp(t / (dur || 0.9));
   PUSH(s, Q);
+  // Just before it lands the foot already swings back with the ground, so that it is not stopped dead.
+  const wait = (0.295 - s) * (dur || 0.9), T = 0.13; if (wait > 0 && wait < T) Q.bpZ += (0.8 * K.speed + SWING / (dur || 0.9)) * wait * (1 - wait / T) ** 2 * K.ct;
   const in0 = smooth(0, 0.10, s) * (1 - smooth(0.93, 1, s)), v = K.speed;
   mix(P, Q, in0, P); // the ends run into the riding stance he is really in
   P.bfOn = s > 0.075 && s < 0.90 ? 0 : 1; P.ffOn = 1;

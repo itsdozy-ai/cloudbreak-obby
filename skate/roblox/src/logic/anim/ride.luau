@@ -12,7 +12,7 @@ local mix = _t2.mix
 local nudge = _t2.nudge
 local toward = _t2.toward
 local track = _t2.track
-local landing, rolling, carve, wobble, pushing, braking, powerslide, dropping, walling, FORWARD, BACKWARD, STILL, CROUCH, TUCK, FAST, TOE, HEEL, LANDED, PUSH, Q
+local landing, rolling, carve, wobble, pushing, braking, powerslide, dropping, walling, FORWARD, BACKWARD, STILL, CROUCH, TUCK, FAST, TOE, HEEL, LANDED, PUSH, Q, SWING
 landing = function(land) if (not (land and land ~= 0 and land ~= "") or (land.t > 1.4)) then return 0
 end
 local v = clamp(math.abs((if J.T(land.v) then land.v else 0)), 0.3, 8)
@@ -91,6 +91,10 @@ local t = _t3.t
 local dur = _t3.dur
 local s = clamp((t / (if (dur and dur ~= 0 and dur ~= "") then dur else 0.9)))
 PUSH(s, Q)
+local wait = ((0.295 - s) * (if (dur and dur ~= 0 and dur ~= "") then dur else 0.9))
+local T = 0.13
+if ((wait > 0) and (wait < T)) then Q.bpZ = (Q.bpZ + (((((0.8 * K.speed) + (SWING / (if (dur and dur ~= 0 and dur ~= "") then dur else 0.9))) * wait) * ((1 - (wait / T)) ^ 2)) * K.ct))
+end
 local in0 = (smooth(0, 0.1, s) * (1 - smooth(0.93, 1, s)))
 local v = K.speed
 mix(P, Q, in0, P)
@@ -149,4 +153,5 @@ HEEL = {hipH = -0.12, chFwd = 7, hipFwd = 12, hipX = 0.03, fFwd = 0.16, bFwd = 0
 LANDED = {hipFwd = 26, chFwd = 34, fOut = 0.12, bOut = 0.12, fUp = 0.05, bUp = 0.05, fFwd = 0.06, bFwd = 0.04, lkDown = 8}
 PUSH = track({[0] = {[0] = 0, {}}, {[0] = 0.14, {ffYaw = -24, ffZ = 0.135, hipYaw = -48, chYaw = -30, chFwd = 27, hipFwd = 18, hipH = 0.755, hipX = 0, hipZ = 0.07, bfOn = 0, bpX = -0.04, bpY = 0.3, bpZ = -0.2, bpYaw = -50, bpDown = 12, fFwd = 0.22, bFwd = 0.02, lkYaw = -3, ffKnee = 0}}, {[0] = 0.3, {ffYaw = -10, hipYaw = -26, chYaw = -10, chFwd = 34, hipFwd = 24, hipH = 0.665, hipX = -0.055, hipZ = 0.09, bpX = -0.205, bpY = 0.092, bpZ = 0.26, bpYaw = -12, bpDown = -6, fFwd = 0.33, fUp = -0.31, fOut = 0.17, bFwd = -0.2, bUp = -0.4, bOut = 0.2}}, {[0] = 0.46, {hipH = 0.685, hipZ = 0.11, chFwd = 37, bpZ = -0.1, bpDown = 0, fFwd = 0.12, bFwd = 0.1, fUp = -0.4, bUp = -0.42}}, {[0] = 0.61, {hipH = 0.745, hipZ = 0.13, chFwd = 38, hipFwd = 30, hipYaw = -34, chYaw = -22, bpZ = -0.52, bpY = 0.15, bpDown = 38, bpX = -0.19, fFwd = -0.16, fOut = 0.25, fUp = -0.34, bFwd = 0.33, bUp = -0.27, bOut = 0.16}}, {[0] = 0.74, {hipH = 0.785, hipZ = 0.11, chFwd = 34, bpX = -0.13, bpY = 0.33, bpZ = -0.6, bpDown = 48, bpYaw = -28, bFwd = 0.27, ffYaw = -16}}, {[0] = 0.88, {hipH = 0.8, hipZ = 0.05, hipYaw = -60, chYaw = -42, chFwd = 28, hipFwd = 20, hipX = -0.01, ffYaw = -46, bpX = 0.03, bpY = 0.27, bpZ = -0.3, bpYaw = -74, bpDown = 10, fFwd = 0.04, fUp = -0.33, bFwd = 0.14, bUp = -0.33}}, {[0] = 1, J.assign({}, FORWARD, {bfOn = 1})}})
 Q = {}
+SWING = ((PUSH(0.295, {}).bpZ - PUSH(0.285, {}).bpZ) / 0.01)
 return {FORWARD = FORWARD, BACKWARD = BACKWARD, CROUCH = CROUCH, landing = landing, rolling = rolling, carve = carve, wobble = wobble, pushing = pushing, braking = braking, powerslide = powerslide, dropping = dropping, walling = walling}

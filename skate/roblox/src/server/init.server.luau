@@ -10,11 +10,11 @@ local Maps = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Maps
 local function remote(class: string, name: string): any local r = Instance.new(class); r.Name = name; r.Parent = ReplicatedStorage; return r end
 local load, save, pose, others, boss = remote("RemoteFunction", "Load"), remote("RemoteEvent", "Save"), remote("UnreliableRemoteEvent", "Pose"), remote("UnreliableRemoteEvent", "Others"), remote("RemoteEvent", "Boss")
 
--- The first map, the boards and the skater at once, the other maps after that. Each player puts up the map they skate.
+-- Everything is fetched side by side, so that one slow map holds nobody up. Each player puts up the map they skate.
 local shelf = Instance.new("Folder"); shelf.Name = "Maps"; shelf.Parent = ReplicatedStorage
 task.spawn(Models.load, "boards", ReplicatedStorage, "Boards", "Boards")
 task.spawn(Models.load, "skater", ReplicatedStorage, "Skater", "Skater")
-task.spawn(function() for _, m in Maps do Models.load(m.id, shelf, m.id, "Map_" .. m.id) end end)
+for _, m in Maps do task.spawn(Models.load, m.id, shelf, m.id, "Map_" .. m.id) end
 
 -- ---------------------------------------------------------------- the owner of the game
 local bosses: { [Player]: boolean } = {}

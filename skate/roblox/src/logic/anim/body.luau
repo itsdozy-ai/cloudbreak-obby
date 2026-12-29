@@ -113,8 +113,7 @@ for i = 0, 1 do local d = rot(quat.inv(hq), sub(feet[i].p, add(hp, rot(hq, OFFSE
 local l = math.max(LEGMIN, len(d))
 local knee = math.acos(clamp(((((up * up) + (l * l)) - (low * low)) / ((2 * up) * l)), -1, 1))
 local a = (math.atan2(d[2], -(d[1])) + knee)
-if (a < 3.6) then fold = math.max(fold, (a - 2.15))
-end
+fold = math.max(fold, (if (a < 2.95) then (a - 2.15) else (3.75 - a)))
 end
 if (fold > 0) then local q = quat.x(-(math.min(0.75, (fold * 0.8))))
 hq = qm(hq, q)
@@ -153,7 +152,7 @@ local dir = mul(d, (1 / l))
 local lever = sub(j, hp)
 local ax = cross(lever, dir)
 local al = len(ax)
-if (al > 0.02) then local a = math.min(0.35, ((0.75 * over) / al))
+if (al > 0.02) then local a = math.min(0.35, (((0.75 * over) * al) / ((al * al) + 0.02)))
 local turn = quat.axis(mul(ax, (1 / al)), a)
 cq = qm(turn, cq)
 hq = qm(quat.slerp({[0] = 0, 0, 0, 1}, turn, 0.45), hq)
@@ -273,12 +272,22 @@ if (r[3] < 0) then r = {[0] = -(r[0]), -(r[1]), -(r[2]), -(r[3])}
 end
 local tw = nearTurn((2 * math.atan2((((r[0] * A.axis[0]) + (r[1] * A.axis[1])) + (r[2] * A.axis[2])), r[3])), (if J.T(h.way.tw) then h.way.tw else 0))
 local roll = clamp(tw, -1.9, 1.9)
+local most = (17 * dt)
+if (h.way.roll ~= nil) then roll = (h.way.roll + clamp((roll - h.way.roll), -most, most))
+end
+h.way.roll = roll
 h.way.tw = clamp(tw, -3.6, 3.6)
 Q[A.mid] = qm(fq, quat.axis(A.axis, (roll * 0.5)))
 local bend = quat.toVec(qm(quat.axis(A.axis, -tw), r))
 local bl = len(bend)
 if (bl > 1.25) then bend = mul(bend, (1.25 / bl))
 end
+if J.T(h.way.bend) then local d = sub(bend, h.way.bend)
+local l = len(d)
+if (l > most) then bend = add(h.way.bend, mul(d, (most / l)))
+end
+end
+h.way.bend = bend
 hdq = qm(fq, qm(quat.axis(A.axis, roll), quat.fromVec(bend)))
 Q[A["end"]] = hdq
 P[A.tip] = add(T["end"], rot(hdq, OFFSET[A.tip]))
