@@ -1153,27 +1153,30 @@ def armor(p, waist):
     p.fixed("Belt", "Body", *L.merge(gear), (18, 18, 21), crease=30)
 
 
+# Two big ones and a long thin one.
+def round_body(belly):
+    return {"stomach/stomach-pregnant": belly, "stomach/stomach-tone": -0.6, "torso/torso-scale-depth": 0.45 * belly, "torso/torso-scale-horiz": 0.45 * belly, "hip/hip-scale-horiz": 0.55 * belly, "hip/hip-scale-depth": 0.4 * belly,
+        "armslegs/@upperarm-fat": 1.0, "armslegs/@lowerarm-fat": 0.6, "armslegs/@upperleg-fat": 1.0, "armslegs/@lowerleg-fat": 0.5,
+        "head/head-fat": 0.9, "head/head-round": 0.5, "neck/neck-double": 1.0, "neck/neck-scale-horiz": 0.5, "neck/neck-scale-depth": 0.4, "cheek/@cheek-volume": 0.8}
+
+
 @cast
 def OfficerA():
-    def beard(s):
-        pass
-    return police("OfficerA", (222, 176, 148), dict(muscle=0.68, weight=0.55, height=0.68, age={"young": 0.6, "old": 0.4}, race={"caucasian": 1}),
-        {"chin/chin-prominent": 0.4, "head/head-square": 0.5, "nose/nose-hump": 0.3}, dict(base="middleage_lightskinned_male", hair=(74, 52, 36), mustache=1, stubble=0.18, brow=0.046, beard_color=(84, 58, 38), brow_color=(70, 48, 32), lips=(180, 112, 100)))
+    return police("OfficerA", (222, 176, 148), dict(muscle=0.45, weight=1.0, height=0.56, age={"young": 0.45, "old": 0.55}, race={"caucasian": 1}),
+        {**round_body(1.3), "nose/nose-hump": 0.3}, dict(base="middleage_lightskinned_male", hair=(74, 52, 36), mustache=1, stubble=0.18, brow=0.046, beard_color=(84, 58, 38), brow_color=(70, 48, 32), lips=(180, 112, 100)))
 
 
 @cast
 def OfficerB():
-    def bun(p):
-        v = L.merge([p.scalp.shell(lambda a, n, h: 0.03, 3, 0.1), ball(p.scalp.middle + [0, -0.12, p.scalp.v[p.scalp.hairy][:, 2].max() - p.scalp.middle[2] + 0.05], (0.24, 0.24, 0.17), 8, 12)])
-        p.hair(v, (36, 25, 23))
-    return police("OfficerB", (172, 118, 84), dict(gender="female", muscle=0.62, weight=0.52, height=0.62, race={"african": 0.45, "caucasian": 0.35, "asian": 0.2}),
-        {"mouth/mouth-scale-horiz": 0.2}, dict(base="young_lightskinned_female", hair=(34, 24, 22), brow=0.030, lips=(158, 78, 78)), bun)
+    return police("OfficerB", (172, 118, 84), dict(muscle=0.34, weight=0.1, height=1.0, age={"young": 0.8, "old": 0.2}, race={"african": 0.45, "caucasian": 0.4, "asian": 0.15}),
+        {"head/head-fat": -0.8, "head/head-oval": 0.5, "neck/neck-scale-vert": 0.9, "neck/neck-scale-horiz": -0.4, "chin/chin-prominent": 0.4, "nose/nose-hump": 0.4, "ears/@ear-scale": 0.7, "armslegs/@lowerleg-scale-vert": 0.4, "armslegs/@upperleg-scale-vert": 0.3},
+        dict(base="young_lightskinned_male", hair=(34, 24, 22), brow=0.036, mustache=0.35, stubble=0.12, lips=(150, 84, 78)))
 
 
 @cast
 def OfficerC():
-    return police("OfficerC", (206, 156, 122), dict(muscle=0.55, weight=0.86, height=0.55, age={"young": 0.5, "old": 0.5}, race={"caucasian": 0.7, "asian": 0.3}),
-        {"head/head-fat": 0.6, "neck/neck-double": 0.7, "head/head-round": 0.4}, dict(base="middleage_lightskinned_male", hair=(46, 40, 40), stubble=0.3, mustache=0.3, brow=0.05, brow_color=(44, 36, 34), lips=(172, 104, 94)))
+    return police("OfficerC", (206, 156, 122), dict(muscle=0.35, weight=1.0, height=0.42, age={"young": 0.5, "old": 0.5}, race={"caucasian": 0.7, "asian": 0.3}),
+        round_body(1.6), dict(base="middleage_lightskinned_male", hair=(46, 40, 40), stubble=0.3, mustache=0.3, brow=0.05, brow_color=(44, 36, 34), lips=(172, 104, 94)))
 
 
 # ---------------------------------------------------------------- the neighbor and the driver

@@ -6,7 +6,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
 # How many strands, pieces to a strand, how fat, and how much the hair under them puffs out.
-CURLY = {"Kyree": (190, 1, 1.75, 0), "Mike": (130, 1, 2.0, 0.045), "Raman": (62, 3, 1.85, 0.03), "Damari": (69, 3, 1.9, 0.02), "Neighbor": (80, 1, 2.1, 0.07), "OfficerB": (20, 1, 1.8, 0)}
+CURLY = {"Kyree": (190, 1, 1.75, 0), "Mike": (130, 1, 2.0, 0.045), "Raman": (62, 3, 1.85, 0.03), "Damari": (69, 3, 1.9, 0.02), "Neighbor": (80, 1, 2.1, 0.07)}
 # Hair that is one full shape already takes more eggs than the usual 7.
 FULL = {"Kyree": 18}
 
@@ -16,7 +16,7 @@ BEARDS = {
     "Kyree": {"lip": 0.62, "chin": 0.92}, "Damari": {"lip": 0.42, "chin": 0.30}, "Mike": {"lip": 0.75, "side": 0.6, "chin": 0.85},
     "Raman": {"lip": 0.9, "side": 0.35, "chin": 0.42}, "OfficerA": {"lip": 0.75, "tint": (96, 66, 44)}, "Driver": {"lip": 0.6, "chin": 0.6},
 }
-BROWS = {"Raman": 1.35, "Mike": 1.15, "OfficerB": 0.7, "Neighbor": 0.65}
+BROWS = {"Raman": 1.35, "Mike": 1.15, "Neighbor": 0.65}
 BROW_TINTS = {"OfficerA": (92, 64, 44), "OfficerC": (62, 50, 46)}
 
 
