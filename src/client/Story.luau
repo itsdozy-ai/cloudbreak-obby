@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 
 local Lines = require(ReplicatedStorage.Shared.Lines)
 local Body = require(script.Parent.Body)
+local Bust = require(script.Parent.Bust)
 local Chase = require(script.Parent.Chase)
 local Feedback = require(script.Parent.Feedback)
 local Figure = require(script.Parent.Figure)
@@ -175,6 +176,51 @@ local function level(x: number, z: number, near: number): Vector3
 	return Vector3.new(x, Track.ground(x, z, near), z)
 end
 
+-- What the bigger scenes, each in a module of its own, need from here.
+local hero: any = nil -- you, sitting with the others
+local kit: any = {
+	shot = shot, cut = cut, reveal = reveal, bring = bring, dismiss = dismiss, officers = officers, vehicle = vehicle, drive = drive, door = door,
+	-- A camera that works out where it is every frame.
+	watch = function(where: (t: number) -> CFrame, wide: number)
+		viewSince = os.clock()
+		lens = wide
+		view = where
+	end,
+	flash = function(i: number, car: Model)
+		flashing[i] = { red = car:FindFirstChild("Red") :: BasePart, blue = car:FindFirstChild("Blue") :: BasePart }
+	end,
+	-- A soft light from beside the camera, so faces show in the dark. nil puts it out.
+	fill = function(at: Vector3?, range: number?, power: number?)
+		local lamp = stage:FindFirstChild("Fill") :: Part?
+		if not at then
+			if lamp then
+				lamp:Destroy()
+			end
+			return
+		end
+		if not lamp then
+			local made = Instance.new("Part")
+			made.Name = "Fill"
+			made.Size, made.Transparency = Vector3.one, 1
+			made.Anchored, made.CanCollide, made.CanQuery, made.CastShadow = true, false, false, false
+			local light = Instance.new("PointLight")
+			light.Color, light.Shadows = Color3.fromRGB(214, 222, 255), false
+			light.Parent = made
+			made.Parent = stage
+			lamp = made
+		end
+		local glow = (lamp :: Part):FindFirstChildOfClass("PointLight") :: PointLight
+		glow.Range, glow.Brightness = range or 24, power or 1;
+		(lamp :: Part).CFrame = CFrame.new(at)
+	end,
+	friends = function(): { any }
+		return friends
+	end,
+	hero = function(): any
+		return hero
+	end,
+}
+
 ---------------------------------------------------------------- hanging out
 local function seatFriends()
 	for _, friend in friends do
@@ -242,8 +288,6 @@ local function hang(): string
 	return choice
 end
 
--- You, sitting with the others.
-local hero: any = nil
 local function seatYou()
 	if not hero then
 		hero = bring(Talk.you, Spades.seat(1), "sit")
@@ -387,58 +431,12 @@ local function snitch()
 		friend.move = "sit"
 	end
 	seatYou()
-	local you = hero
-	shot(look((gazebo * CFrame.new(4, 6.7, 13)).Position, (gazebo * CFrame.new(-0.6, 3.9, -2)).Position), look((gazebo * CFrame.new(2.6, 6.4, 11.6)).Position, (gazebo * CFrame.new(-0.4, 4, -2)).Position), 6, 50)
+	shot(look((gazebo * CFrame.new(-5.4, 6.3, 5.6)).Position, (gazebo * CFrame.new(0.5, 2.8, -0.5)).Position), look((gazebo * CFrame.new(-4.7, 6, 5)).Position, (gazebo * CFrame.new(0.5, 2.9, -0.5)).Position), 6, 54)
 	reveal()
 	Talk.scene(Lines.Notice)
 
-	-- Two cruisers pull up on the lake path, and three officers get out.
-	local cars = { vehicle("Cruiser"), vehicle("Cruiser") }
-	for i, car in cars do
-		flashing[i] = { red = car:FindFirstChild("Red") :: BasePart, blue = car:FindFirstChild("Blue") :: BasePart }
-	end
-	local near = gazebo.Position.Y
-	local road = { level(-417, -30, near), level(-416, -87, near), level(-411, -114, near), level(-405, -132, near) }
-	local function along(t: number): CFrame
-		local place = math.clamp(t, 0, 0.999) * (#road - 1)
-		local i = math.floor(place) + 1
-		local ahead = road[i + 1] - road[i]
-		local at = road[i]:Lerp(road[i + 1], place % 1)
-		return CFrame.lookAt(at, at + ahead) + Vector3.new(0, 0.3, 0)
-	end
-	Talk.ready(Lines.Police)
-	Feedback.play("Siren")
-	Hud.lights(0.45)
-	for _, one in { friends[1], friends[2], friends[3], you } do
-		one.at = one.at * CFrame.new(0, 0, 1.6)
-		one.move = "shock"
-	end
-	local stop = along(0.99)
-	shot(look((stop * CFrame.new(5, 3.4, -21)).Position, (stop * CFrame.new(0, 3, 16)).Position), look((stop * CFrame.new(3.4, 3, -17)).Position, (stop * CFrame.new(0, 3, 6)).Position), 2.6, 58)
-	local from = os.clock()
-	while os.clock() - from < 2.4 do
-		local t = 1 - (1 - (os.clock() - from) / 2.4) ^ 2
-		drive(cars[1], along(t * 0.99), t * 100)
-		drive(cars[2], along(t * 0.62), t * 62)
-		task.wait()
-	end
-	local cops = officers()
-	-- They line up beside the cars, facing the gazebo, one in front.
-	local edge = Vector3.new(gazebo.X - stop.X, 0, gazebo.Z - stop.Z).Unit
-	local line = look(stop.Position + edge * 9, stop.Position + edge * 20)
-	for i, cop in cops do
-		local at = line * CFrame.new(({ -5.5, 5.5, 0 })[i], 0, ({ 1, 1, -2.5 })[i])
-		local feet = level(at.X, at.Z, near)
-		cop.at = look(feet, Vector3.new(gazebo.X, feet.Y, gazebo.Z))
-		Feedback.play("Click")
-		task.wait(0.12)
-	end
-	local lead = cops[3].at
-	shot(look((lead * CFrame.new(-3.4, 3, -12)).Position, (lead * CFrame.new(0, 4.1, 3)).Position), look((lead * CFrame.new(3, 2.6, -10.4)).Position, (lead * CFrame.new(0, 4.2, 3)).Position), 5, 60)
-	Talk.scene({ Lines.Police[1] })
-	shot(look((gazebo * CFrame.new(5, 7, 15)).Position, (gazebo * CFrame.new(-0.4, 3.8, -1)).Position), look((gazebo * CFrame.new(4.4, 6.6, 13.4)).Position, (gazebo * CFrame.new(-0.4, 3.9, -1)).Position), 3, 50)
-	Talk.scene({ Lines.Police[2] })
 	cut()
+	local cops = Bust.play(kit)
 	leaveSeat()
 	return cops
 end
@@ -795,6 +793,7 @@ function Story.begin(root: Frame, playerGui: Instance, folder: any, escapedBefor
 	gazebo = CFrame.lookAt(floor, floor + (place:GetAttribute("Out") :: Vector3))
 	grade = Lighting:FindFirstChild("Grade") :: ColorCorrectionEffect
 	Spades.setup(gazebo, root, stage)
+	kit.stage, kit.gazebo = stage, gazebo
 
 	local seat = Instance.new("Part")
 	seat.Name = "YourSeat"

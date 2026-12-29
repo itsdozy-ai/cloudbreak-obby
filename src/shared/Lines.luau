@@ -74,8 +74,13 @@ Lines.Notice = {
 } :: { Line }
 Lines.Police = {
 	{ "Officer", "Police! Lake's closed! Stay right there!" },
-	{ "2", "The ride is out front! Go, go, go!" },
 } :: { Line }
+Lines.Freeze = {
+	{ "3", "Nobody move. Maybe they just want to play." },
+	{ "1", "They sent three cars, bro! Three whole cars!" },
+} :: { Line }
+Lines.Charge = { { "Officer", "They're about to run! Get 'em!" } } :: { Line }
+Lines.Scatter = { { "2", "Go, go, go! The ride is out front!" } } :: { Line }
 
 -- During the run.
 Lines.Run = {
@@ -89,6 +94,15 @@ Lines.Run = {
 	Clean = { "Shook 'em!", "They falling back!" },
 	Goose = { "Not the goose again!", "Goose! Goose!" },
 } :: { [string]: { string } }
+-- When Kyree goes down on the hill: as him, and with him up ahead of you.
+Lines.Slip = {
+	{ "Officer", "Ooh! You okay, kid?" },
+	{ "Kyree", "I'm good! I'm good! Nobody saw that!" },
+} :: { Line }
+Lines.SlipFriend = {
+	{ "Kyree", "Whoa, whoa, whoa!" },
+	{ "Kyree", "I'm good! I'm good! Nobody saw that!" },
+} :: { Line }
 Lines.Chasing = { "Stop right there!", "We just want to talk!", "Hey! Slow down!", "I am too old for this!", "Which one of you has the cards?" }
 
 Lines.GetIn = {

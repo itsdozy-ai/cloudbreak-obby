@@ -244,6 +244,27 @@ return function(placePath: string, saves)
 		return hits
 	end)
 
+	local heights
+	local function land(x, z)
+		if not heights then
+			local source = game:GetService("ServerScriptService").Server.Land.Source
+			heights = { left = tonumber(source:match("Left=(%-?%d+)")), top = tonumber(source:match("Top=(%-?%d+)")), lines = {} }
+			local from = source:find("Heights=", 1, true)
+			local to = source:find("Covers=", 1, true)
+			for line in source:sub(from, to):gmatch('"([^"]*)"') do table.insert(heights.lines, line) end
+		end
+		local function digit(line, i) local n = string.byte(line, i) return n > 92 and n - 36 or n - 35 end
+		local function at(i, j)
+			local line = heights.lines[j + 1]
+			if not line or i < 0 or i * 2 + 2 > #line then return nil end
+			return (digit(line, i * 2 + 1) * 90 + digit(line, i * 2 + 2)) / 20 - 40
+		end
+		local a, b = (x - heights.left) / 8, (z - heights.top) / 8
+		local i, j = math.floor(a), math.floor(b)
+		local u, v = a - i, b - j
+		local p, q, r, w = at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)
+		return p and q and r and w and (p * (1 - u) + q * u) * (1 - v) + (r * (1 - u) + w * u) * v or nil
+	end
 	-- A ray against solid parts, treating every shape as its box.
 	local solids
 	method("WorldRoot", "Raycast", function(_, origin, direction, params)
@@ -273,6 +294,16 @@ return function(placePath: string, saves)
 					end
 				end
 				if near <= far and (not best or near < best.near) then best = { near = near, Instance = s.part, Position = origin + direction * near } end
+			end
+		end
+		-- The land itself, from the survey the server shapes it from.
+		if direction.Y < 0 and math.abs(direction.X) + math.abs(direction.Z) < 0.01 then
+			for _, root in params.FilterDescendantsInstances do
+				if root.ClassName == "Terrain" then
+					local high = land(origin.X, origin.Z)
+					local near = high and (origin.Y - high) / -direction.Y
+					if near and near >= 0 and near <= 1 and (not best or near < best.near) then best = { near = near, Instance = root, Position = Vector3.new(origin.X, high, origin.Z) } end
+				end
 			end
 		end
 		return best

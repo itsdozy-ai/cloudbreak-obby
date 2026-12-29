@@ -104,6 +104,18 @@ local function fan(seat: number, count: number)
 	end
 end
 
+-- Gives everybody at the table so many cards to hold, for a scene.
+function Table.hold(count: number)
+	for seat = 1, 4 do
+		if figures[seat] and count > 0 then
+			fan(seat, count)
+			figures[seat].move = "cards"
+		else
+			clearFan(seat)
+		end
+	end
+end
+
 local function slide(part: BasePart, to: CFrame, seconds: number, gone: boolean?)
 	table.insert(moving, { part = part, to = to, seconds = seconds, from = part.CFrame, since = os.clock(), gone = gone })
 end

@@ -116,6 +116,33 @@ do -- the player walking about, as they would see it
 end
 local prompt
 for _, d in E.workspace.Stage:GetDescendants() do if d:IsA("ProximityPrompt") then prompt = d end end
+-- Only the police turning up: one still a second.
+local function bust()
+	for _ = 1, 240 do E.step(0.25) if E.workspace.Stage:FindFirstChild("Cruiser") then break end end
+	for i = 1, 40 do
+		dump("bust" .. i)
+		for _ = 1, 10 do E.step(0.1) if E.workspace.Stage:FindFirstChild("Chase") then return end end
+	end
+end
+-- Only Kyree going down on the hill, as him or (with "slip2") as somebody else.
+if process.args[4] == "slip" or process.args[4] == "slip2" then
+	if process.args[4] == "slip2" then E.client("Story").recast("Mike") E.step(1) end
+	E.client("Table").play = function() return "leave" end
+	_G.glide = true
+	E.event(prompt, "Triggered"):Fire()
+	for _ = 1, 900 do E.step(0.05) if E.played[#E.played] == "Slip" then break end end
+	for i = 1, 16 do dump("slip" .. i); E.step(0.19) end
+	E.step(1.5); dump("slip17")
+	print("warnings", #E.warnings) for i = 1, math.min(8, #E.warnings) do print(E.warnings[i]) end
+	return
+end
+if process.args[4] == "bust" then
+	E.client("Table").play = function() return "interrupted" end
+	E.event(prompt, "Triggered"):Fire()
+	bust()
+	print("warnings", #E.warnings) for i = 1, math.min(8, #E.warnings) do print(E.warnings[i]) end
+	return
+end
 E.event(prompt, "Triggered"):Fire(); E.step(5); dump("snack1"); E.step(3.6); dump("snack2")
 for _ = 1, 60 do if find("Spades").Visible then break end E.step(0.5) end
 E.step(1.5); dump("deal")
@@ -146,7 +173,5 @@ click(button("Pull up a seat", "Play the whole story"))
 E.step(1.2); E.step(2); dump("window")
 for _ = 1, 80 do E.step(0.25) if not E.workspace.Stage:FindFirstChild("Window") then break end end
 E.step(1.5); dump("notice")
-for _ = 1, 80 do E.step(0.1) if E.workspace.Stage:FindFirstChild("Cruiser") then break end end
-E.step(1.2); dump("cars"); E.step(2.4); dump("cops"); E.step(4); dump("cops2")
-E.step(6)
+bust()
 print("warnings", #E.warnings) for i = 1, math.min(8, #E.warnings) do print(E.warnings[i]) end
