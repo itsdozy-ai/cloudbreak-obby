@@ -88,10 +88,9 @@ local function fan(seat: number, count: number)
 		return
 	end
 	for i = 1, count do
-		local card = Cards.part(nil, figure.model)
-		card.Size = Vector3.new(0.62, 0.88, 0.02)
-		local spread = (i - (count + 1) / 2) * 0.13
-		figure:add(card, "ForeL", CFrame.new((figure.pivot.HandL :: Vector3) + Vector3.new(0.06, -0.34, -0.2)) * Cards.Flat * CFrame.Angles(-0.25, 0, spread) * CFrame.new(0, 0.5, i * 0.014))
+		local card = Cards.part(nil, figure.model, 0.36)
+		local spread = (i - (count + 1) / 2) * 0.1
+		figure:add(card, "ForeL", CFrame.new((figure.pivot.HandL :: Vector3) + Vector3.new(0.06, -0.34, -0.2)) * Cards.Flat * CFrame.Angles(-0.25, 0, spread) * CFrame.new(0, 0.3, i * 0.008))
 		fans[seat][i] = card
 	end
 end
@@ -199,25 +198,26 @@ UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
 	end
 end)
 
+local CARD = 92 -- how wide each of them is, in pixels
 -- Your cards along the bottom. Ones you cannot play now are dimmed.
 local function drawHand(round: Spades.Round, playable: boolean)
 	clear(handRow)
 	local hand = round.hands[1]
 	local allowed = if playable then Spades.legal(round, 1) else {}
-	local step = math.min(90, 1070 / math.max(1, #hand - 1))
-	local left = 595 - (step * (#hand - 1) + 116) / 2
+	local step = math.min(76, 1070 / math.max(1, #hand - 1))
+	local left = 595 - (step * (#hand - 1) + CARD) / 2
 	local suggested: TextButton? = nil
 	for i, card in hand do
 		local can = table.find(allowed, card) ~= nil
 		local face = Ui.create("Frame", { Name = "Face", Size = UDim2.fromScale(1, 1), BackgroundColor3 = if can or not playable then Color3.fromRGB(250, 250, 246) else Color3.fromRGB(150, 152, 164) }, { Ui.corner(5) })
 		local made = button(handRow, {
 			Name = "Card" .. card,
-			Position = UDim2.fromOffset(left + (i - 1) * step, 24),
-			Size = UDim2.fromOffset(116, 158),
+			Position = UDim2.fromOffset(left + (i - 1) * step, 182 - CARD * Cards.Tall),
+			Size = UDim2.fromOffset(CARD, CARD * Cards.Tall),
 			BackgroundTransparency = 1,
 			Selectable = can,
 		}, card, face)
-		Cards.face(face, card, 116)
+		Cards.face(face, card, CARD)
 		if can and not suggested then
 			suggested = made
 		end
@@ -239,7 +239,7 @@ local function throw(round: Spades.Round, seat: number, card: number)
 	local led = round.trick[round.leader]
 	Spades.play(round, seat, card)
 	Feedback.play("Card")
-	local part = Cards.part(card, holder)
+	local part = Cards.part(card, holder, 0.52)
 	part.CFrame = Table.seat(seat) * CFrame.new(0, TOP + 1.4, -1.2) * CFrame.Angles(0.5, 0, 0) * Cards.Flat
 	slide(part, spot(seat), 0.28)
 	table.insert(down, part)

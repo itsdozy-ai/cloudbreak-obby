@@ -442,7 +442,7 @@ function Chase.prepare(cast: People, parent: Instance)
 	obstacles, spots = Obstacles.lay(turns, folder)
 	cards = {}
 	for i, spot in spots do
-		local part = Cards.part((i * 23 - 1) % 52 + 1, folder, true) -- every card of the deck once
+		local part = Cards.part((i * 23 - 1) % 52 + 1, folder, 0.68, true) -- every card of the deck once
 		part.Name = "LooseCard"
 		local base = Track.at(Track.run, spot.at, spot.lane * C.Lane) * CFrame.new(0, 2.2 + spot.up, 0)
 		part.CFrame = base * CFrame.Angles(math.rad(-12), 0, 0)

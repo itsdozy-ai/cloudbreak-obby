@@ -81,7 +81,7 @@ local function dump(name)
 		end
 	end
 	for _, p in E.workspace:GetDescendants() do
-		if p:IsA("BasePart") and p.ClassName ~= "Terrain" and p.Transparency < 1 then
+		if p:IsA("BasePart") and p.ClassName ~= "Terrain" and (p.Transparency < 1 or p:FindFirstChildOfClass("SurfaceGui")) then
 			local away = p.CFrame.Position - at
 			local reach = p.Size.Magnitude / 2
 			if away.Magnitude - reach < 230 and away:Dot(look) + reach > 0 and unseen(p) ~= 1 then

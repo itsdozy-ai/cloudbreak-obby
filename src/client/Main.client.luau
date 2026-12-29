@@ -84,9 +84,9 @@ local Models = ReplicatedStorage:FindFirstChild("Models")
 setting("Music", "Music")
 setting("Voices", "Voices")
 setting("Vibration", "Controller rumble")
-menu:text("Map: Overture Maps, OpenStreetMap contributors, USGS. Motion capture: mocap.cs.cmu.edu.", 20, nil, Ui.Muted)
+menu:text("Map: Overture Maps, OpenStreetMap contributors, USGS. Motion capture: Carnegie Mellon University.", 20, nil, Ui.Muted)
 if Models and Models:FindFirstChild("SuvRide") then
-	menu:text("Cars and street things: Nate Koenig, Ian Chen, Cole Biesemeyer (CC BY 3.0), changed.", 20, nil, Ui.Muted)
+	menu:text("Cars and street things: Nate Koenig, Ian Chen, Cole Biesemeyer, from the Gazebo models (Creative Commons Attribution 3.0), changed. Music: APM Music. Sounds: Pro Sound Effects.", 20, nil, Ui.Muted)
 end
 
 local menuButton = Ui.create("TextButton", { Name = "Menu", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(150, 52), BackgroundColor3 = Ui.Ink, BackgroundTransparency = 0.2, Text = "Menu", TextSize = 25, TextColor3 = Ui.Pale, FontFace = Ui.Body, Selectable = false, Parent = root }, { Ui.corner(6) })
