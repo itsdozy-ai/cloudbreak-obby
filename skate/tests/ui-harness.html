@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Dozy Skate, interface test</title><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><link rel="stylesheet" href="../css/game.css"></head>
+<body><canvas id="view"></canvas><div id="ui"></div>
+<script type="module">
+// The interface over a painted stand-in for the park, with a pretend skater. window.T is for the test scripts.
+import { createBus } from '../js/core/bus.js'; import { createRules } from '../js/rules/index.js'; import { createInput, createUi } from '../js/ui/index.js';
+const q = new URLSearchParams(location.search), c = document.getElementById('view'), g = c.getContext('2d');
+const paint = () => { c.width = innerWidth; c.height = innerHeight; const w = c.width, h = c.height, s = g.createLinearGradient(0, 0, 0, h * .5); s.addColorStop(0, '#7fa6c4'); s.addColorStop(1, '#f0cfa0'); g.fillStyle = s; g.fillRect(0, 0, w, h); g.fillStyle = '#5b6d4c'; for (let i = 0; i < 30; i++) { g.beginPath(); g.arc(i * w / 28, h * .45, h * .07 + (i * 37 % 20), 0, 7); g.fill(); } const f = g.createLinearGradient(0, h * .45, 0, h); f.addColorStop(0, '#c7bca8'); f.addColorStop(1, '#8f877a'); g.fillStyle = f; g.fillRect(0, h * .45, w, h); g.fillStyle = '#a79c89'; g.beginPath(); g.moveTo(0, h * .75); g.quadraticCurveTo(w * .3, h * .55, w * .34, h * .47); g.lineTo(0, h * .47); g.fill(); g.strokeStyle = '#b7332a'; g.lineWidth = 5; g.beginPath(); g.moveTo(w * .55, h * .62); g.lineTo(w * .95, h * .7); g.stroke(); g.fillStyle = '#2b2a28'; g.fillRect(w / 2 - 9, h * .5, 18, h * .16); g.beginPath(); g.arc(w / 2, h * .48, 10, 0, 7); g.fill(); }; paint(); addEventListener('resize', paint);
+let park = null; try { const P = await import('../js/park/index.js'); if (!q.has('nopark')) { park = P.buildPark(); if (!park.parkMap) park.parkMap = P.parkMap; } } catch (e) { console.log('no park yet:', e.message); }
+if (q.has('fresh')) localStorage.clear();
+const bus = createBus(), rules = createRules({ bus, park: null, store: q.has('keep') ? null : { getItem: () => null, setItem() {} } }), root = document.getElementById('ui'), log = [], heard = []; bus.on('*', (d, n) => heard.push(n));
+const input = createInput(root), S = { mode: 'ride', speed: 5, pos: park?.spawns?.[0]?.pos || [0, 0, 0], rot: [0, 0, 0, 1], vel: [0, 0, 5], travel: 1, pop: -1, stance: 'regular', board: 'feet', ground: { slope: 0, vert: false }, air: null, trick: null, balance: 0, special: 0 };
+const U = createUi({ root, bus, rules, input, park, onAction: a => { log.push(a); } }), T = window.T = { bus, rules, input, U, S, log, heard, frames: [], I: null, live: true, tick: null };
+let b = performance.now(); const loop = n => { const dt = Math.min(.05, (n - b) / 1000); b = n; const I = input.update(dt); T.I = I; T.tick?.(dt, I); U.update(S, dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+bus.on('ui', () => {}); T.ready = true;
+</script></body></html>

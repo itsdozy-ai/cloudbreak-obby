@@ -1,0 +1,37 @@
+<!doctype html><meta charset=utf-8><title>Skating, without the menus</title>
+<body style="margin:0;background:#222;overflow:hidden;font:14px monospace;color:#fff"><canvas id=c style="width:100vw;height:100vh;display:block"></canvas><div id=t style="position:fixed;left:8px;top:8px;white-space:pre;text-shadow:0 1px 2px #000"></div>
+<script type=module>
+// The sim, camera, ragdoll and animation in the real park, for looking at the motion only.
+// Keys: arrows, space ollie, Z flip, X grab, C grind, E board, Q nollie, V camera, R back. ?spawn=6 ?live=0 (stepped by tools/sim-shots.mjs)
+import { createEngine } from '../js/engine/index.js'; import { loadSkater, createSkater } from '../js/skater/index.js'; import { newPose } from '../js/core/rig.js';
+import { buildPark } from '../js/park/index.js'; import { createWorld, createSim, createCamera } from '../js/sim/index.js'; import { createRagdoll, createLooseBoard } from '../js/sim/ragdoll.js';
+import { createAnimator } from '../js/anim/index.js'; import { createRules } from '../js/rules/index.js'; import { createBus } from '../js/core/bus.js'; import { v3 } from '../js/core/math.js';
+const q = new URLSearchParams(location.search), E = createEngine(document.getElementById('c'), { quality: q.get('q') || 'low' }), P = buildPark(), bus = createBus();
+const mats = {}; for (const [n, m] of Object.entries(P.materials)) { const { name, ...o } = m; mats[n] = E.material(o); }
+for (const c of P.chunks) E.add(E.mesh(c), mats[c.material], { castShadow: c.castShadow !== false });
+for (const i of P.instances) E.add(E.mesh(i.mesh), mats[i.material], { instances: i.matrices, castShadow: false });
+if (P.light) { if (P.light.sun) E.sun(P.light.sun); if (P.light.sky) E.sky(P.light.sky); if (P.light.fog) E.fog(P.light.fog); }
+const W = createWorld(P.solid, P.edges), G = createRules({ bus }), sim = createSim({ world: W, spawns: P.spawns, bus, rules: G, bounds: P.bounds }), S = sim.state, cam = createCamera({ world: W }), A = createAnimator(), sk = createSkater(E, await loadSkater('../assets/'));
+const R = createRagdoll({ world: W, bus }), LB = createLooseBoard({ world: W, bus }); let pose = newPose(), prev = newPose(), falling = false, time = 0;
+bus.on('respawn', () => { falling = false; cam.reset(S); });
+const copy = (a, b) => { for (let i = 0; i < a.p.length; i++) { b.p[i] = [...a.p[i]]; b.q[i] = [...a.q[i]]; } b.board.p = [...a.board.p]; b.board.q = [...a.board.q]; };
+/** One frame in the order the game needs. */
+function frame(I, dt, draw = true) {
+  sim.advance(I, cam.yaw, dt);
+  if (S.mode === 'bail' && !falling) { falling = true; R.start(pose, S.bail.vel, S.bail.spin, { cause: S.bail.cause, knee: S.bail.knee, prev, dt }); LB.start(pose.board.p, pose.board.q, S.bail.vel, [2, 1, 3]); }
+  if (falling && S.mode === 'bail') { R.step(dt); LB.step(dt); sim.track(R.root); copy(pose, prev); R.pose(pose); pose.board.p = [...LB.p]; pose.board.q = [...LB.q]; if (R.settled) { sim.getup(R.lying); } }
+  if (S.mode !== 'bail') { if (falling) { falling = false; A.from(pose); } copy(pose, prev); const o = A.update(S, dt); copy(o, pose); }
+  G.update(S, dt); cam.aspect = innerWidth / innerHeight; const c = cam.update(S, I, dt, pose); time += dt;
+  sk.setPose(pose, dt, S.speed * S.travel * dt * (S.mode === 'ride' ? 1 : 0)); if (draw) { E.resize(); E.render(c, dt, time); }
+  document.getElementById('t').textContent = `${S.time.toFixed(2)} ${S.mode} ${S.speed.toFixed(1)} m/s ${S.trick ? S.trick.def.name : S.hold ? S.hold.def.name : S.grind ? S.grind.def.name : ''} ${S.air ? S.air.height.toFixed(1) + ' m ' + S.air.body.toFixed(0) : ''}`;
+}
+const names = ['ollie', 'flip', 'grab', 'grind', 'board', 'stanceKey', 'special', 'camera', 'respawn'], was = {};
+function input(k) { const I = { x: 0, y: 0, cx: 0, cy: 0, pressed: {}, released: {}, ...k }; for (const n of names) { I[n] = !!I[n]; I.pressed[n] = I[n] && !was[n]; I.released[n] = !I[n] && !!was[n]; was[n] = I[n]; } I.dir = Math.hypot(I.x, I.y) < 0.4 ? 0 : (Math.round(Math.atan2(I.x, I.y) / (Math.PI / 4)) + 8) % 8 + 1; return I; }
+sim.respawn(+q.get('spawn') || 0); cam.reset(S);
+Object.assign(window, { sim, S, E, G, W, P, frame, input, place(p, yaw = 0, v = 0) { sim.m.spawns = [{ pos: p, yaw }]; sim.respawn(0); sim.m.v = v; } });
+if (q.get('live') !== '0') {
+  const down = {}; addEventListener('keydown', e => { down[e.code] = 1; e.preventDefault(); }); addEventListener('keyup', e => { down[e.code] = 0; }); let t0 = performance.now();
+  const go = t => { const d = Math.min(0.05, (t - t0) / 1000); t0 = t; const D = c => down[c] || 0; frame(input({ x: D('ArrowRight') - D('ArrowLeft'), y: D('ArrowUp') - D('ArrowDown'), ollie: D('Space'), flip: D('KeyZ'), grab: D('KeyX'), grind: D('KeyC'), board: D('KeyE'), stanceKey: D('KeyQ'), special: D('ShiftLeft'), camera: D('KeyV'), respawn: D('KeyR') }), Math.max(d, 0.001)); requestAnimationFrame(go); }; requestAnimationFrame(go);
+}
+window.ready = 1;
+</script>
