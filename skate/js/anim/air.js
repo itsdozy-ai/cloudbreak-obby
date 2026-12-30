@@ -14,7 +14,7 @@ export function flying(P, K) {
   mix(AIR, AIR, 1, P);
   // Knees: driven straight by the pop, pulled up to the chest, let down again to meet the ground.
   const tuck = lerp(0.68, pop ? 0.49 : 0.56, big), t1 = Math.min(0.42 * T, 0.30);
-  const start = pop ? 0.60 + 0.16 * smooth(0, 0.07, t) : 0.66;
+  const start = pop ? 0.60 + 0.16 * smooth(0, 0.10, t) : 0.66;
   P.hipH = lerp(lerp(start, tuck, smooth(pop ? 0.05 : 0, t1, t)), 0.74, smooth(Math.max(0.50, 1 - 0.42 / T), 0.985, u));
   const k = smooth(0.74, 0.46, P.hipH);
   P.hipFwd = 14 + 22 * k; P.chFwd = 16 + 24 * k;

@@ -15,11 +15,12 @@ const TOE = { hipH: -0.09, chFwd: 10, hipFwd: 8, fUp: 0.20, fOut: 0.10, bUp: 0.1
 const HEEL = { hipH: -0.12, chFwd: 7, hipFwd: 12, hipX: 0.03, fFwd: 0.16, bFwd: 0.18, fUp: 0.16, bUp: 0.14, chYaw: 16 };
 const LANDED = { hipFwd: 26, chFwd: 34, fOut: 0.12, bOut: 0.12, fUp: 0.05, bUp: 0.05, fFwd: 0.06, bFwd: 0.04, lkDown: 8 };
 
-/** How deep the knees are after touching down: falls on at the landing speed, stops, comes back up. */
+/** How deep the knees are after touching down: gives softly, stops, comes back up. */
 export function landing(land) {
   if (!land || land.t > 1.4) return 0;
-  const v = clamp(Math.abs(land.v || 0), 0.3, 8), depth = Math.min(0.40, 0.035 + 0.075 * v), t1 = 1.57 * depth / v;
-  return depth * (land.t < t1 ? Math.sin(Math.PI / 2 * land.t / t1) : 1 - smooth(0, 0.30 + depth, land.t - t1));
+  // The speed of the fall itself is kept by his body (kick, in index.js): this starts softly, or it would count twice.
+  const v = clamp(Math.abs(land.v || 0), 0.3, 8), depth = Math.min(0.40, 0.035 + 0.075 * v), t1 = 2.67 * depth / v;
+  return depth * (land.t < t1 ? smooth(0, t1, land.t) : 1 - smooth(0, 0.30 + depth, land.t - t1));
 }
 
 export function rolling(P, K) {

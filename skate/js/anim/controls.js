@@ -5,13 +5,13 @@ import { quat } from '../core/math.js';
 import { REST, B } from '../core/rig.js';
 
 const spot = p => ({ p: [...p], q: [0, 0, 0, 1] });
-const limb = p => ({ free: spot(p), held: spot([0, 0.2, 0]), on: 0, w: 0 });
+const limb = p => ({ free: spot(p), held: spot([0, 0.2, 0]), on: 0, w: 0, grip: 0 });
 /** foot/hand: [left, right]. free: place in the rider's frame. held: place on the board. on: 1 = held to the board. */
 export function newControls() {
   return {
     hips: spot(REST[0]), chest: [0, 0, 0, 1], head: [0, 0, 0, 1], board: spot([0, 0, 0]),
     whole: spot([0, 0, 0]), // the rider and the board turned over as one piece (handplants, McTwists): first turned by q, then moved by p
-    foot: [B.footL, B.footR].map(i => ({ ...limb(REST[i]), knee: 0, toe: 0, way: {} })),
+    foot: [B.footL, B.footR].map(i => ({ ...limb(REST[i]), knee: 0, toe: 0, hang: 0, way: {} })),
     hand: [B.handL, B.handR].map(i => ({ ...limb(REST[i]), elbow: 0, twist: 30, flex: 0, curl: 25, turn: 0, plant: 0, way: { keep: true } })), // turn: 1 = free.q counts, 0 = the hand just follows the forearm
   };
 }

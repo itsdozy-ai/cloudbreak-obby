@@ -59,7 +59,7 @@ function fade(o, v, w, dt, max) {
 }
 
 const ease = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
-const limb = () => ({ fp: new Place(), bp: new Place(), fq: new Turn(), hp: new Place(), hq: new Turn(), w: 0, nums: null, go: null });
+const limb = () => ({ fp: new Place(), bp: new Place(), fq: new Turn(), hp: new Place(), hq: new Turn(), w: 0, on: false, at: null, aq: null, av: null, cq: null, nums: null, go: null });
 export class Blend {
   constructor() { this.reset(); }
   reset() { this.whole = new Place(); this.wholeQ = new Turn(); this.hips = new Place(); this.hipsQ = new Turn(); this.chest = new Turn(); this.head = new Turn(); this.board = new Place(); this.boardQ = new Turn(); this.foot = [limb(), limb()]; this.hand = [limb(), limb()]; this.first = true; }
@@ -79,18 +79,40 @@ export class Blend {
     for (let i = 0; i < 2; i++) for (const [l, s, foot] of [[C.foot[i], this.foot[i], true], [C.hand[i], this.hand[i], false]]) {
       const lw = foot ? w * 1.2 : w * 0.85;
       // A free hand hangs from the body: it is smoothed as seen from the chest, so that it goes round him and not through him. One that presses on the ground is not.
-      const near = foot ? null : s.bp.step(rot(c0, sub(l.free.p, h0)), dt, cut, a * 0.5, lw);
-      l.free.p = s.fp.step(l.free.p, dt, cut, a, lw, foot ? null : kick); l.free.q = s.fq.step(l.free.q, dt, cut, b, lw);
       if (s.w <= 0) { s.hp.raw = null; s.hq.raw = null; s.hp.o = [0, 0, 0]; s.hp.ov = [0, 0, 0]; s.hp.v = [0, 0, 0]; s.hq.o = [0, 0, 0]; s.hq.ov = [0, 0, 0]; s.hq.v = [0, 0, 0]; }
       l.held.p = s.hp.step(l.held.p, dt, cut, a, lw); l.held.q = s.hq.step(l.held.q, dt, cut, b, lw);
-      const go = dt * (l.quick || (foot ? 11 : 6.5));
+      let go = dt * (l.quick || (foot ? 8 : 6.5)); const on = l.on > 0.5; let near, change = cut, turned = false;
+      if (foot) { // A foot has one path for all it does: it goes for its place on the board or for its place in the air, and what it was doing dies away.
+        if (on) { l.free.p = add(C.board.p, rot(C.board.q, l.held.p)); l.free.q = qm(C.board.q, l.held.q); }
+        turned = on !== s.on && !this.first; if (on !== s.on) { change = true; s.on = on; }
+        near = s.bp.step(rot(quat.inv(C.hips.q), sub(l.free.p, C.hips.p)), dt, change, a * 0.5, lw); // as seen from the hips, for when he was upside down (l.hang): the legs come round with them
+      } else near = s.bp.step(rot(c0, sub(l.free.p, h0)), dt, cut, a * 0.5, lw);
+      l.free.p = s.fp.step(l.free.p, dt, change, a, lw, foot ? null : kick); l.free.q = s.fq.step(l.free.q, dt, change, b, lw);
+      if (!foot) { // A hand that lets go starts from where it held on, with the speed it had there.
+        const at = s.at, q = s.aq; s.at = null;
+        if (s.w > 0 && on && !(l.plant > 0)) { const k = ease(s.w); s.at = v3.lerp(l.free.p, add(C.board.p, rot(C.board.q, l.held.p)), k); s.aq = quat.slerp(l.free.q, qm(C.board.q, l.held.q), k); s.av = at ? mul(sub(s.at, at), 1 / dt) : [0, 0, 0]; }
+        else if (!on && s.on && at) {
+          const un = quat.inv(C.chest), p = add(at, mul(s.av, dt)), to = rot(un, sub(p, C.hips.p));
+          s.fp.from(p, s.av); s.fq.from(q); s.bp.from(to, rot(un, s.av)); l.free.p = p; l.free.q = q; near = to; s.cq = qm(un, q);
+        }
+        if (!on && s.cq) { if (s.w > 0 && !(l.turn > 0)) l.free.q = qm(C.chest, s.cq); else s.cq = null; } // and turns no more than his arm does
+        s.on = on;
+      }
+      if (turned && on) { // One that stood on the ground goes round the edge of the board, on the side its toes point to, not up through it.
+        const back = quat.inv(C.board.q), at = rot(back, sub(l.free.p, C.board.p)), k = clamp((0.05 - at[1]) / 0.15);
+        if (k > 0 && rot(C.board.q, [0, 1, 0])[1] > 0.15) {
+          const out = at[0] + 0.2 * rot(back, rot(l.free.q, [0, 0, 1]))[0] < 0 ? -5.5 : 5.5, v = rot(C.board.q, [out * k, k, 0]);
+          s.fp.ov = add(s.fp.ov, v); s.bp.ov = add(s.bp.ov, rot(quat.inv(C.hips.q), v));
+        }
+      }
+      if (foot && on) go *= clamp(1.8 - len(s.fq.o), 0.1, 1); // a foot that has to turn over does that first
       if (this.first) s.w = l.on;
       s.w = clamp(l.on > s.w ? Math.min(l.on, s.w + go) : Math.max(l.on, s.w - go));
-      l.w = s.w;
+      l.grip = s.w; l.w = !on ? 0 : s.w; // lets go at once; grip: how much body and board still answer to it, less and less
       const N = foot ? ['knee', 'toe'] : ['elbow', 'twist', 'flex', 'curl', 'turn', 'plant'];
       if (!s.nums || this.first) { s.nums = N.map(n => l[n]); s.go = N.map(() => 0); }
-      else { const g = 24, e = Math.exp(-g * dt); for (let n = 0; n < N.length; n++) { const to = l[N[n]], x = s.nums[n] - to, u = s.go[n] + g * x; s.nums[n] = to + (x + u * dt) * e; s.go[n] = (s.go[n] - u * g * dt) * e; l[N[n]] = s.nums[n]; } }
-      if (near) { const k = ease(clamp(l.plant)); if (k < 1) { const p = add(C.hips.p, rot(C.chest, near)); l.free.p = k > 0 ? v3.lerp(p, l.free.p, k) : p; } }
+      else { for (let n = 0; n < N.length; n++) { const g = N[n] === 'plant' ? 13 : 24, e = Math.exp(-g * dt), to = l[N[n]], x = s.nums[n] - to, u = s.go[n] + g * x; s.nums[n] = to + (x + u * dt) * e; s.go[n] = (s.go[n] - u * g * dt) * e; l[N[n]] = s.nums[n]; } }
+      { const k = foot ? 1 - ease(clamp(l.hang)) : ease(clamp(l.plant)); if (k < 1) { const p = add(C.hips.p, rot(foot ? C.hips.q : C.chest, near)); l.free.p = k > 0 ? v3.lerp(p, l.free.p, k) : p; } }
     }
     this.first = false; this.turned = C.whole;
     // Everything into the rider's frame.

@@ -87,7 +87,7 @@ export function grabbing(P, K, tr) {
     if (k > 0.02) K.post(C => { C.hand[mv.hand === 'back' ? 1 : 0].on = 0; });
   }
   if (mv.boardOff || /one-foot|beni|madonna|judo/.test(name)) { // feet back on before the grab is let go
-    const give = smooth(0.70, 0.80, u); if (give > 0) { P.ffOn = u > 0.72 ? 1 : P.ffOn; P.bfOn = u > 0.72 ? 1 : P.bfOn; P.hipH = lerp(P.hipH, 0.56, give); P.bdX *= 1 - give; P.bdZ *= 1 - give; P.bdY = lerp(P.bdY, 0.05, give); if (!mv.roll) P.bdRoll *= 1 - give; P.bdNose *= 1 - give; } }
+    const give = smooth(0.62, 0.80, u); if (give > 0) { P.ffOn = u > 0.78 ? 1 : P.ffOn; P.bfOn = u > 0.78 ? 1 : P.bfOn; P.hipH = lerp(P.hipH, 0.56, give); P.chFwd = lerp(P.chFwd, Math.max(P.chFwd, 22), give); P.bdX *= 1 - give; P.bdZ *= 1 - give; P.bdY = lerp(P.bdY, 0.05, give); if (!mv.roll) P.bdRoll *= 1 - give; P.bdNose *= 1 - give; } }
 }
 
 /** Saran wrap: the front leg goes round the nose while the hands pass it from one to the other. */

@@ -1,6 +1,6 @@
 // Things that are held: manuals, stalls on the lip, handplants, freestyle stances. Each fills the figure for the moment t.
 import { v3, quat, clamp, smooth, lerp, TAU } from '../core/math.js';
-import { fig, mix, toward, nudge, facing, over } from './figure.js';
+import { fig, mix, toward, nudge, facing, over, tip } from './figure.js';
 import { RAD, handTurn, deckTop, DECK } from './deck.js';
 import { seat, balancing, feetUnder, onBoard, REST_ON } from './seat.js';
 import { hold } from './grabs.js';
@@ -30,16 +30,18 @@ const DECKLEAN = { hipH: 0.60, hipFwd: 22, chFwd: 26 };
 
 // --- upside down
 /** A handplant: a tucked, grabbing air with one arm stretched overhead, turned over so that this hand stands on the coping. */
-function planted(P, K, t, { hand = 1, edge = 'toe', where = 0, both = false, part = {}, turn = 0, tilt = 0, in: from = 0.42, through, arm = [0.03, 0.525, 0.06] }) {
+function planted(P, K, t, { hand = 1, edge = 'toe', where = 0, both = false, part = {}, turn = 0, tilt = 0, stand = 0.6, in: from = 0.42, through, arm = [0.03, 0.525, 0.06] }) {
   const up = smooth(0, from, t), other = 1 - hand;
-  set(P, { hipH: 0.60, hipFwd: 10, chFwd: 16, chYaw: -76, chSide: hand ? -8 : 8, hipYaw: -86, bal: 0.1, bdY: 0.05, ffZ: 0.18, bfZ: -0.24, ffKnee: 14, bfKnee: 14, lkYaw: -84, lkDown: -34, ...part });
+  set(P, { hipH: 0.50, hipFwd: 44, chFwd: 64, chYaw: -76, chSide: hand ? -8 : 8, hipYaw: -86, bal: 0.35, arm: 0.1, bdY: 0.05, ffZ: 0.18, bfZ: -0.24, ffKnee: 14, bfKnee: 14, lkYaw: -84, lkDown: -34, ...part });
   const o = hand ? 'b' : 'f'; const r = v3.lerp([0.24, 0.26, 0.26], arm, up); P[o + 'Out'] = r[0]; P[o + 'Up'] = r[1]; P[o + 'Fwd'] = r[2]; P[o + 'Elb'] = 0.5 * up; // reaching down in front first, overhead once he is upside down
   if (!both) hold(K, other, edge, where, { open: 0.45, inside: through === 'between-legs' });
   else { const q = hand ? 'f' : 'b'; P[q + 'Out'] = r[0]; P[q + 'Up'] = r[1]; P[q + 'Fwd'] = r[2]; P[q + 'Elb'] = 0.5 * up; }
   K.rate = 13;
   K.post(C => {
-    const a = lerp(-70, -178 + tilt, up) * RAD, q = quat.mul(quat.y(turn * RAD), quat.x(a));
-    const palm = both ? v3.lerp(C.hand[0].free.p, C.hand[1].free.p, 0.5) : C.hand[hand].free.p.slice(), at = [0, 0.05, 0.02];
+    const a = lerp(-70, -178 + tilt, up) * RAD, palm = both ? v3.lerp(C.hand[0].free.p, C.hand[1].free.p, 0.5) : C.hand[hand].free.p.slice(), at = [0, 0.05, 0.02];
+    // Curled up as he is, his weight still has to be over the hand.
+    const h = quat.rot(quat.x(a), v3.sub(C.hips.p, palm)); tip(C, quat.z(-Math.atan2(h[0], Math.max(0.2, h[1])) * stand * up), palm);
+    const q = quat.mul(quat.y(turn * RAD), quat.x(a));
     over(C, q, palm, at); const back = quat.inv(q); // the planted hand is given as it is once all is turned over
     for (const i of both ? [0, 1] : [hand]) {
       const h = C.hand[i]; h.free.p = [both ? (i ? 1 : -1) * 0.2 : 0, 0.045, 0.02]; h.free.p = both ? v3.add(at, quat.rot(quat.y(turn * RAD), [0, 0, i ? 0.21 : -0.21])) : at.slice();
@@ -188,17 +190,17 @@ export const HOLDS = {
   // handplants
   invert: (P, K, t) => planted(P, K, t, { turn: K.plantTurn(t), edge: 'toe', where: 0 }),
   'frontside-invert': (P, K, t) => planted(P, K, t, { hand: 0, turn: K.plantTurn(t), edge: 'toe', where: 0 }),
-  'andrecht-invert': (P, K, t) => planted(P, K, t, { turn: K.plantTurn(t), edge: 'heel', where: 0.2, tilt: 10, part: { hipFwd: -14, chFwd: -8, bdRoll: 34, bdX: 0.14, bdY: 0.12, hipH: 0.62 } }),
-  eggplant: (P, K, t) => planted(P, K, t, { hand: 0, turn: K.plantTurn(t), edge: 'toe', where: -0.05, part: { chFwd: 26 } }),
-  'one-foot-eggplant': (P, K, t) => { planted(P, K, t, { hand: 0, turn: K.plantTurn(t), edge: 'toe', where: -0.05, part: { chFwd: 26, ffOn: t < 0.35 ? 1 : 0, fpX: -0.06, fpY: 0.03, fpZ: 0.55, fpYaw: -50, fpDown: 36 } }); },
+  'andrecht-invert': (P, K, t) => planted(P, K, t, { turn: K.plantTurn(t), edge: 'heel', where: 0.2, tilt: 10, part: { hipFwd: -14, chFwd: -8, bdRoll: 60, bdX: 0.30, bdY: 0.26, hipH: 0.62, bal: 0.25, arm: 0.5 } }),
+  eggplant: (P, K, t) => planted(P, K, t, { hand: 0, turn: K.plantTurn(t), edge: 'toe', where: -0.05, part: { chFwd: 70 } }),
+  'one-foot-eggplant': (P, K, t) => { planted(P, K, t, { hand: 0, turn: K.plantTurn(t), edge: 'toe', where: -0.05, part: { chFwd: 70, ffOn: t < 0.35 ? 1 : 0, fpX: -0.06, fpY: 0.03, fpZ: 0.55, fpYaw: -50, fpDown: 36 } }); },
   'gymnast-plant': (P, K, t) => planted(P, K, t, { both: true, turn: K.plantTurn(t), part: { hipH: 0.80, hipFwd: 2, chFwd: 0, chYaw: -84, chSide: 0, ffZ: 0.14, bfZ: -0.18 } }),
-  'layback-air': (P, K, t) => planted(P, K, t, { turn: K.lipSign * (90 + 20 * smooth(0, 1, t)), edge: 'toe', where: 0, tilt: 58, arm: [0.46, 0.02, -0.12], part: { chFwd: 6, hipFwd: 4 } }),
-  'tuck-knee-invert': (P, K, t) => planted(P, K, t, { turn: K.plantTurn(t), edge: 'toe', where: 0.05, part: { hipFwd: -10, chFwd: 0, bdRoll: 40, bdX: 0.18, bdY: 0.14, ffKnee: -20, bfKnee: -26 } }),
-  sadplant: (P, K, t) => planted(P, K, t, { turn: K.plantTurn(t), edge: 'toe', where: 0, part: { bdNose: -26, hipZ: -0.13, hipH: 0.64, ffKnee: 0 } }),
-  'happy-plant': (P, K, t) => planted(P, K, t, { turn: K.plantTurn(t), edge: 'toe', where: 0, part: { bdNose: 26, hipZ: 0.13, hipH: 0.64, bfKnee: 0 } }),
+  'layback-air': (P, K, t) => planted(P, K, t, { turn: K.lipSign * (90 + 20 * smooth(0, 1, t)), edge: 'toe', where: 0, tilt: 58, stand: 0, arm: [0.46, 0.02, -0.12], part: { hipH: 0.46, chFwd: 62, hipFwd: 40, arm: 0.5 } }),
+  'tuck-knee-invert': (P, K, t) => planted(P, K, t, { turn: K.plantTurn(t), edge: 'toe', where: 0.05, part: { hipFwd: 40, chFwd: 64, bdRoll: 14, bdX: 0.03, bdY: 0.05, hipH: 0.54, ffKnee: -20, bfKnee: -26 } }),
+  sadplant: (P, K, t) => planted(P, K, t, { turn: K.plantTurn(t), edge: 'toe', where: 0, part: { bdNose: -26, hipZ: -0.13, hipH: 0.55, ffKnee: 0 } }),
+  'happy-plant': (P, K, t) => planted(P, K, t, { turn: K.plantTurn(t), edge: 'toe', where: 0.3, part: { bdNose: 26, hipZ: 0.10, hipH: 0.55, bfKnee: 0 } }),
   'smith-vert': (P, K, t) => planted(P, K, t, { turn: K.plantTurn(t) + 50, edge: 'toe', where: 0.1, part: { bdYaw: 30, bdNose: -14, hipZ: -0.06 } }),
   'one-foot-invert': (P, K, t) => planted(P, K, t, { turn: K.plantTurn(t), edge: 'toe', where: -0.1, part: { ffOn: t < 0.35 ? 1 : 0, fpX: -0.05, fpY: 0.0, fpZ: 0.52, fpYaw: -50, fpDown: 40 } }),
-  'miller-flip': (P, K, t) => planted(P, K, t, { hand: 0, turn: K.plantTurn(t), edge: 'toe', where: 0, part: { chFwd: 22 } }),
+  'miller-flip': (P, K, t) => planted(P, K, t, { hand: 0, turn: K.plantTurn(t), edge: 'toe', where: 0, part: { chFwd: 68 } }),
 
   // one foot on the coping, board held in the air
   'frontside-footplant': (P, K, t) => copingFoot(P, K, t, 'toe', 0.1, {}),
@@ -212,7 +214,7 @@ function copingFoot(P, K, t, edge, where, part) {
   set(P, { hipH: 0.80, hipFwd: 22, chFwd: 34, chYaw: -62, chSide: 6, hipZ: 0.10, bdY: 0.34, bdZ: 0.26, bdNose: 8, bfOn: 0, ffZ: 0.12, fUp: 0.12, fOut: 0.42, ffKnee: 14, ...part });
   P.twist = K.lipSign * 100 * u; P.pivY = 0;
   hold(K, 1, edge, where);
-  K.post(C => { const f = C.foot[1]; f.free.p = [0.0, 0.09, 0.0]; f.free.q = quat.y((P.twist - 80) * RAD); f.plant = 1; });
+  K.post(C => { const f = C.foot[1]; f.free.p = [-0.26 * Math.sin(Math.PI * clamp(t / 0.34)), 0.09, 0.0]; f.free.q = quat.y((P.twist - 80) * RAD); f.plant = 1; });
 }
 /** Turns the board about a point on its own line (z), so the wheels it stands on stay put. */
 function swing(P, z) { const a = P.bdYaw * RAD; P.bdX += -Math.sin(a) * z; P.bdZ += z - Math.cos(a) * z; }
