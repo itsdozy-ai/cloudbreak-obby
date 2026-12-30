@@ -140,7 +140,7 @@ local function arrive() busy = false; local l = later; later = nil; if l and l[1
 function travel(id, p, yaw, back)
   if busy or not Place.find(id) then return end busy = true; local m, was, up = Place.find(id), map, false; curtain(m.name, m.about); controls.drop(); sounds.quiet(1); task.wait(); from = os.clock()
   for who, o in others do if o.body then o.body.gone() end others[who] = { at = o.at, seen = o.seen } end
-  local ok, problem = pcall(function() local new = Place.read(id, pause); table.clear(park); for k, v in new do park[k] = v end park.solid.pause = nil; G.setPark(park); map, settings.map = id, id; spell(); up = Place.show(id, park, pause) end)
+  local ok, problem = pcall(function() local new = Place.read(id, pause); table.clear(park); for k, v in new do park[k] = v end G.setPark(park); map, settings.map = id, id; spell(); up = Place.show(id, park, pause) end)
   if not ok then warn("Skate:", problem) end
   if not up then screen.say(m.name .. " did not load", nil, 3); if not back and was ~= id then busy = false; return travel(was, nil, nil, true) end end
   if p then G.sim.place(p, yaw or 0); G.cam.reset(S) else spawn_(park.start) end keep(); arrive()

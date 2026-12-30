@@ -2,27 +2,32 @@
 --!optimize 2
 -- Made by tools/to-luau.mjs from js/core/math.js. Change that file, not this one.
 local J = require(script.Parent.Parent.js)
-local v3, quat
+local function J_hypot3(a, b, c) return math.sqrt(a * a + b * b + c * c) end
+local function J_hypot4(a, b, c, d) return math.sqrt(a * a + b * b + c * c + d * d) end
+local function J_either(a, b) if a and a ~= 0 and a ~= "" and a == a then return a end return b end
+local function J_under(v) return math.ceil(v) - 1 end
 local PI = math.pi
 local TAU = (PI * 2)
-local clamp = function(x, a, b) if a == nil then a = 0 end
+local function clamp(x, a, b) if a == nil then a = 0 end
 if b == nil then b = 1 end
 return (if (x < a) then a else (if (x > b) then b else x)) end
-local lerp = function(a, b, t) return (a + ((b - a) * t)) end
-local smooth = function(a, b, x) local t = clamp(((x - a) / (b - a)))
+local function lerp(a, b, t) return (a + ((b - a) * t)) end
+local function smooth(a, b, x) local t = clamp(((x - a) / (b - a)))
 return ((t * t) * (3 - (2 * t))) end
-local damp = function(a, b, rate, dt) return (b + ((a - b) * math.exp((-rate * dt)))) end
-local wrapAngle = function(a) a = math.fmod((a + PI), TAU)
+local function damp(a, b, rate, dt) return (b + ((a - b) * math.exp((-rate * dt)))) end
+local function wrapAngle(a) a = math.fmod((a + PI), TAU)
 return (if (a < 0) then (a + PI) else (a - PI)) end
-local rng = function(seed) return function() seed = J.int((seed + 1831565813))
+local function rng(seed) return function() seed = J.int((seed + 1831565813))
 local t = J.imul(J.bxor(seed, J.shr(seed, 15)), J.bor(1, seed))
 t = J.bxor((t + J.imul(J.bxor(t, J.shr(t, 7)), J.bor(61, t))), t)
 return (J.shr(J.bxor(t, J.shr(t, 14)), 0) / 4294967296) end end
-v3 = {add = function(a, b) return {[0] = (a[0] + b[0]), (a[1] + b[1]), (a[2] + b[2])} end, sub = function(a, b) return {[0] = (a[0] - b[0]), (a[1] - b[1]), (a[2] - b[2])} end, mul = function(a, s) return {[0] = (a[0] * s), (a[1] * s), (a[2] * s)} end, mad = function(a, b, s) return {[0] = (a[0] + (b[0] * s)), (a[1] + (b[1] * s)), (a[2] + (b[2] * s))} end, dot = function(a, b) return (((a[0] * b[0]) + (a[1] * b[1])) + (a[2] * b[2])) end, cross = function(a, b) return {[0] = ((a[1] * b[2]) - (a[2] * b[1])), ((a[2] * b[0]) - (a[0] * b[2])), ((a[0] * b[1]) - (a[1] * b[0]))} end, len = function(a) return J.hypot(a[0], a[1], a[2]) end, dist = function(a, b) return J.hypot((a[0] - b[0]), (a[1] - b[1]), (a[2] - b[2])) end, norm = function(a) local l = J.hypot(a[0], a[1], a[2])
+local v3
+v3 = {add = function(a, b) return {[0] = (a[0] + b[0]), (a[1] + b[1]), (a[2] + b[2])} end, sub = function(a, b) return {[0] = (a[0] - b[0]), (a[1] - b[1]), (a[2] - b[2])} end, mul = function(a, s) return {[0] = (a[0] * s), (a[1] * s), (a[2] * s)} end, mad = function(a, b, s) return {[0] = (a[0] + (b[0] * s)), (a[1] + (b[1] * s)), (a[2] + (b[2] * s))} end, dot = function(a, b) return (((a[0] * b[0]) + (a[1] * b[1])) + (a[2] * b[2])) end, cross = function(a, b) return {[0] = ((a[1] * b[2]) - (a[2] * b[1])), ((a[2] * b[0]) - (a[0] * b[2])), ((a[0] * b[1]) - (a[1] * b[0]))} end, len = function(a) return J_hypot3(a[0], a[1], a[2]) end, dist = function(a, b) return J_hypot3((a[0] - b[0]), (a[1] - b[1]), (a[2] - b[2])) end, norm = function(a) local l = J_hypot3(a[0], a[1], a[2])
 return (if (l > 1e-9) then {[0] = (a[0] / l), (a[1] / l), (a[2] / l)} else {[0] = 0, 0, 0}) end, lerp = function(a, b, t) return {[0] = (a[0] + ((b[0] - a[0]) * t)), (a[1] + ((b[1] - a[1]) * t)), (a[2] + ((b[2] - a[2]) * t))} end, flat = function(a, n) local d = v3.dot(a, n)
 return {[0] = (a[0] - (n[0] * d)), (a[1] - (n[1] * d)), (a[2] - (n[2] * d))} end}
+local quat
 quat = {id = function() return {[0] = 0, 0, 0, 1} end, axis = function(a, r) local s = math.sin((r / 2))
-return {[0] = (a[0] * s), (a[1] * s), (a[2] * s), (math.cos((r / 2)))} end, x = function(r) return {[0] = math.sin((r / 2)), 0, 0, (math.cos((r / 2)))} end, y = function(r) return {[0] = 0, math.sin((r / 2)), 0, (math.cos((r / 2)))} end, z = function(r) return {[0] = 0, 0, math.sin((r / 2)), (math.cos((r / 2)))} end, mul = function(a, b) return {[0] = ((((a[3] * b[0]) + (a[0] * b[3])) + (a[1] * b[2])) - (a[2] * b[1])), ((((a[3] * b[1]) - (a[0] * b[2])) + (a[1] * b[3])) + (a[2] * b[0])), ((((a[3] * b[2]) + (a[0] * b[1])) - (a[1] * b[0])) + (a[2] * b[3])), ((((a[3] * b[3]) - (a[0] * b[0])) - (a[1] * b[1])) - (a[2] * b[2]))} end, inv = function(q) return {[0] = -(q[0]), -(q[1]), -(q[2]), q[3]} end, norm = function(q) local l = J.either(J.hypot(q[0], q[1], q[2], q[3]), 1)
+return {[0] = (a[0] * s), (a[1] * s), (a[2] * s), (math.cos((r / 2)))} end, x = function(r) return {[0] = math.sin((r / 2)), 0, 0, (math.cos((r / 2)))} end, y = function(r) return {[0] = 0, math.sin((r / 2)), 0, (math.cos((r / 2)))} end, z = function(r) return {[0] = 0, 0, math.sin((r / 2)), (math.cos((r / 2)))} end, mul = function(a, b) return {[0] = ((((a[3] * b[0]) + (a[0] * b[3])) + (a[1] * b[2])) - (a[2] * b[1])), ((((a[3] * b[1]) - (a[0] * b[2])) + (a[1] * b[3])) + (a[2] * b[0])), ((((a[3] * b[2]) + (a[0] * b[1])) - (a[1] * b[0])) + (a[2] * b[3])), ((((a[3] * b[3]) - (a[0] * b[0])) - (a[1] * b[1])) - (a[2] * b[2]))} end, inv = function(q) return {[0] = -(q[0]), -(q[1]), -(q[2]), q[3]} end, norm = function(q) local l = J_either(J_hypot4(q[0], q[1], q[2], q[3]), 1)
 return {[0] = (q[0] / l), (q[1] / l), (q[2] / l), (q[3] / l)} end, rot = function(q, v) local x, y, z, w = q[0], q[1], q[2], q[3]
 local a = (2 * ((y * v[2]) - (z * v[1])))
 local b = (2 * ((z * v[0]) - (x * v[2])))
@@ -44,8 +49,7 @@ if (d < -0.999999) then local n = v3.norm((if (math.abs(a[0]) < 0.9) then v3.cro
 return {[0] = n[0], n[1], n[2], 0}
 end
 local c = v3.cross(a, b)
-return quat.norm({[0] = c[0], c[1], c[2], (1 + d)}) end, basis = function(x, y, z) local s
-local t = ((x[0] + y[1]) + z[2])
+return quat.norm({[0] = c[0], c[1], c[2], (1 + d)}) end, basis = function(x, y, z) local t = ((x[0] + y[1]) + z[2])
 if (t > 0) then local s = (math.sqrt((t + 1)) * 2)
 return {[0] = ((y[2] - z[1]) / s), ((z[0] - x[2]) / s), ((x[1] - y[0]) / s), (s / 4)}
 end
@@ -55,12 +59,12 @@ end
 if (y[1] > z[2]) then local s = (math.sqrt((((1 + y[1]) - x[0]) - z[2])) * 2)
 return {[0] = ((y[0] + x[1]) / s), (s / 4), ((z[1] + y[2]) / s), ((z[0] - x[2]) / s)}
 end
-s = (math.sqrt((((1 + z[2]) - x[0]) - y[1])) * 2)
+local s = (math.sqrt((((1 + z[2]) - x[0]) - y[1])) * 2)
 return {[0] = ((z[0] + x[2]) / s), ((z[1] + y[2]) / s), (s / 4), ((x[1] - y[0]) / s)} end, look = function(fwd, up) local y = v3.norm(up)
 local x = v3.norm(v3.cross(y, fwd))
 return quat.basis(x, y, v3.cross(x, y)) end, toVec = function(q) if (q[3] < 0) then q = {[0] = -(q[0]), -(q[1]), -(q[2]), -(q[3])}
 end
-local s = J.hypot(q[0], q[1], q[2])
+local s = J_hypot3(q[0], q[1], q[2])
 if (s < 1e-9) then return {[0] = 0, 0, 0}
 end
 local a = ((2 * math.atan2(s, q[3])) / s)
