@@ -28,7 +28,7 @@ local ahead = _t2.ahead
 local _t3 = require(script.Parent.Parent.links)("sim/air")
 local _t4 = require(script.Parent.Parent.links)("sim/edges")
 local _t5 = require(script.Parent.Parent.links)("sim/foot")
-local axle, flies, stand, settle, ride, push, buttons, taps, special, pop, lipAhead, atLip, dropIn, faceAt, faceUnder, startDrop, follow, hopUp, ahead2, against, body, joints, startManual, holdManual, endHold, startStance, holdStance, secondFoot, startRevert, footplant, dot, cross, norm, flat, mad, turnAlong, facing, touches
+local axle, flies, stand, settle, clearWay, ride, push, buttons, taps, special, pop, lipAhead, atLip, dropIn, faceAt, faceUnder, startDrop, follow, hopUp, ahead2, against, body, joints, startManual, holdManual, endHold, startStance, holdStance, secondFoot, startRevert, footplant, dot, cross, norm, flat, mad, turnAlong, facing, touches
 axle = function(m, x, y, z, n, up, down) local W = m.W
 local h = W.hit
 if not J.T(W.cast((x + (n[0] * up)), (y + (n[1] * up)), (z + (n[2] * up)), -(n[0]), -(n[1]), -(n[2]), (up + down))) then return nil
@@ -112,6 +112,11 @@ m.q = q
 m.mat = on.mat
 S.ground = {n = n, mat = on.mat, slope = math.acos(clamp(n[1], -1, 1)), vert = false, wall = false}
 return true end
+clearWay = function(m, d, far) local t = far
+for _, h in J.each({[0] = 0.3, 0.55, 1}) do if J.T(m.W.cast(m.p[0], (m.p[1] + h), m.p[2], d[0], d[1], d[2], t)) then t = m.W.hit.t
+end
+end
+return t end
 ride = function(m, I, dt) local brake, press, pull, hold, a, timed, wall, manual, stance
 local S = m.S
 local T = m.T
@@ -153,10 +158,11 @@ if (J.T(m.away) and (y < 0)) then y = big
 end
 if (((((m.v < 0.3) and (y > 0.3)) and not (busy and busy ~= 0 and busy ~= "")) and J.T(m.W.cast((m.p[0] + (m.n[0] * 0.1)), (m.p[1] + (m.n[1] * 0.1)), (m.p[2] + (m.n[2] * 0.1)), m.dir[0], m.dir[1], m.dir[2], (T.board.reach + 0.12)))) and (dot({[0] = m.W.hit.fx, m.W.hit.fy, m.W.hit.fz}, m.n) < 0.6)) then m.blocked = true
 end
+if (((y > 0.3) and not (busy and busy ~= 0 and busy ~= "")) and ((S.time - (if J.T(m.bumpT) then m.bumpT else -9)) < 0.8)) then m.blocked = true
+end
 m.blockT = (if (m.v > 0.9) then 0 else (if (J.T(m.blocked) and (m.v < 0.4)) then ((if J.T(m.blockT) then m.blockT else 0) + dt) else math.max(0, ((if J.T(m.blockT) then m.blockT else 0) - (dt * 0.4)))))
 m.blocked = false
-if ((((m.blockT > 0.3) and not J.T(m.turnAway)) and not (busy and busy ~= 0 and busy ~= "")) and (level and level ~= 0 and level ~= "")) then local see = function(a) local d = turnAbout(m.dir, m.n, a)
-return (if J.T(m.W.cast(m.p[0], (m.p[1] + 0.3), m.p[2], d[0], d[1], d[2], 6)) then m.W.hit.t else 6) end
+if ((((m.blockT > 0.3) and not J.T(m.turnAway)) and not (busy and busy ~= 0 and busy ~= "")) and (level and level ~= 0 and level ~= "")) then local see = function(a) return clearWay(m, turnAbout(m.dir, m.n, a), 6) end
 local s = (if J.T(I.x) then -(math.sign(I.x)) else (if ((see(1.2) + see(1.8)) > (see(-1.2) + see(-1.8))) then 1 else -1))
 m.turnAway = {t = 0, s = s}
 m.blockT = 0
@@ -165,8 +171,8 @@ if J.T(m.turnAway) then local q = m.turnAway
 q.t = (q.t + dt)
 pivot = 0
 if not J.T(q.free) then pivot = (q.s * 3.4)
-local h = m.W.cast(m.p[0], (m.p[1] + 0.3), m.p[2], m.dir[0], m.dir[1], m.dir[2], 1.5)
-if ((not (h and h ~= 0 and h ~= "") and (q.t > 0.25)) or (q.t > 1.6)) then q.free = q.t
+if (((clearWay(m, m.dir, 1.5) >= 1.5) and (q.t > 0.25)) or (q.t > 1.6)) then q.free = q.t
+m.bumpT = -9
 end
 end
 if (((busy and busy ~= 0 and busy ~= "") or (J.T(q.free) and (q.t > (q.free + 1.6)))) or (big < 0.2)) then m.turnAway = nil
@@ -649,7 +655,8 @@ local vel = mad(v3.mul(m.dir, m.v), f, into)
 local v = v3.len(vel)
 if (into > 1.2) then m.bus.emit("boardHit", {v = into, pos = J.join(J.list(m.p)), mat = m.mat})
 end
-if (v < 0.35) then m.v = (math.min(m.v, 0) + 0)
+if (v < 0.35) then m.bumpT = S.time
+m.v = (math.min(m.v, 0) + 0)
 m.p = mad(m.p, f, 0.012)
 return
 end

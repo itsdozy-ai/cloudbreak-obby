@@ -71,6 +71,9 @@ const turnAlong = (d, a, b) => dot(a, b) > 0.99999 ? d : quat.rot(quat.between(a
 /** The board's front from the way of travel and the slip. */
 const facing = m => v3.mul(turnAbout(m.dir, m.n, m.slip), m.S.travel);
 
+/** How far it is to the next thing in this direction, for the board or the rider. */
+function clearWay(m, d, far) { let t = far; for (const h of [0.3, 0.55, 1.0]) if (m.W.cast(m.p[0], m.p[1] + h, m.p[2], d[0], d[1], d[2], t)) t = m.W.hit.t; return t; }
+
 export function ride(m, I, dt) {
   const { S, T, A } = m, R = T.ride, P = T.pop;
   if (m.guide) return follow(m, I, dt);
@@ -93,15 +96,16 @@ export function ride(m, I, dt) {
   } else { m.pivoting = false; if (y > -0.3) m.downT = 0; }
   if (m.away && y < 0) y = big;
   if (m.v < 0.3 && y > 0.3 && !busy && m.W.cast(m.p[0] + m.n[0] * 0.1, m.p[1] + m.n[1] * 0.1, m.p[2] + m.n[2] * 0.1, m.dir[0], m.dir[1], m.dir[2], T.board.reach + 0.12) && dot([m.W.hit.fx, m.W.hit.fy, m.W.hit.fz], m.n) < 0.6) m.blocked = true;
+  if (y > 0.3 && !busy && S.time - (m.bumpT || -9) < 0.8) m.blocked = true; // the board would fit under it, he does not
   // Nose against a wall: no use pushing. Turn the board to the freer side and go on along it.
   m.blockT = m.v > 0.9 ? 0 : m.blocked && m.v < 0.4 ? (m.blockT || 0) + dt : Math.max(0, (m.blockT || 0) - dt * 0.4); m.blocked = false;
   if (m.blockT > 0.3 && !m.turnAway && !busy && level) {
-    const see = a => { const d = turnAbout(m.dir, m.n, a); return m.W.cast(m.p[0], m.p[1] + 0.3, m.p[2], d[0], d[1], d[2], 6) ? m.W.hit.t : 6; };
+    const see = a => clearWay(m, turnAbout(m.dir, m.n, a), 6);
     const s = I.x ? -Math.sign(I.x) : see(1.2) + see(1.8) > see(-1.2) + see(-1.8) ? 1 : -1; m.turnAway = { t: 0, s }; m.blockT = 0;
   }
   if (m.turnAway) {
     const q = m.turnAway; q.t += dt; pivot = 0;
-    if (!q.free) { pivot = q.s * 3.4; const h = m.W.cast(m.p[0], m.p[1] + 0.3, m.p[2], m.dir[0], m.dir[1], m.dir[2], 1.5); if (!h && q.t > 0.25 || q.t > 1.6) q.free = q.t; }
+    if (!q.free) { pivot = q.s * 3.4; if (clearWay(m, m.dir, 1.5) >= 1.5 && q.t > 0.25 || q.t > 1.6) { q.free = q.t; m.bumpT = -9; } }
     if (busy || (q.free && q.t > q.free + 1.6) || big < 0.2) m.turnAway = null;
   }
 
@@ -392,7 +396,7 @@ function against(m, f, cause) {
   if (into > A.crash) { S.vel = v3.mul(m.dir, m.v); return bail(m, cause || 'wall'); }
   const vel = mad(v3.mul(m.dir, m.v), f, into), v = v3.len(vel);
   if (into > 1.2) m.bus.emit('boardHit', { v: into, pos: [...m.p], mat: m.mat });
-  if (v < 0.35) { m.v = Math.min(m.v, 0.0) + 0.0; m.p = mad(m.p, f, 0.012); return; }
+  if (v < 0.35) { m.bumpT = S.time; m.v = Math.min(m.v, 0.0) + 0.0; m.p = mad(m.p, f, 0.012); return; }
   const to = norm(vel), turn = angleAbout(m.dir, to, m.n);
   m.dir = to; m.v = v * 0.97; m.slip = wrapAngle(m.slip - turn); if (Math.abs(m.slip) > 1.5) m.slip = 0;
 }
