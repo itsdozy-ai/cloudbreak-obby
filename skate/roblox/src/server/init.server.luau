@@ -1,6 +1,7 @@
 --!strict
 -- The server only brings the models, keeps each player's progress, tells players where the others are, and knows who owns the game.
 local DataStoreService = game:GetService("DataStoreService")
+local GroupService = game:GetService("GroupService")
 local HttpService = game:GetService("HttpService")
 local InsertService = game:GetService("InsertService")
 local Players = game:GetService("Players")
@@ -35,7 +36,7 @@ local function known(player: Player): boolean
 	if bosses[player] then return true end
 	local own = false
 	if game.CreatorType == Enum.CreatorType.User then own = player.UserId == game.CreatorId
-	else pcall(function() own = player:GetRankInGroup(game.CreatorId) == 255 end) end
+	else pcall(function() local chief = GroupService:GetGroupInfoAsync(game.CreatorId).Owner; own = chief ~= nil and chief.Id == player.UserId end) end
 	bosses[player] = own or nil
 	return own
 end

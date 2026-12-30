@@ -33,6 +33,7 @@ return function(file, options)
   method("DataModel", "BindToClose", function(_, f) E.close = f end); method("Players", "GetPlayers", function() return if E.player then if E.friend then { E.player, E.friend } else { E.player } else {} end); method("Players", "GetPlayerByUserId", function() return E.friend or E.player end)
   method("RemoteEvent", "FireServer", function(r, ...) signal(r, "OnServerEvent"):Fire(E.player, ...) end); method("RemoteEvent", "FireClient", function(r, who, ...) E.told = { ... } end); method("RemoteFunction", "InvokeServer", function(r, ...) return slots[r].f(E.player, ...) end)
   method("UnreliableRemoteEvent", "FireServer", function(r, ...) signal(r, "OnServerEvent"):Fire(E.player, ...) end); method("UnreliableRemoteEvent", "FireClient", function(r, who, ...) table.insert(E.sent, { ... }) end)
+  method("GroupService", "GetGroupInfoAsync", function(_, id) assert(id == 55); task_.wait(0.1); return { Owner = if options.owner then { Id = 7 } else nil } end)
   method("StarterGui", "SetCoreGuiEnabled", function() end); method("RunService", "BindToRenderStep", function(_, _, _, f) bound = f end)
   method("UserInputService", "GetFocusedTextBox", function() return nil end); method("UserInputService", "IsMouseButtonPressed", function() return false end)
   method("WorldRoot", "BulkMoveTo", function(_, parts, places) assert(#parts == #places, "one place for each part"); for i, p in parts do assert(places[i].X == places[i].X, "a place is not a number"); p.CFrame = places[i] end end)
@@ -46,7 +47,7 @@ return function(file, options)
   local kept, env = {}, nil
   local function run(s, side)
     local text = s.Source; local ours = side == "server" or s:IsDescendantOf(service("StarterPlayer")); for _, n in if ours then LIVE else {} do text = text:gsub("([%w_%)%]]+)%.(" .. n .. ")%f[^%w_]", "%1.__%2") end
-    text = text:gsub("InsertService:LoadAsset", "loadAsset"):gsub("game%.CreatorType", "Enum.CreatorType.User"):gsub("game%.CreatorId", if options.owner then "7" else "99"):gsub("UserInputService%.TouchEnabled", tostring(E.touch)):gsub("UserInputService%.KeyboardEnabled", tostring(not E.touch)):gsub("UserInputService%.GamepadEnabled", "false")
+    text = text:gsub("InsertService:LoadAsset", "loadAsset"):gsub("game%.CreatorType", if options.group then "Enum.CreatorType.Group" else "Enum.CreatorType.User"):gsub("game%.CreatorId", if options.group then "55" elseif options.owner then "7" else "99"):gsub("UserInputService%.TouchEnabled", tostring(E.touch)):gsub("UserInputService%.KeyboardEnabled", tostring(not E.touch)):gsub("UserInputService%.GamepadEnabled", "false")
     local e = table.clone(env); e.script = s; e.require = function(m) assert(typeof(m) == "Instance", "require wants a module"); kept[side] = kept[side] or {}; local k = kept[side]; if k[m] == nil then if m.ClassName ~= "ModuleScript" then error(m.Name .. " is a " .. m.ClassName) end k[m] = run(m, side)() end return k[m] end
     return luau.load(luau.compile(text, { optimizationLevel = 2, debugLevel = 1 }), { debugName = s.Name, environment = e, injectGlobals = true, codegenEnabled = true })
   end
