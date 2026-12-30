@@ -13,7 +13,7 @@ const copy = (a, b) => { for (let i = 0; i < COUNT; i++) { b.p[i] = [...a.p[i]];
 
 /** G: from createPlay, standing in Dozy Park. */
 export function createIntro(G) {
-  const { S, sim, rules } = G, m = sim.m, old = newPose(), now = newPose(), pose = newPose(), pick = rules.pick;
+  const { S, sim, rules } = G, m = sim.m, old = newPose(), now = newPose(), pose = newPose(), pick = rules.pick, stance = S.stance;
   const I = { x: 0, y: 0, cx: 0, cy: 0, dir: 0, taps: 0, pressed: {}, released: {} }, held = {};
   const it = { pose, wheel: 0, view: null, smile: 0, over: false, fell: false, stage: 'roll', t: 0, all: 0, shot: 'chase', slow: 1, aspect: 1.78 };
   let left = 0, wheel0 = 0, wheel1 = 0, shotT = 0, look = 0, body = [0, 0, 0];
@@ -109,7 +109,8 @@ export function createIntro(G) {
     stage('title');
   };
   /** Takes the hidden hand off the buttons. */
-  it.finish = () => { rules.pick = pick; };
+  it.finish = () => { rules.pick = pick; sim.set({ stance }); };
+  sim.set({ stance: 'regular' }); // the cameras stand where they see his face
   rules.pick = q => q.context === 'special' ? trick : pick(q);
   sim.place([28.4, 0, LANE], Math.PI / 2); m.v = 4.4; for (let i = 0; i < 12; i++) step(); it.all = 0; it.t = 0;
   return it;

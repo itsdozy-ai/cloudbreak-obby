@@ -2,6 +2,7 @@
 -- The server only brings the models, keeps each player's progress, tells players where the others are, and knows who owns the game.
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
+local InsertService = game:GetService("InsertService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Models = require(script.Models)
@@ -16,6 +17,17 @@ local shelf = Instance.new("Folder"); shelf.Name = "Maps"; shelf.Parent = Replic
 task.spawn(Models.load, "boards", ReplicatedStorage, "Boards", "Boards")
 task.spawn(Models.load, "skater", ReplicatedStorage, "Skater", "Skater")
 for _, m in Maps do task.spawn(Models.load, m.id, shelf, m.id, "Map_" .. m.id) end
+
+-- The logo was uploaded as a sticker; the number of the picture inside it is what the title needs.
+local LOGO = 75894623217130
+task.spawn(function()
+	for attempt = 1, 4 do
+		local ok, model = pcall(function() return InsertService:LoadAsset(LOGO) end)
+		local sticker = ok and model:FindFirstChildWhichIsA("Decal", true) :: Decal?
+		if sticker then ReplicatedStorage:SetAttribute("Logo", sticker.Texture); return end
+		task.wait(attempt * 3)
+	end
+end)
 
 -- ---------------------------------------------------------------- the owner of the game
 local bosses: { [Player]: boolean } = {}

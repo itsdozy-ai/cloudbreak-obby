@@ -37,12 +37,13 @@ local function keep() ReplicatedStorage.Save:FireServer(HttpService:JSONEncode(k
 local store = { getItem = function() return kept.rules or "null" end, setItem = function(_, text) kept.rules = text; keep() end }
 tell("Waxing the ledges"); pause()
 local Place = require(script.Place); if not Place.find(kept.settings.map) then kept.settings.map = "park" end
-local park = Place.read(kept.settings.map, pause)
+local HOME = "park" -- the opening is always here; after it he goes to where he skated last
+local park = Place.read(HOME, pause)
 local G = require(ReplicatedStorage.Logic.play.main).createPlay({ park = park, store = store }); local S = G.S; pause()
 
-local Body, Controls, Screen, Sounds, Locker = require(script.Body), require(script.Controls), require(script.Screen), require(script.Sounds), require(script.Locker)
+local Body, Controls, Screen, Sounds, Locker, Intro = require(script.Body), require(script.Controls), require(script.Screen), require(script.Sounds), require(script.Locker), require(script.Intro)
 local settings, screen = kept.settings, nil
-local locker, busy, map = Locker.new(kept, owner), true, settings.map
+local locker, busy, map = Locker.new(kept, owner), true, HOME
 local powers = { never = false, fly = false, high = false, moon = false, fast = false, special = false, slow = 1 }
 local controls = Controls.new(gui, function() if screen and not busy then screen.toggle() end end)
 controls.state = function() return S.mode == "air", -(S.pop or -1) end -- S.pop is -1 for the tail
@@ -52,7 +53,13 @@ for k, v in settings do set(k, v) end
 local function spawn_(i) G.sim.respawn(i); G.cam.reset(S) end
 local me, others = Body.new("Skater"), {}; me.ride(locker.deck().id)
 local travel, visit
-local act = { settings = settings, spawn = spawn_, set = function(n, v) set(n, v); keep() end, reset = function() G.rules.resetProgress() end, maps = Place.list, here = function() return map end, travel = function(id) task.spawn(travel, id) end, locker = locker, wear = function(id) locker.choose(id); me.ride(id); keep() end }
+local scene = nil -- the opening or the title, while it is up
+local function leave() local s = scene; scene = nil; if s then s.leave(); controls.drop() end end
+local act = { settings = settings, spawn = function(i) leave(); spawn_(i) end, set = function(n, v) set(n, v); keep() end, reset = function() G.rules.resetProgress() end, maps = Place.list, here = function() return map end, travel = function(id) leave(); task.spawn(travel, id) end, locker = locker, wear = function(id) locker.choose(id); me.ride(id); keep() end }
+--- From the title into the game, and back to it.
+function act.play() if not scene then return end leave(); if settings.map ~= map then task.spawn(travel, settings.map) else spawn_(park.start) end end
+function act.home() if scene or busy then return end if powers.fly then act.power("fly", false) end if screen.open then screen.close() end task.spawn(function() if map ~= HOME then local was = settings.map; travel(HOME); settings.map = was; keep() end if not busy and map == HOME and not scene then scene = Intro.new(G, me, sounds, screen, false) end end) end
+do local function logo() local l = ReplicatedStorage:GetAttribute("Logo"); act.logo = if type(l) == "string" then l else nil end logo(); ReplicatedStorage:GetAttributeChangedSignal("Logo"):Connect(logo) end
 if owner then
   act.powers = powers
   function act.power(name, value)
@@ -100,19 +107,23 @@ Players.PlayerRemoving:Connect(function(p) local o = others[p.UserId]; if o then
 
 -- ---------------------------------------------------------------- every frame
 local camera = Workspace.CurrentCamera; local sent, time_, sparkT, wrong, rests = 0, 0, 0, 0, false
+local function look(v)
+  local eye, at, up = Vector3.new(v.eye[0], v.eye[1], v.eye[2]) * K, Vector3.new(v.at[0], v.at[1], v.at[2]) * K, Vector3.new(v.up[0], v.up[1], v.up[2])
+  camera.CFrame, camera.FieldOfView = CFrame.lookAt(eye, at, up), math.clamp(math.deg(v.fovY), 1, 120); camera.Focus = CFrame.new(at)
+end
 local function frame(dt)
   time_ += dt; local I = controls.read(dt); camera = Workspace.CurrentCamera; camera.CameraType = Enum.CameraType.Scriptable
   if busy then return end
+  if scene then
+    local size = camera.ViewportSize; look(scene.frame(dt, size.X / math.max(1, size.Y))); if screen.update then screen.update(dt) end sounds.update(dt)
+    for _, l in letters do l.part.BillboardGui.Enabled = false end return
+  end
   if not screen.open then rests = false
     local size = camera.ViewportSize; G.cam.aspect = size.X / math.max(1, size.Y); G.frame(dt * powers.slow, I); me.set(G.pose, G.wheel, G.eyes); me.streak(S.board == "feet" and math.abs(S.speed or 0) > 2.5 or S.mode == "air" or S.mode == "grind"); screen.update(dt); sounds.update(dt)
     if S.mode == "grind" and math.abs(S.speed or 0) > 1 then sparkT += dt; if sparkT > 0.04 then sparkT = 0; local t = S.grind and S.grind.edge and S.grind.edge.type; burst(if t == "rail" or t == "coping" then spark else dust, S.pos, 2) end end
   else if not rests then rests = true; G.rules.save() end sounds.quiet(dt) end -- whoever leaves from the menu has everything saved
   sent += dt; if sent > (if screen.open then 2 else 1 / 15) and #Players:GetPlayers() > 1 then sent = 0; local _, a = Place.find(map); local _, d = locker.deck(); ReplicatedStorage.Pose:FireServer(Body.pack(G.pose, G.wheel, a, d)) end -- in the menu he stands still, but is not gone
-  local v = G.view
-  if v then
-    local eye, at, up = Vector3.new(v.eye[0], v.eye[1], v.eye[2]) * K, Vector3.new(v.at[0], v.at[1], v.at[2]) * K, Vector3.new(v.up[0], v.up[1], v.up[2])
-    camera.CFrame, camera.FieldOfView = CFrame.lookAt(eye, at, up), math.clamp(math.deg(v.fovY), 1, 120); camera.Focus = CFrame.new(at)
-  end
+  if G.view then look(G.view) end
   for id, o in others do if os.clock() - o.seen > 20 then others[id] = nil; if o.body then o.body.gone() end elseif o.want then local far = (o.want.p[0][0] - o.pose.p[0][0]) ^ 2 + (o.want.p[0][2] - o.pose.p[0][2]) ^ 2 > 9; Body.near(o.pose, o.want, if far then 1 else 1 - math.exp(-14 * dt)); o.body.set(o.pose, o.wheel, 0); local b0 = o.pose.board.p; local bx, bz = b0[0], b0[2]; if o.bx then o.pace = (o.pace or 0) * 0.9 + 0.1 * math.sqrt((bx - o.bx) ^ 2 + (bz - o.bz) ^ 2) / math.max(dt, 1e-3) end o.bx, o.bz = bx, bz; o.body.streak((o.pace or 0) > 2.5); local h = o.pose.p[4]; o.tag.CFrame = CFrame.new(Vector3.new(h[0], h[1], h[2]) * K) end end
   for _, l in letters do l.part.CFrame = CFrame.new(Vector3.new(l.letter.pos[0], l.letter.pos[1] + math.sin(time_ * 2) * 0.08, l.letter.pos[2]) * K); l.part.BillboardGui.Enabled = not l.letter.got end
 end
@@ -131,15 +142,21 @@ function travel(id, p, yaw, back)
   if not up then screen.say(m.name .. " did not load", nil, 3); if not back and was ~= id then busy = false; return travel(was, nil, nil, true) end end
   if p then G.sim.place(p, yaw or 0); G.cam.reset(S) else spawn_(park.start) end keep(); arrive()
 end
-function visit(id, p, yaw) if busy then later = { id, p, yaw } elseif id ~= map then travel(id, p, yaw) else G.sim.place(p, yaw or 0); G.cam.reset(S) end end
+function visit(id, p, yaw) leave(); if busy then later = { id, p, yaw } elseif id ~= map then travel(id, p, yaw) else G.sim.place(p, yaw or 0); G.cam.reset(S) end end
 ReplicatedStorage:WaitForChild("Boss").OnClientEvent:Connect(function(what, who, id, x, y, z, yaw) if what == "bring" then if screen.open then screen.close() end screen.say(who .. " called everybody over", nil, 2.5); visit(id, { [0] = x + math.random() * 3 - 1.5, y + 0.3, z + math.random() * 3 - 1.5 }, yaw) end end)
 
 RunService:BindToRenderStep("Skate", Enum.RenderPriority.Camera.Value, function(dt)
   local ok, problem = pcall(frame, math.clamp(dt, 1 / 480, 0.1))
-  if ok then wrong = 0 else wrong += 1; if wrong <= 3 then warn("Skate:", problem) end if wrong == 3 then pcall(spawn_, park.start) end end
+  if ok then wrong = 0 else wrong += 1; if wrong <= 3 then warn("Skate:", problem) end if wrong == 3 then pcall(leave); pcall(spawn_, park.start) end end
 end)
 
 tell("Building the park"); do local ok, up = pcall(Place.show, map, park, pause); if not ok then warn("Skate:", up) end if not (ok and up) then screen.say("The park did not load. Please join again", nil, 5) end end
+-- The film wants all of him: wait for his model and its pictures, but not for ever.
+do
+  local since = os.clock(); while not ReplicatedStorage:GetAttribute("Skater") and os.clock() - since < 15 do task.wait(0.1) end pcall(me.dress)
+  local done = false; task.spawn(function() pcall(function() game:GetService("ContentProvider"):PreloadAsync({ me.folder }) end); done = true end); since = os.clock(); while not done and os.clock() - since < 8 do task.wait(0.05) end
+  local ok, problem = pcall(function() scene = Intro.new(G, me, sounds, screen, true) end); if not ok then warn("Skate:", problem); leave(); spawn_(park.start) end
+end
 sounds.start(); arrive()
 -- The progress that could not be fetched: asked for again, and put together with what was won meanwhile.
 if late then

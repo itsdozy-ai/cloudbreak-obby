@@ -17,7 +17,7 @@ function Sounds.new(G)
   for _, s in tracks do s.Ended:Connect(nextTrack) end
   function me.start() started = true; nextTrack() end
   function me.setMusic(on) wants = on; if on then if started and (playing == 0 or not tracks[playing].IsPlaying) then if playing > 0 and tracks[playing].TimePosition > 0 then tracks[playing]:Resume() else nextTrack() end end elseif playing > 0 then tracks[playing]:Pause() end end
-  function me.win() end
+  function me.win() end function me.slam() end
   if (Ids.shots or 0) == 0 then function me.update() end function me.ui() end function me.quiet() end return me end
   local pool, turn = {}, 0
   for i = 1, 14 do local s = Instance.new("Sound"); s.SoundId, s.SoundGroup, s.PlaybackRegionsEnabled = "rbxassetid://" .. Ids.shots, group, true; s.Parent = group; pool[i] = s end
@@ -53,6 +53,8 @@ function Sounds.new(G)
   }
   for n, f in on do G.bus.on(n, function(d) if me.on then f(d or {}) end end) end
   function me.win() if me.on then shot("bell", 0.55); shot("shake", 0.4) end end
+  --- The cut to the title.
+  function me.slam() if me.on then shot("landHard", 1, 0.72); shot("clatter", 0.6, 0.8); shot("swell", 0.35) end end
   function me.ui(what) shot(if what == "back" then "slap" else "tick", 0.3) end
   function me.update(dt)
     if not me.on then for n in loops do loop(n, 0, 1, dt) end return end
