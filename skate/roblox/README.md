@@ -18,6 +18,7 @@
 - `src/client` draws, reads the controls and shows the score. `src/server` loads the models, keeps progress and passes poses on.
 - Models: `tools/pack.mjs` makes them, `tools/upload.py` uploads them, `tools/to-game.mjs` tells the game what is where.
 - Look at every picture inside a model before it is uploaded: no web addresses, no brands.
+- Publishing: `tools/publish.py` puts `SK8TE.rbxl` into a private Roblox game that exists already. It refuses public games and Crazy Story, and does nothing until it is given the exact name of the game. `tests/publish.py` tries it on a pretend Roblox.
 
 ## Tests
 
