@@ -14,6 +14,7 @@ local H = {}; roblox.implementMethod("DataModel", "Hand", function(_, k, v) H[k]
 roblox.implementProperty("GuiButton", "MouseButton1Down", function(i) return E.signal(i, "MouseButton1Down") end, function() end)
 do local s = E.game:GetService("StarterPlayer").StarterPlayerScripts.Client:FindFirstChild("Screen"); local n; s.Source, n = string.gsub(s.Source, "(function Screen%.new%b()\n)", "%1  game:Hand('G', G); game:Hand('controls', controls); game:Hand('act', act)\n", 1); assert(n == 1, "Screen.new looks different"); s.Source, n = string.gsub(s.Source, "\n  return me\nend\nreturn Screen", "\n  game:Hand('screen', me)\n  return me\nend\nreturn Screen", 1); assert(n == 1, "the end of Screen looks different") end
 E.server(); E.join(); E.client(); local function covered() local g = E.gui:FindFirstChild("Skate"); local c = g and g:FindFirstChildOfClass("TextLabel"); return not H.screen or c and c.Visible end for _ = 1, 60 do E.step(1); if not covered() then break end end assert(not covered(), "still loading")
+H.act.play(); E.step(1.5) -- out of the opening
 local G, screen, controls, act = H.G, H.screen, H.controls, H.act; local hud = G.rules.hud; local gui = E.gui:FindFirstChild("Skate"); local UIS, GuiS = E.game:GetService("UserInputService"), E.game:GetService("GuiService")
 
 -- ---------------------------------------------------------------- writing it down
