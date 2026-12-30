@@ -60,7 +60,7 @@ if owner then
     powers[name] = value; if name == "special" then G.rules.always = value elseif name ~= "slow" then G.sim.power({ [name] = value }) end
     if name == "fly" then controls.setFlick(settings.flick and not value) end -- flying needs the OLLIE button
   end
-  function act.bring() local p = S.pos; ReplicatedStorage.Boss:FireServer("bring", map, p[0], p[1], p[2], G.sim.m.yaw or 0) end
+  function act.bring() local p, m = S.pos, G.sim.m; ReplicatedStorage.Boss:FireServer("bring", map, p[0], p[1], p[2], if S.mode == "walk" then (m.yaw or 0) % (2 * math.pi) else math.atan2(m.dir[0], m.dir[2])) end
   function act.visit(p) local o = others[p.UserId]; if not o or not o.at then screen.say("No sign of " .. p.DisplayName .. " yet", nil, 1.5); return false end task.spawn(visit, Place.list[o.at.map].id, o.at.p); return true end
 end
 screen = Screen.new(gui, G, park, controls, act, sounds)
@@ -99,14 +99,14 @@ end)
 Players.PlayerRemoving:Connect(function(p) local o = others[p.UserId]; if o then others[p.UserId] = nil; if o.body then o.body.gone() end end end)
 
 -- ---------------------------------------------------------------- every frame
-local camera = Workspace.CurrentCamera; local sent, time_, sparkT, wrong = 0, 0, 0, 0
+local camera = Workspace.CurrentCamera; local sent, time_, sparkT, wrong, rests = 0, 0, 0, 0, false
 local function frame(dt)
   time_ += dt; local I = controls.read(dt); camera = Workspace.CurrentCamera; camera.CameraType = Enum.CameraType.Scriptable
   if busy then return end
-  if not screen.open then
+  if not screen.open then rests = false
     local size = camera.ViewportSize; G.cam.aspect = size.X / math.max(1, size.Y); G.frame(dt * powers.slow, I); me.set(G.pose, G.wheel, G.eyes); me.streak(S.board == "feet" and math.abs(S.speed or 0) > 2.5 or S.mode == "air" or S.mode == "grind"); screen.update(dt); sounds.update(dt)
     if S.mode == "grind" and math.abs(S.speed or 0) > 1 then sparkT += dt; if sparkT > 0.04 then sparkT = 0; local t = S.grind and S.grind.edge and S.grind.edge.type; burst(if t == "rail" or t == "coping" then spark else dust, S.pos, 2) end end
-  else sounds.quiet(dt) end
+  else if not rests then rests = true; G.rules.save() end sounds.quiet(dt) end -- whoever leaves from the menu has everything saved
   sent += dt; if sent > (if screen.open then 2 else 1 / 15) and #Players:GetPlayers() > 1 then sent = 0; local _, a = Place.find(map); local _, d = locker.deck(); ReplicatedStorage.Pose:FireServer(Body.pack(G.pose, G.wheel, a, d)) end -- in the menu he stands still, but is not gone
   local v = G.view
   if v then

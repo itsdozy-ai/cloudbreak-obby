@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Models = require(script.Models)
 local Maps = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Maps")) :: any
+local Decks = require(ReplicatedStorage.Shared.Decks) :: any
 
 local function remote(class: string, name: string): any local r = Instance.new(class); r.Name = name; r.Parent = ReplicatedStorage; return r end
 local load, save, pose, others, boss = remote("RemoteFunction", "Load"), remote("RemoteEvent", "Save"), remote("UnreliableRemoteEvent", "Pose"), remote("UnreliableRemoteEvent", "Others"), remote("RemoteEvent", "Boss")
@@ -43,13 +44,13 @@ local held: { [Player]: Held } = {}
 local function decode(text: any): any local ok, t = pcall(function() return HttpService:JSONDecode(text) end); return if ok and type(t) == "table" then t else nil end
 local function write(h: Held)
 	if not (found and h.dirty and h.loaded and h.text) or h.writing then return end
-	local new = decode(h.text); h.dirty = false; if not new then return end -- a player's machine may send anything
+	local text = h.text; local new = decode(text); h.dirty = false; if not new then return end -- a player's machine may send anything
 	h.writing = true
 	local ok, problem = pcall(function()
 		(store :: DataStore):UpdateAsync(h.key, function(old: any): any
 			local was = decode(old); local before, now = was and tonumber(was.points) or 0, tonumber(new.points) or 0
 			if not (now >= before) then new.points = before; return HttpService:JSONEncode(new) end -- points never go down, also when the server he left writes last
-			return h.text
+			return text
 		end)
 	end)
 	h.writing = false
@@ -100,7 +101,8 @@ pose.OnServerEvent:Connect(function(player: Player, b: any)
 	local now = os.clock()
 	if type(b) ~= "buffer" or buffer.len(b) > 700 or buffer.len(b) < 20 or now - (last[player] or 0) < 0.04 then return end
 	-- Players on the same map see each other move. The others only hear now and then where somebody is.
-	local map, slow = buffer.readu8(b, buffer.len(b) - 2), math.floor(now) ~= math.floor(last[player] or 0) -- the map is the last number but one, see Body.pack
+	local len = buffer.len(b); local map, deck, slow = buffer.readu8(b, len - 2), Decks[buffer.readu8(b, len - 1)], math.floor(now) ~= math.floor(last[player] or 0) -- the last two numbers, see Body.pack
+	if deck and not deck.need and not bosses[player] then buffer.writeu8(b, len - 1, 1) end -- that board is the owner's
 	last[player], place[player] = now, map
 	for _, other in Players:GetPlayers() do if other ~= player and (slow or (place[other] or map) == map) then others:FireClient(other, player.UserId, b) end end
 end)
