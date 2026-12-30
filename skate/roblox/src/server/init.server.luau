@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Models = require(script.Models)
 local Maps = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Maps")) :: any
 local Decks = require(ReplicatedStorage.Shared.Decks) :: any
+local Kept = require(ReplicatedStorage.Shared.Kept)
 
 local function remote(class: string, name: string): any local r = Instance.new(class); r.Name = name; r.Parent = ReplicatedStorage; return r end
 local load, save, pose, others, boss = remote("RemoteFunction", "Load"), remote("RemoteEvent", "Save"), remote("UnreliableRemoteEvent", "Pose"), remote("UnreliableRemoteEvent", "Others"), remote("RemoteEvent", "Boss")
@@ -41,6 +42,8 @@ local function known(player: Player): boolean
 	return own
 end
 Players.PlayerRemoving:Connect(function(player: Player) bosses[player] = nil end)
+local function tell(player: Player) player:SetAttribute("Owner", known(player)) end -- his own game asks for it, and need not wait for the store
+Players.PlayerAdded:Connect(tell); for _, player in Players:GetPlayers() do task.spawn(tell, player) end
 -- Only the owner can call everybody over. The server checks it, whatever a player's machine says.
 boss.OnServerEvent:Connect(function(player: Player, what: any, map: any, x: any, y: any, z: any, yaw: any)
 	if not bosses[player] or what ~= "bring" or type(map) ~= "string" or #map > 20 then return end
@@ -52,46 +55,58 @@ end)
 local LONGEST, EVERY = 60000, 20
 local found, store = pcall(function() return DataStoreService:GetDataStore("DozySkate1") end)
 if not found then warn("Progress is not kept here:", store) end
-type Held = { key: string, text: string?, dirty: boolean, loaded: boolean, asking: boolean, writing: boolean }
-local held: { [Player]: Held } = {}
-local function decode(text: any): any local ok, t = pcall(function() return HttpService:JSONDecode(text) end); return if ok and type(t) == "table" then t else nil end
+-- base: the points already counted in the store. visit: when he came, to tell this visit from others. gone: he has left.
+type Held = { id: number, key: string, text: string?, dirty: boolean, loaded: boolean, asking: boolean, writing: boolean, base: number, visit: number, gone: boolean, told: number }
+local held: { [Player]: Held }, leaving: { [string]: Held } = {}, {}
+--- Adds what he won in this visit to what is kept. Never takes anything away, whichever server writes last.
 local function write(h: Held)
-	if not (found and h.dirty and h.loaded and h.text) or h.writing then return end
-	local text = h.text; local new = decode(text); h.dirty = false; if not new then return end -- a player's machine may send anything
+	if not (found and h.dirty and h.text and (h.loaded or h.gone)) or h.writing then return end
+	local new = Kept.read(h.text); h.dirty = false; if not new then return end -- a player's machine may send anything
 	h.writing = true
+	local now = math.max(h.base, Kept.count(new.points))
+	local sum: any = nil
 	local ok, problem = pcall(function()
 		(store :: DataStore):UpdateAsync(h.key, function(old: any): any
-			local was = decode(old); local before, now = was and tonumber(was.points) or 0, tonumber(new.points) or 0
-			if not (now >= before) then new.points = before; return HttpService:JSONEncode(new) end -- points never go down, also when the server he left writes last
-			return text
+			local was = Kept.read(old); local seen, said = was and tonumber(was.visit) or 0, was and tonumber(was.said) or 0
+			local gain = now - (if seen == h.visit then said else h.base) -- the same visit: an earlier try may have come through after all
+			local later = seen > h.visit; local both = Kept.join(was, new, gain, h.loaded and not later) -- never fetched: what he chose is only what everybody starts with
+			if not later then both.visit, both.said = h.visit, both.points; sum = both else sum = nil end
+			return HttpService:JSONEncode(both)
 		end)
 	end)
 	h.writing = false
-	if not ok then h.dirty = true; warn("Progress was not saved:", problem) end
-end
---- For somebody who leaves: waits for a save going on, and tries again when one fails.
-local function finish(player: Player)
-	local h = held[player]; if not h then return end
-	for attempt = 1, 4 do
-		while h.writing do task.wait(0.1) end
-		if h.dirty then write(h) end
-		if not h.dirty or not h.loaded then break end
-		task.wait(attempt * 2)
+	if ok then
+		h.base = now; local player = Players:GetPlayerByUserId(h.id)
+		if sum and sum.points > now and player and held[player] == h then h.base = sum.points; save:FireClient(player, sum.points - now, sum.rules) end -- the last server had more to write down than he brought along: now his game knows too
+	else h.dirty = true; warn("Progress was not saved:", problem)
 	end
-	held[player] = nil
+end
+--- For somebody who leaves: waits for a save going on, and tries for some minutes when it fails.
+local function finish(player: Player)
+	local h = held[player]; if not h or h.gone then return end
+	h.gone = true; if h.text and not h.loaded then h.dirty = true end leaving[h.key] = h
+	for attempt = 1, 16 do
+		while h.writing do task.wait(0.1) end
+		write(h); if not h.dirty or not found then break end
+		task.wait(math.min(attempt * 2, 12))
+	end
+	held[player] = nil; if leaving[h.key] == h then leaving[h.key] = nil end
 end
 --- Gives back what was kept, whether this is the owner of the game, and whether that is really all: false when it could not be fetched.
 load.OnServerInvoke = function(player: Player): (string?, boolean, boolean)
 	local own = known(player); if player.Parent ~= Players then return nil, own, true end
-	local h = held[player]; if not h then h = { key = "p" .. player.UserId, text = nil, dirty = false, loaded = false, asking = false, writing = false }; held[player] = h end
-	if h.loaded or not found then return h.text, own, true elseif h.asking then return nil, own, false end
+	local h = held[player]; if not h then h = { id = player.UserId, key = "p" .. player.UserId, text = nil, dirty = false, loaded = false, asking = false, writing = false, base = 0, visit = DateTime.now().UnixTimestampMillis, gone = false, told = 0 }; held[player] = h end
+	if not found then return nil, own, true elseif h.asking or os.clock() - h.told < 1 then return nil, own, false end
+	h.told = os.clock(); if h.loaded then return h.text, own, true end
 	h.asking = true
+	for _ = 1, 120 do if not leaving[h.key] then break end task.wait(0.1) end -- he was here a moment ago, and that is still being written down
 	for attempt = 1, 3 do
 		local ok, text = pcall(function() return (store :: DataStore):GetAsync(h.key) end)
+		if h.gone then return nil, own, true end
 		if ok then
-			h.loaded, h.asking = true, false -- only now may anything be written over it
-			if type(text) ~= "string" then return nil, own, true end
-			h.text, h.dirty = text, false
+			h.loaded, h.asking = true, false; local was = Kept.read(text)
+			if not was then return nil, own, true end
+			h.text, h.dirty, h.base = text, false, Kept.count(was.points)
 			return text, own, true
 		end
 		task.wait(attempt)

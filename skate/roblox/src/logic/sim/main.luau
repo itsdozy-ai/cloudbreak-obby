@@ -13,6 +13,7 @@ return (if (x < a) then a else (if (x > b) then b else x)) end
 local function J_next(t, i) i += 1; local v = t[i]; if v ~= nil or i < J.len(t) then return i, v end return nil end
 local function J_each(t) if type(t) == "table" and not t.isMap then return J_next, t, -1 end return J.each(t) end
 local function J_copy(t) if type(t) == "table" and t[0] ~= nil and t.n == nil and not t.isMap then return table.clone(t) end return J.join(J.list(t)) end
+local _k1 = {[0] = 0.3, 1, 1.6}
 local function J_len(t) if type(t) == "string" then return #t end local n = t.n; if type(n) == "number" then return n end return if t[0] ~= nil then #t + 1 else #t end
 local _t1 = require(script.Parent.Parent.sim.mover)
 local createMover = _t1.createMover
@@ -180,7 +181,18 @@ for i = 1, J_under(n) do step(I, camYaw, (t / n), NONE, NONE)
 end
 return S end
 local sim = {state = S, step = step, advance = advance, m = m, respawn = function(i) return respawn(m, i) end, place = function(pos, yaw) if yaw == nil then yaw = 0 end
-return put(m, {pos = J_copy(pos), yaw = yaw}) end, setPark = function(p) local m = m
+return put(m, {pos = J_copy(pos), yaw = yaw}) end, beside = function(pos, dx, dz) local world = world
+local l = J_either(J_hypot2(dx, dz), 1)
+local d = {[0] = (dx / l), 0, (dz / l)}
+for _, h in J_next, _k1, -1 do if J_T(world.ray({[0] = pos[0], (pos[1] + h), pos[2]}, d, (l + 0.6))) then return false
+end
+end
+local function lie(x, z) local hit = world.ray({[0] = x, (pos[1] + 0.6), z}, {[0] = 0, -1, 0}, 1)
+return ((not not (hit and hit ~= 0 and hit ~= "")) and (math.abs((hit.t - 0.6)) < 0.25)) end
+for _, k in J_next, {[0] = {[0] = 0, 0}, {[0] = 0.4, 0}, {[0] = -0.4, 0}, {[0] = 0, 0.4}, {[0] = 0, -0.4}}, -1 do if not J_T(lie(((pos[0] + dx) + k[0]), ((pos[2] + dz) + k[1]))) then return false
+end
+end
+return true end, setPark = function(p) local m = m
 spawns = p.spawns; m.spawns = spawns
 bounds = p.bounds; m.bounds = bounds
 low = (if p.low ~= nil then p.low else (world.bounds[1] - 4))

@@ -6,10 +6,10 @@ local function J_len(t) if type(t) == "string" then return #t end local n = t.n;
 local function J_T(v) return v ~= nil and v ~= false and v ~= 0 and v ~= "" and v == v end
 local function J_under(v) return math.ceil(v) - 1 end
 local function J_either(a, b) if a and a ~= 0 and a ~= "" and a == a then return a end return b end
-local function J_next(t, i) i += 1; local v = t[i]; if v ~= nil or i < J.len(t) then return i, v end return nil end
-local function J_each(t) if type(t) == "table" and not t.isMap then return J_next, t, -1 end return J.each(t) end
 local function J_copy(t) if type(t) == "table" and t[0] ~= nil and t.n == nil and not t.isMap then return table.clone(t) end return J.join(J.list(t)) end
 local function J_hypot2(a, b) return math.sqrt(a * a + b * b) end
+local function J_next(t, i) i += 1; local v = t[i]; if v ~= nil or i < J.len(t) then return i, v end return nil end
+local function J_each(t) if type(t) == "table" and not t.isMap then return J_next, t, -1 end return J.each(t) end
 local function _clamp(x, a, b) if a == nil then a = 0 end
 if b == nil then b = 1 end
 return (if (x < a) then a else (if (x > b) then b else x)) end
@@ -30,7 +30,7 @@ local turns = _t5.turns
 local _t6 = require(script.Parent.Parent.rules.score)
 local itemPoints = _t6.itemPoints
 local createMemory = _t6.createMemory
-local multiplier = _t6.multiplier
+local weigh = _t6.weigh
 local _t7 = require(script.Parent.Parent.rules.challenges)
 local CHALLENGES = _t7.CHALLENGES
 local LEVELS = _t7.LEVELS
@@ -133,9 +133,12 @@ local reverted = true
 local synced = true
 local posBefore = nil
 local rolled = 0
+local again = 0
 local stairs = {}
 local spots = {}
 local place = ""
+local function soon() dirty = true
+saveT = math.max(saveT, 1.7) end
 local bestLine = {points = 0, names = {}}
 local function say(text, t) if t == nil then t = 2 end
 hud.message = text
@@ -155,12 +158,20 @@ end end
 local function refresh() local hud = hud
 J.cut(hud.combo, 0)
 local sum = 0
-for _, it in J_each(line) do it.points = (math.floor(((itemPoints(it) * it.factor) / 10) + 0.5) * 10)
+local w = weigh(line)
+do local i = 0
+local _t14 = false
+while true do
+if _t14 then i = i + 1 end
+_t14 = true
+if not (i < J_len(line)) then break end
+do local it = line[i]
+it.points = (math.floor((((itemPoints(it) * it.factor) * w.share[i]) / 10) + 0.5) * 10)
 sum = (sum + it.points)
-J.m_push(hud.combo, {name = it.name, points = it.points})
-end
+J.m_push(hud.combo, {name = it.name, points = it.points}) end
+end end
 hud.base = sum
-hud.mult = multiplier(J.m_map(line, function(i) return i.name end)) end
+hud.mult = w.mult end
 local function finish(t) if not (open and open ~= 0 and open ~= "") then return
 end
 local it = open
@@ -266,8 +277,8 @@ for i = 0, J_len(CHALLENGES) - 1 do local g = goals[i]
 if J_T(g.done) then continue
 end
 local r = false
-local _t14, _t14e = pcall(function() r = J.m_test(CHALLENGES[i], f, G) end)
-if not _t14 then local e = _t14e J.log("[rules]", g.id, e) end
+local _t15, _t15e = pcall(function() r = J.m_test(CHALLENGES[i], f, G) end)
+if not _t15 then local e = _t15e J.log("[rules]", g.id, e) end
 if not (r and r ~= 0 and r ~= "") then continue
 end
 g.progress = math.min(g.goal, (g.progress + (if (r == true) then 1 else r)))
@@ -296,7 +307,7 @@ fresh = {}
 for _, it in J_each(items) do J.m_add(memory, it.name)
 local f = factOf(it)
 for _, id in J_each(f.ids) do if not J.m_has(landed, id) then J.m_add(landed, id)
-dirty = true
+soon()
 bus.emit("newTrick", {def = byId[id]})
 fact({type = "new", def = byId[id], ids = {}})
 end
@@ -319,12 +330,12 @@ hud.live = ""
 liveKey = "" end
 local function bank() safe()
 if J_T(J_len(line)) then local names = J.m_map(line, function(i) return i.name end)
-local mult = multiplier(names)
+local mult = weigh(line).mult
 local points = math.floor((hud.base * mult) + 0.5)
 if (points > 0) then hud.score = (hud.score + points)
 if (points > bestLine.points) then bestLine = {points = points, names = names}
 hud.best = points
-dirty = true
+soon()
 if ((J_len(names) > 1) or (points > 1000)) then say("Best line!", 2.5)
 end
 end
@@ -441,8 +452,10 @@ foot = nil
 wall = nil end)
 on("respawn", function() air = nil
 open = nil
+foot = nil
 clear() end)
 on("boardHand", function() did.hand = true
+foot = nil
 if ((air and air ~= 0 and air ~= "") or (open and open ~= 0 and open ~= "")) then lose()
 else bank()
 end end)
@@ -468,7 +481,7 @@ end end
 on("revert", function() if (((landT < 0.9) and not (air and air ~= 0 and air ~= "")) and not (open and open ~= 0 and open ~= "")) then revert()
 end end)
 mark = function(id) if (J_T(byId[id]) and not J.m_has(landed, id)) then J.m_add(landed, id)
-dirty = true
+soon()
 bus.emit("newTrick", {def = byId[id]})
 end end
 local function lettersFrom(p) local named = J.m_map(J.m_filter((if J_T(p.spawns) then p.spawns else {}), function(s) return J.m_test(J.regex("letter", "i"), s.name) end), function(s) return s.pos end)
@@ -556,11 +569,22 @@ posBefore[1] = S.pos[1]
 posBefore[2] = S.pos[2]
 for _, l in J_each(hud.letters) do if (not J_T(l.got) and (J_hypot3((S.pos[0] - l.pos[0]), (((S.pos[1] + 0.8) - l.pos[1]) * 0.7), (S.pos[2] - l.pos[2])) < 1.3)) then l.got = true
 J.m_push(spots, (J.str(place) .. J.str(l.letter)))
-dirty = true
+soon()
 say((("Letter " .. J.str(l.letter)) .. "!"), 2)
 bus.emit("letter", {letter = l.letter})
 fact({type = "letter", letter = l.letter, ids = {}})
 end
+end end
+local function forget() local hud = hud
+local goals = goals
+J.m_clear(landed)
+bestLine = {points = 0, names = {}}
+hud.score = 0; hud.best = hud.score
+for _, g in J_each(goals) do g.done = false
+g.progress = 0
+end
+spots = {}
+for _, l in J_each(hud.letters) do l.got = false
 end end
 G = J.getters({tricks = TRICKS, byId = byId, skaters = SKATERS, hawk = HAWK, note = NOTE, hud = hud, did = did, contexts = CONTEXTS, dirs = DIRS, levels = LEVELS, challenges = goals, naming = N, landed = function(id) return J.m_has(landed, id) end, pick = function(q) if (((q.context == "special") and not (full and full ~= 0 and full ~= "")) and not J_T(q.free)) then return nil
 end
@@ -599,10 +623,10 @@ if ((not (m and m ~= 0 and m ~= "") or not (P and P ~= 0 and P ~= "")) or (J_len
 end
 local slant = {}
 do local i = 0
-local _t15 = false
+local _t16 = false
 while true do
-if _t15 then i = i + 1 end
-_t15 = true
+if _t16 then i = i + 1 end
+_t16 = true
 if not ((i + 1) < J_len(P)) then break end
 do if (math.abs((P[i][1] - P[(i + 1)][1])) > 0.1) then J.m_push(slant, P[i], P[(i + 1)])
 end end
@@ -642,49 +666,48 @@ end
 if ((dirty and dirty ~= 0 and dirty ~= "") and ((function() saveT = (saveT + dt); return saveT end)() > 2)) then G.save()
 end end, fillSpecial = function() setSpecial(1) end, save = function() dirty = false
 saveT = 0
-local data = {v = 1, slots = slots.changes(), landed = J_copy(landed), best = bestLine, goals = J.fromEntries(J.m_map(J.m_filter(goals, function(g) return g.progress end), function(g) return {[0] = g.id, ((if J_T(g.done) then -1 else g.progress))} end)), letters = spots}
-local _t16, _t16e = pcall(function() local _ = ((if (store and store ~= 0 and store ~= "") then store else globalThis.localStorage)).setItem(KEY, J.stringify(data))
+local data = {v = 1, again = again, slots = slots.changes(), landed = J_copy(landed), best = bestLine, goals = J.fromEntries(J.m_map(J.m_filter(goals, function(g) return g.progress end), function(g) return {[0] = g.id, ((if J_T(g.done) then -1 else g.progress))} end)), letters = spots}
+local _t17, _t17e = pcall(function() local _ = ((if (store and store ~= 0 and store ~= "") then store else globalThis.localStorage)).setItem(KEY, J.stringify(data))
 return true end)
-if not _t16 then return false end
-if _t16 and _t16e ~= nil then return _t16e end end, load = function() local slots = slots
+if not _t17 then return false end
+if _t17 and _t17e ~= nil then return _t17e end end, load = function() local slots = slots
 local byId = byId
 local landed = landed
 local hud = hud
 local goals = goals
 local d = nil
-local _t17, _t17e = pcall(function() d = J.parse(((if (store and store ~= 0 and store ~= "") then store else globalThis.localStorage)).getItem(KEY)) end)
-if not _t17 then  end
+local _t18, _t18e = pcall(function() d = J.parse(((if (store and store ~= 0 and store ~= "") then store else globalThis.localStorage)).getItem(KEY)) end)
+if not _t18 then  end
 if (not (d and d ~= 0 and d ~= "") or (J.typeof(d) ~= "object")) then return false
 end
 for _, s in J_each((if J_T(J.isArray(d.slots)) then d.slots else {})) do if J_T(J.isArray(s)) then J.m_set(slots, J.unpack(J_copy(s)))
 end
 end
+local then_ = J_either(J.num(d.again), 0)
+if (then_ < again) then return true
+end
+if (then_ > again) then forget()
+again = then_
+end
 for _, id in J_each((if J_T(J.isArray(d.landed)) then d.landed else {})) do if J_T(byId[id]) then J.m_add(landed, id)
 end
 end
-if ((J_T(d.best) and (d.best.points > 0)) and J_T(J.isArray(d.best.names))) then bestLine = {points = J.num(d.best.points), names = J.m_map(d.best.names, J.str)}
+if ((J_T(d.best) and (d.best.points > bestLine.points)) and J_T(J.isArray(d.best.names))) then bestLine = {points = J.num(d.best.points), names = J.m_map(d.best.names, J.str)}
 hud.best = bestLine.points
 end
 for _, g in J_each(goals) do local p = (if J_T(d.goals) then d.goals[g.id] else d.goals)
 if (p == -1) then g.done = true
 g.progress = g.goal
-elseif ((if (p and p ~= 0 and p ~= "") then p else 0) > 0) then g.progress = math.min(p, g.goal)
+elseif ((if (p and p ~= 0 and p ~= "") then p else 0) > g.progress) then g.progress = math.min(p, g.goal)
 end
 end
-spots = (if J_T(J.isArray(d.letters)) then d.letters else {})
+for _, id in J_each((if J_T(J.isArray(d.letters)) then d.letters else {})) do if not J.m_includes(spots, id) then J.m_push(spots, id)
+end
+end
 for _, l in J_each(hud.letters) do l.got = J.m_includes(spots, (J.str(place) .. J.str(l.letter)))
 end
-return true end, resetProgress = function() local hud = hud
-local goals = goals
-J.m_clear(landed)
-bestLine = {points = 0, names = {}}
-hud.score = 0; hud.best = hud.score
-for _, g in J_each(goals) do g.done = false
-g.progress = 0
-end
-spots = {}
-for _, l in J_each(hud.letters) do l.got = false
-end
+return true end, resetProgress = function() again = again + 1
+forget()
 J.m_clear(memory)
 setSpecial(0)
 G.save() end}, {slots = function() return slots.all end, best = function() return bestLine end, landedCount = function() return J.size(landed) end, next = function() return J_either(J.m_find(goals, function(g) return (not J_T(g.done)) end), nil) end})

@@ -24,7 +24,7 @@ export function bail(m, cause, on) {
   const u = m.n, vert = !!(m.fly && m.fly.plan && m.fly.plan.kind === 'vert') || (on && on.n && on.n[1] < 0.75) || (S.ground && S.ground.n && S.ground.n[1] < 0.75);
   const spin = v3.add(v3.mul(u, clamp((m.fly ? m.fly.w : S.spin) * 0.6, -8, 8)), v3.mul(cross(UP, S.vel), cause === 'wall' ? -0.25 : 0.35));
   const vel = [...S.vel], v = v3.len(vel); clear(m); S.walk = null;
-  m.fallN = on && on.n ? [...on.n] : [...u]; m.vel = [...vel]; m.tracked = -9; if (!on) m.p = [...m.p];
+  m.hurry = false; m.fallN = on && on.n ? [...on.n] : [...u]; m.vel = [...vel]; m.tracked = -9; if (!on) m.p = [...m.p];
   if (cause === 'wall') { const d = norm([vel[0], 0, vel[2]]); m.vel = mad(vel, d, -v * 1.12); }
   mode(m, 'bail'); board(m, 'loose');
   // On a ramp skaters drop to their knee pads and slide down.
@@ -73,6 +73,8 @@ export function getupStep(m, I, dt) {
 export function boardButton(m, I) {
   const { S } = m;
   if (S.mode === 'bail' || S.mode === 'getup') return;
+  const quick = S.time - (m.asked ?? -9) < 0.75; m.asked = S.time; if (quick && S.mode !== 'walk' && m.got) return; // pressed again and again to get on: once on, he stays on
+  m.got = S.mode === 'walk';
   if (S.mode === 'walk') { if (S.board === 'hand') drop(m); else if (S.board === 'loose') { S.blink = true; board(m, 'fly'); } return; }
   // stepping off: the tail is stepped on and the board jumps up into the hand
   const vel = m.fly ? [...m.vel] : [...S.vel], flying = !!m.fly || ['grind', 'lip', 'plant', 'wall'].includes(S.mode), k = Math.hypot(vel[0], vel[2]);
@@ -121,18 +123,27 @@ export function walk(m, I, dt) {
     const k = W.sphere([p[0], p[1] + c, p[2]], K.radius, touches);
     for (let i = 0; i < k; i++) { const t = touches[i], f = [t.n[0], 0, t.n[2]], l = Math.hypot(f[0], f[2]); if (t.n[1] > 0.6 || t.n[1] < -0.8 || l < 0.3) continue; const a = Math.min(t.depth / l, 0.06); p[0] += f[0] / l * a; p[2] += f[2] / l * a; const into = (m.wv[0] * f[0] + m.wv[2] * f[2]) / l; if (into < 0) { m.wv[0] -= f[0] / l * into; m.wv[2] -= f[2] / l * into; held = Math.max(held, -into); } }
   }
-  // floor
-  const lift = m.air ? 0.3 : K.step, found = W.cast(p[0], p[1] + lift, p[2], 0, -1, 0, lift + (m.air ? Math.max(0.02, -m.vy * dt + 0.02) : 0.32)) && h.ny > 0.12, fy = h.y, fn = found ? [h.nx, h.ny, h.nz] : null;
+  // floor: looked for from well above a step, so that what he stands against is seen as a wall and never walked into
+  const deep = m.air ? Math.max(0.02, -m.vy * dt + 0.02) : 0.32, high = K.step + 0.01;
+  const floor = (x, z, lift) => W.cast(x, p[1] + lift, z, 0, -1, 0, lift + deep) && h.ny > 0.12;
+  let found = floor(p[0], p[2], K.step + 0.4);
+  if (found && h.y - p[1] > high) { // too high to step on: along it, or no further
+    const dx = p[0] - m.p[0], dz = p[2] - m.p[2]; let way = null;
+    for (const a of [0.8, -0.8, 1.45, -1.45]) { const c = Math.cos(a), s = Math.sin(a), x = m.p[0] + (dx * c + dz * s) * c, z = m.p[2] + (dz * c - dx * s) * c; found = floor(x, z, K.step + 0.4); if (!found || h.y - p[1] <= high) { way = [x, z]; break; } }
+    if (way) { p[0] = way[0]; p[2] = way[1]; } else { p[0] = m.p[0]; p[2] = m.p[2]; found = floor(p[0], p[2], K.step + 0.4); if (found && h.y - p[1] > high && !floor(p[0], p[2], K.step)) found = floor(p[0], p[2], K.step + 0.4); } // the last: he is in it already, and comes out on top
+    held = Math.max(held, speed); m.wv[0] = (p[0] - m.p[0]) / dt; m.wv[2] = (p[2] - m.p[2]) / dt;
+  }
+  const fy = h.y, fn = found ? [h.nx, h.ny, h.nz] : null, rise = found ? clamp(-(m.wv[0] * h.nx + m.wv[2] * h.nz) / h.ny, -6, 6) : 0; // rise: how fast the ground comes up under him
   if (m.air) {
     m.vy -= T.g * dt; p[1] += m.vy * dt; if (m.vy < -0.1) m.fell = Math.max(m.fell || -1e9, p[1]);
-    if (found && m.vy <= 0.3 && p[1] <= fy + 0.03) {
+    if (found && m.vy - Math.max(0, rise) <= 0.3 && p[1] <= fy + 0.03) {
       const v = -m.vy; m.air = false; settle(m, p, fy); m.groundN = fn; m.vy = 0; if (v > 9.6 && fn[1] > 0.6) { S.vel = [m.wv[0], -v, m.wv[2]]; m.p = p; return bail(m, 'fall', { n: fn }); }
       S.land = { t: 0, v, quality: 'clean' }; m.bus.emit('footstep', { foot: 'L', run: true, mat: h.mat }); m.wv = v3.mul(m.wv, v > 5 ? 0.5 : 0.9);
     }
-  } else if (found && fy - p[1] < K.step + 0.01) { // small steps are eased, not jumped
+  } else if (found) { // small steps are eased, not jumped
     settle(m, p, fy); m.groundN = fn; m.mat = h.mat;
   } else { m.air = true; m.vy = 0; m.groundN = null; m.fell = p[1]; }
-  if (!m.air && I.pressed.ollie && S.board !== 'drop') { m.air = true; m.vy = Math.sqrt(2 * T.g * K.jump); m.groundN = null; if (g && g[1] < K.steep) { m.wv[0] += g[0] * 1.5; m.wv[2] += g[2] * 1.5; } }
+  if (!m.air && I.pressed.ollie && S.board !== 'drop') { m.air = true; m.vy = Math.sqrt(2 * T.g * K.jump) + clamp(rise, 0, 2.5); m.groundN = null; if (g && g[1] < K.steep) { m.wv[0] += g[0] * 1.5; m.wv[2] += g[2] * 1.5; } }
   // up onto things: hold the stick against them
   if (big > 0.5 && (held > 0.5 || (g && g[1] < 0.8) || (m.air && held > 0.2))) { m.pressT = (m.pressT || 0) + dt; if (m.pressT > 0.12 && climbUp(m, p, dir)) return; } else m.pressT = 0;
   m.p = p; m.q = quat.y(m.yaw);
@@ -174,6 +185,6 @@ export function put(m, s) {
   let p = [...s.pos], n = [...UP]; if (W.cast(p[0], p[1] + 1, p[2], 0, -1, 0, 4) && W.hit.ny > 0.8) { p = [W.hit.x, W.hit.y, W.hit.z]; n = [W.hit.nx, W.hit.ny, W.hit.nz]; m.mat = W.hit.mat; }
   m.p = p; m.n = n; m.dir = norm(flat(dirOf(s.yaw || 0), n)); m.v = 0; m.vel = [0, 0, 0]; m.q = quat.look(m.dir, n); m.bendRate = 0; m.load = 1; m.loadNow = 1; m.soft = 15;
   Object.assign(S, { vel: [0, 0, 0], speed: 0, travel: 1, pop: -1, walk: null, bail: null, load: 1, land: { t: 9, v: 0, quality: 'clean' }, popT: 9, ground: { n, mat: m.mat || 'concrete', slope: 0, vert: false, wall: false } });
-  mode(m, 'ride'); S.modeT = 0; board(m, 'feet'); publish(m, 0, true); m.jumped = true; m.bus.emit('respawn', { pos: [...p], yaw: s.yaw || 0 });
+  m.hurry = false; m.foot = null; mode(m, 'ride'); S.modeT = 0; board(m, 'feet'); publish(m, 0, true); m.jumped = true; m.bus.emit('respawn', { pos: [...p], yaw: s.yaw || 0 });
 }
 function nearest(m) { let b = null, d = Infinity; for (const s of m.spawns) { const q = v3.dist(s.pos, m.S.pos); if (q < d) { d = q; b = s; } } return b || { pos: [0, 0, 0], yaw: 0 }; }

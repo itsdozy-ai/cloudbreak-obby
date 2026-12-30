@@ -33,7 +33,8 @@ tell("Fetching your progress")
 local kept = { settings = { assists = "easy", flick = true, stance = "regular", camera = "normal", invert = false, sound = true, music = true, map = "park", taught = false }, rules = nil, points = 0, deck = "dozy" }
 local got, owner, sure, asked = nil, false, false, false -- the server says who owns the game, and whether it could look
 local function ask() asked = false; task.spawn(function() local ok, text, own, all = pcall(function() return ReplicatedStorage:WaitForChild("Load", 20):InvokeServer() end); local fine, t = pcall(function() return HttpService:JSONDecode(text) end); got = if ok and fine and type(t) == "table" then t else nil; owner, sure, asked = owner or ok and own == true, ok and all == true, true end) end
-ask(); local since = os.clock(); while not asked and os.clock() - since < 15 do task.wait() end local late, t = not sure, got
+ask(); local since = os.clock(); while not (asked and Players.LocalPlayer:GetAttribute("Owner") ~= nil) and os.clock() - since < 15 do task.wait() end local late, t = not sure, got; owner = owner or Players.LocalPlayer:GetAttribute("Owner") == true
+local usual = table.clone(kept.settings)
 if t then for k in kept.settings do if type(t.settings) == "table" and type(t.settings[k]) == type(kept.settings[k]) then kept.settings[k] = t.settings[k] end end kept.rules = if type(t.rules) == "string" then t.rules else nil; if type(t.points) == "number" then kept.points = t.points end if type(t.deck) == "string" then kept.deck = t.deck end end
 local function keep() ReplicatedStorage.Save:FireServer(HttpService:JSONEncode(kept)) end
 local store = { getItem = function() return kept.rules or "null" end, setItem = function(_, text) kept.rules = text; keep() end }
@@ -103,7 +104,7 @@ G.bus.on("bodyHit", function(h) if h.pos and (h.v or 0) > 1.5 then burst(dust, h
 -- ---------------------------------------------------------------- everybody else in the park
 ReplicatedStorage:WaitForChild("Others").OnClientEvent:Connect(function(id, b)
   local pose, wheel, at, deck = Body.unpack(b); if not pose then return end local o = others[id]
-  if not Place.list[at] then return end if Place.list[at].id ~= map or busy then -- on another map: not drawn here
+  if not Place.list[at] then return end if Place.list[at].id ~= map or busy or scene or deck == 0 then -- on another map: not drawn here
     if o and o.body then o.body.gone() end others[id] = { at = { map = at, p = pose.p[0] }, seen = os.clock() }; return end
   if not o or not o.body then local who = Players:GetPlayerByUserId(id); if not who then return end o = { body = Body.new("Skater " .. id), pose = pose }; others[id] = o
     local tag = Instance.new("Part"); tag.Size, tag.Transparency, tag.Anchored, tag.CanCollide, tag.CanQuery, tag.CanTouch, tag.Parent = Vector3.one * 0.1, 1, true, false, false, false, o.body.folder; local bb = Instance.new("BillboardGui"); bb.Size, bb.StudsOffset, bb.MaxDistance = UDim2.fromOffset(160, 22), Vector3.new(0, 1.6, 0), 180; local t = Instance.new("TextLabel"); t.Size, t.BackgroundTransparency, t.Text, t.TextColor3, t.TextSize, t.FontFace = UDim2.fromScale(1, 1), 1, who.DisplayName, Color3.fromRGB(255, 244, 220), 15, FONT; t.Parent = bb; bb.Parent = tag; o.tag = tag end
@@ -121,6 +122,8 @@ local function frame(dt)
   time_ += dt; local I = controls.read(dt); camera = Workspace.CurrentCamera; camera.CameraType = Enum.CameraType.Scriptable
   if busy then return end
   if scene then
+    for id, o in others do if o.body then o.body.gone(); others[id] = { at = o.at, seen = o.seen } end end -- the stage is his alone
+    sent += dt; if sent > 1 and #Players:GetPlayers() > 1 then sent = 0; local _, a = Place.find(map); ReplicatedStorage.Pose:FireServer(Body.pack(G.pose, 0, a, 0)) end -- board 0: he is in the title, nobody sees him skate
     local size = camera.ViewportSize; look(scene.frame(dt, size.X / math.max(1, size.Y))); if screen.update then screen.update(dt) end sounds.update(dt)
     for _, l in letters do l.part.BillboardGui.Enabled = false end return
   end
@@ -139,6 +142,11 @@ local function curtain(title, text) drawn += 1; cover.BackgroundTransparency, co
 local function open_() local mine = drawn; cover.Active = false; for i = 1, 12 do cover.BackgroundTransparency, cover.TextTransparency = i / 12, i / 12; task.wait(0.03); if drawn ~= mine then return end end cover.Visible = false end
 --- He is there, or was called on to somewhere else meanwhile.
 local function arrive() busy = false; local l = later; later = nil; if l then leave() end if l and l[1] ~= map and Place.find(l[1]) then return travel(l[1], l[2], l[3]) elseif l and l[2] then visit(l[1], l[2], l[3]) end open_() end
+--- p.near: a little beside it, where there is room, so that not everybody stands in one spot.
+local function stand(p, yaw)
+  local x, z = p[0], p[2]; if p.near then for _ = 1, 12 do local a, r = math.random() * 2 * math.pi, 0.9 + math.random() * 1.2; local dx, dz = math.cos(a) * r, math.sin(a) * r; if G.sim.beside(p, dx, dz) then x += dx; z += dz; break end end end
+  G.sim.place({ [0] = x, p[1], z }, yaw or 0); G.cam.reset(S)
+end
 --- back: on the way back from a map that did not load.
 function travel(id, p, yaw, back)
   if busy or not Place.find(id) then return end busy = true; local m, was, up = Place.find(id), map, false; curtain(m.name, m.about); controls.drop(); sounds.quiet(1); task.wait(); from = os.clock()
@@ -146,10 +154,10 @@ function travel(id, p, yaw, back)
   local ok, problem = pcall(function() local new = Place.read(id, pause); table.clear(park); for k, v in new do park[k] = v end G.setPark(park); map, settings.map = id, id; spell(); up = Place.show(id, park, pause) end)
   if not ok then warn("Skate:", problem) end
   if not up then screen.say(m.name .. " did not load", nil, 3); if not back and was ~= id then busy = false; return travel(was, nil, nil, true) end end
-  if p then G.sim.place(p, yaw or 0); G.cam.reset(S) else spawn_(park.start) end keep(); arrive()
+  if p then stand(p, yaw) else spawn_(park.start) end keep(); arrive()
 end
-function visit(id, p, yaw) leave(); if busy then later = { id, p, yaw } elseif id ~= map then travel(id, p, yaw) else G.sim.place(p, yaw or 0); G.cam.reset(S) end end
-ReplicatedStorage:WaitForChild("Boss").OnClientEvent:Connect(function(what, who, id, x, y, z, yaw) if what == "bring" then if screen.open then screen.close() end screen.say(who .. " called everybody over", nil, 2.5); visit(id, { [0] = x + math.random() * 3 - 1.5, y + 0.3, z + math.random() * 3 - 1.5 }, yaw) end end)
+function visit(id, p, yaw) leave(); if busy then later = { id, p, yaw } elseif id ~= map then travel(id, p, yaw) else stand(p, yaw) end end
+ReplicatedStorage:WaitForChild("Boss").OnClientEvent:Connect(function(what, who, id, x, y, z, yaw) if what == "bring" then if screen.open then screen.close() end screen.say(who .. " called everybody over", nil, 2.5); visit(id, { [0] = x, y + 0.3, z, near = true }, yaw) end end)
 
 RunService:BindToRenderStep("Skate", Enum.RenderPriority.Camera.Value, function(dt)
   local ok, problem = pcall(frame, math.clamp(dt, 1 / 480, 0.1))
@@ -164,11 +172,13 @@ do
   local ok, problem = pcall(function() scene = Intro.new(G, me, sounds, screen, true) end); if not ok then warn("Skate:", problem); leave(); spawn_(park.start) end
 end
 sounds.start(); arrive()
+-- What the last server wrote down only after he had come here.
+ReplicatedStorage.Save.OnClientEvent:Connect(function(more, text) for _, d in locker.add(more) do screen.say("New board: " .. d.name .. "!", Color3.fromRGB(242, 181, 68), 3) end if type(text) == "string" then kept.rules = text; G.rules.load(); G.rules.save() end end)
 -- The progress that could not be fetched: asked for again, and put together with what was won meanwhile.
 if late then
   screen.say("Your progress is still on its way", nil, 4); while not sure do if asked then task.wait(20); ask() end task.wait(1) end
   local t = got; if t then
-    for k, v in if type(t.settings) == "table" then t.settings else {} do if k ~= "map" and type(v) == type(settings[k]) then settings[k] = v; set(k, v) end end
+    for k, v in if type(t.settings) == "table" then t.settings else {} do if type(v) == type(settings[k]) and settings[k] == usual[k] then settings[k] = v; if k ~= "map" then set(k, v) elseif not Place.find(v) then settings.map = usual.map end end end -- what he has changed meanwhile stays
     if type(t.points) == "number" then locker.add(t.points) end if type(t.deck) == "string" and kept.deck == "dozy" then locker.choose(t.deck); me.ride(locker.deck().id) end
     if type(t.rules) == "string" then kept.rules = t.rules; G.rules.load(); G.rules.save() end keep(); screen.say("Your progress is here", nil, 3)
   end

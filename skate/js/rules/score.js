@@ -42,3 +42,12 @@ export function createMemory(size = 24) {
 }
 /** One more for every different trick in the line, up to 20. */
 export const multiplier = names => Math.min(20, Math.max(1, new Set(names).size));
+/** How much each trick of a line counts, and the multiplier. Going from one pose to the next while standing there, or from manual to manual without a jump, soon stops paying. */
+export function weigh(line) {
+  const names = [], share = []; let poses = 0, row = 0, before = '';
+  for (const it of line) {
+    let n = 1; if (it.kind === 'stance') n = ++poses; else if (it.kind === 'manual') { row = before === 'manual' && !it.in ? row + 1 : 1; n = row; }
+    share.push(n > 2 ? 1 / (n - 1) : 1); if (n <= 3) names.push(it.name); before = it.kind;
+  }
+  return { share, mult: multiplier(names) };
+}

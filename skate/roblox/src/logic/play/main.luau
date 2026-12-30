@@ -97,6 +97,7 @@ local seen = newPose()
 local before = newPose()
 local blinked = false
 local falling = false
+local early = false
 local rest = 0
 local wheel = 0
 local shut = 0
@@ -104,6 +105,7 @@ local lastDt = (1 / 60)
 local turned = 0
 bus.on("bail", function() local b = (if J_T(S.bail) then S.bail else {vel = S.vel, spin = {[0] = 0, 0, 0}})
 falling = true
+early = false
 rest = 0
 R.start(seen, b.vel, b.spin, {prev = before, dt = lastDt, up = b.n, cause = b.cause, knee = b.knee})
 LB.from(seen, before, lastDt, b.vel) end)
@@ -113,6 +115,7 @@ bus.on("getup", function() if (falling and falling ~= 0 and falling ~= "") then 
 anim.from(seen)
 end end)
 bus.on("respawn", function() falling = false
+anim.elsewhere()
 if (R.settled == false) then R.settled = true
 end
 cam.reset(S) end)
@@ -132,7 +135,10 @@ local LB = LB
 local pose = pose
 local G = G
 local P = I.pressed
-if ((((S.mode == "bail") and (falling and falling ~= 0 and falling ~= "")) and (S.modeT > 0.35)) and (J_T(P.board) or J_T(P.ollie))) then sim.getup(R.lying)
+if (((S.mode == "bail") and (falling and falling ~= 0 and falling ~= "")) and J_T(P.board)) then early = true
+end
+if ((((S.mode == "bail") and (falling and falling ~= 0 and falling ~= "")) and (S.modeT > 0.35)) and ((early and early ~= 0 and early ~= "") or J_T(P.ollie))) then sim.getup(R.lying)
+sim.m.hurry = early
 end
 sim.advance(I, cam.yaw, dt)
 local n = math.max(1, math.floor((dt * 120) + 0.5))

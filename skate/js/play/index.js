@@ -19,20 +19,21 @@ export function createPlay({ park, store = null }) {
   const bus = createBus(), world = createWorld(park.solid, park.edges), rules = createRules({ bus, park, store });
   const sim = createSim({ world, spawns: park.spawns, bus, rules, bounds: park.bounds, low: park.low }), S = sim.state, cam = createCamera({ world });
   const anim = createAnimator(), R = createRagdoll({ world, bus }), LB = createLooseBoard({ world, bus });
-  const pose = newPose(), seen = newPose(), before = newPose(); let blinked = false, falling = false, rest = 0, wheel = 0, shut = 0, lastDt = 1 / 60, turned = 0;
+  const pose = newPose(), seen = newPose(), before = newPose(); let blinked = false, falling = false, early = false, rest = 0, wheel = 0, shut = 0, lastDt = 1 / 60, turned = 0;
   bus.on('bail', () => {
-    const b = S.bail || { vel: S.vel, spin: [0, 0, 0] }; falling = true; rest = 0;
+    const b = S.bail || { vel: S.vel, spin: [0, 0, 0] }; falling = true; early = false; rest = 0;
     R.start(seen, b.vel, b.spin, { prev: before, dt: lastDt, up: b.n, cause: b.cause, knee: b.knee }); LB.from(seen, before, lastDt, b.vel);
   });
   bus.on('bodyHit', h => { if (h.v > 2.5) shut = 0.35; });
   bus.on('getup', () => { if (falling) { falling = false; anim.from(seen); } });
-  bus.on('respawn', () => { falling = false; if (R.settled === false) R.settled = true; cam.reset(S); });
+  bus.on('respawn', () => { falling = false; anim.elsewhere(); if (R.settled === false) R.settled = true; cam.reset(S); });
   bus.on('combo', c => { if (c.points > 8000) anim.celebrate(); });
   const G = { bus, world, rules, sim, S, cam, anim, R, LB, pose, view: null, wheel: 0, eyes: 0 };
   /** Goes to another map. */
   G.setPark = p => { Object.assign(world, createWorld(p.solid, p.edges)); sim.setPark(p); rules.setPark(p); cam.reset(S); };
   G.frame = (dt, I = IDLE, scoring = true) => {
-    const P = I.pressed; if (S.mode === 'bail' && falling && S.modeT > 0.35 && (P.board || P.ollie)) sim.getup(R.lying); // no need to wait until he lies still
+    const P = I.pressed; if (S.mode === 'bail' && falling && P.board) early = true; // also when it is pressed the moment he falls
+    if (S.mode === 'bail' && falling && S.modeT > 0.35 && (early || P.ollie)) { sim.getup(R.lying); sim.m.hurry = early; } // no need to wait until he lies still
     sim.advance(I, cam.yaw, dt); const n = Math.max(1, Math.round(dt * 120)), h = dt / n;
     if (S.mode === 'bail' && falling) {
       for (let i = 0; i < n; i++) { LB.step(h, R); R.step(h); } R.pose(pose); pose.board.p = [...LB.p]; pose.board.q = [...LB.q]; sim.track(R.root);

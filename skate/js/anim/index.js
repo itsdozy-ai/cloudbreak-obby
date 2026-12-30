@@ -222,6 +222,8 @@ export function createAnimator() {
   const book = { def: null, run: null, A: null, last: -1, pose: null };
   return {
     update,
+    /** Put down somewhere else: nothing to come from. */
+    elsewhere() { M.old = null; },
     from(old, dur = 0.45) { M.lay = v3.sub(old.p[2] || old.p[1], old.p[0]); M.old = { pose: { p: old.p.map(v => v.slice()), q: old.q.map(v => v.slice()) }, t: 0, dur }; },
     /** A big combo landed: fists up for a moment. */
     celebrate() { M.cheer = 0; },

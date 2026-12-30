@@ -27,6 +27,9 @@
 | Plays the built place, as a player and as the owner | `lune run tests/place.luau SK8TE.rbxl`, `lune run tests/place.luau SK8TE.rbxl - owner` |
 | The same when nothing can be loaded at first | `lune run tests/place.luau SK8TE.rbxl - trouble` |
 | The opening: no fall, the same at any speed, skipped at once | `node tests/intro.mjs` |
+| Every flick, at every speed | `lune run tests/flick.luau` |
+| Several servers and players: saving, friends | `lune run tests/friends.luau SK8TE.rbxl` |
+| What testers found while skating stays mended | `node ../tests/found.mjs` |
 | What testers found on the screens stays mended | `lune run tests/screen.luau SK8TE.rbxl` |
 | Presses everything at random and looks for errors | `lune run tests/monkey.luau SK8TE.rbxl <seed> <minutes>` |
 | Draws every page at ten screen sizes and looks for faults | `node tests/ui.mjs SK8TE.rbxl <folder>` |

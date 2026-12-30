@@ -274,6 +274,8 @@ m.fly = nil
 return _t5.bail(m, "stairs")
 end
 end
+if ((J_T(m.queue) and not J_T(m.queue.none)) and not J_T(m.next)) then m.next = J.assign({}, m.queue, J.all({t = (S.time + 0.3)}, {"t"}))
+end
 S.push = nil
 S.revert = nil
 S.crouch = 0
@@ -290,7 +292,11 @@ m.bus.emit("pop", {power = power, pos = J_copy(S.pos), pop = S.pop})
 end
 if not J_T(F.glide) then begin(m)
 end end
-local function launch(m, power, I) local T = m.T
+local function launch(m, power, I) if ((not (power and power ~= 0 and power ~= "") and J_T(m.queue)) and (m.n[1] > 0.85)) then local q = m.queue
+m.queue = nil
+return _t3.pop(m, (if J_T(q.none) then 0.3 else m.T.pop.flip), I, (if J_T(q.none) then nil else q))
+end
+local T = m.T
 local V = T.vert
 m.lipPop = nil
 local wind = (if ((power and power ~= 0 and power ~= "") and not J_T(I.special)) then I.x else 0)

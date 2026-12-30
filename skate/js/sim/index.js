@@ -66,6 +66,13 @@ export function createSim({ world, spawns = [], bus, rules, bounds, joint = 3, l
     state: S, step, advance, m,
     respawn: i => respawn(m, i),
     place: (pos, yaw = 0) => put(m, { pos: [...pos], yaw }),
+    /** Whether somebody can stand dx, dz beside a place: nothing between, and the same ground under it. */
+    beside(pos, dx, dz) {
+      const l = Math.hypot(dx, dz) || 1, d = [dx / l, 0, dz / l]; for (const h of [0.3, 1, 1.6]) if (world.ray([pos[0], pos[1] + h, pos[2]], d, l + 0.6)) return false;
+      const lie = (x, z) => { const hit = world.ray([x, pos[1] + 0.6, z], [0, -1, 0], 1); return !!hit && Math.abs(hit.t - 0.6) < 0.25; };
+      for (const k of [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]]) if (!lie(pos[0] + dx + k[0], pos[2] + dz + k[1])) return false;
+      return true;
+    },
     /** Another map: the world has already been changed. */
     setPark(p) { m.spawns = spawns = p.spawns; m.bounds = bounds = p.bounds; low = p.low ?? world.bounds[1] - 4; m.floor = low + 4; m.safe = []; respawn(m, 0); },
     set({ stance, assists } = {}) { if (stance) S.stance = stance; if (assists && TUNE.assist[assists]) { m.level = assists; m.A = m.boss ? helped(m.boss, assists) : TUNE.assist[assists]; } },

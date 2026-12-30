@@ -1,7 +1,7 @@
 // Off the ground: leaving lips, vert airs, spins, flips and grabs, and touching down again.
 import { v3, quat, smooth, lerp } from '../core/math.js';
 import { UP, clamp, damp, angleAbout, bend, hermite, hermiteV, mode, shift, pick, ahead, bodySign, deg, rad } from './mover.js';
-import { faceAt, startManual, secondFoot, taps } from './ride.js';
+import { faceAt, startManual, secondFoot, taps, pop } from './ride.js';
 import { lockNear, hitWall } from './edges.js';
 import { bail } from './foot.js';
 
@@ -10,6 +10,7 @@ const level = d => norm([d[0], 0, d[2]]);
 
 /** Rolled off the end of what was under the wheels. power 0: no pop. */
 export function launch(m, power, I) {
+  if (!power && m.queue && m.n[1] > 0.85) { const q = m.queue; m.queue = null; return pop(m, q.none ? 0.3 : m.T.pop.flip, I, q.none ? null : q); } // a trick asked for just before the edge still counts
   const { T } = m, V = T.vert; m.lipPop = null; const wind = power && !I.special ? I.x : 0;
   m.vel = v3.mul(m.dir, m.v);
   if ((I.grind || m.want) && m.n[1] < 0.8 && lockNear(m, I, 0.5, true)) return;
@@ -38,6 +39,7 @@ export function takeoff(m, { popped = false, power = 0, plan = null, windUp = 0,
     m.rough += 1; // down a stair
     if (m.rough > (m.A.softFall ? 3.4 : 2.4) && m.v > 1.6) { S.vel = m.vel; m.fly = null; return bail(m, 'stairs'); }
   }
+  if (m.queue && !m.queue.none && !m.next) m.next = { ...m.queue, t: S.time + 0.3 }; // asked for just under the lip: then above it
   S.push = null; S.revert = null; S.crouch = 0; m.charge = 0; m.queue = null; m.foot = null; m.sliding = false; m.offT = 0;
   if (m.slideOn) { m.slideOn = false; m.bus.emit('slide', { on: false }); }
   if (popped) { S.popT = 0; m.bus.emit('pop', { power, pos: [...S.pos], pop: S.pop }); }

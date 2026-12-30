@@ -486,7 +486,7 @@ pose.board.p = v3_add(F.p, quat_rotTo(_s1, F.q, pose.board.p))
 pose.board.q = quat_norm(quat_mulTo(_s1, F.q, pose.board.q))
 M.F = {p = J_copy(F.p), q = J_copy(F.q), v = J_copy(vel), w = quat_rot(F.q, J_set3(_s1, 0, (if J_T(S.spin) then S.spin else 0), 0)), now = (if J_T(F.now) then F.now else nil)}
 return (if J_T(M.old) then leave(dt) else pose) end
-return {update = update, from = function(old, dur) if dur == nil then dur = 0.45 end
+return {update = update, elsewhere = function() M.old = nil end, from = function(old, dur) if dur == nil then dur = 0.45 end
 M.lay = v3_sub((if J_T(old.p[2]) then old.p[2] else old.p[1]), old.p[0])
 M.old = {pose = {p = J.m_map(old.p, function(v) return J_copy(v) end), q = J.m_map(old.q, function(v) return J_copy(v) end)}, t = 0, dur = dur} end, celebrate = function() M.cheer = 0 end, preview = function(def, t) local book = book
 if (book.def ~= def) then book.def = def

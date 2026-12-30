@@ -90,6 +90,7 @@ local function _damp(a, b, rate, dt) return (b + ((a - b) * math.exp((-rate * dt
 local function _wrapAngle(a) a = math.fmod((a + 3.141592653589793), 6.283185307179586)
 return (if (a < 0) then (a + 3.141592653589793) else (a - 3.141592653589793)) end
 local function J_under(v) return math.ceil(v) - 1 end
+local _k3 = {[0] = 0.8, (-0.8), 1.45, (-1.45)}
 local function J_len(t) if type(t) == "string" then return #t end local n = t.n; if type(n) == "number" then return n end return if t[0] ~= nil then #t + 1 else #t end
 local _s1 = {[0] = 0, 0, 0, 0}
 local _s2 = {[0] = 0, 0, 0, 0}
@@ -186,6 +187,7 @@ local vel = J_copy(S.vel)
 local v = v3_len(vel)
 clear(m)
 S.walk = nil
+m.hurry = false
 m.fallN = (if ((on and on ~= 0 and on ~= "") and J_T(on.n)) then J_copy(on.n) else J_copy(u))
 m.vel = J_copy(vel)
 m.tracked = -9
@@ -290,6 +292,11 @@ end end
 local function boardButton(m, I) local S = m.S
 if ((S.mode == "bail") or (S.mode == "getup")) then return
 end
+local quick = ((S.time - (if m.asked ~= nil then m.asked else -9)) < 0.75)
+m.asked = S.time
+if ((quick and (S.mode ~= "walk")) and J_T(m.got)) then return
+end
+m.got = (S.mode == "walk")
 if (S.mode == "walk") then if (S.board == "hand") then drop(m)
 elseif (S.board == "loose") then S.blink = true
 board(m, "fly")
@@ -422,15 +429,42 @@ held = math.max(held, -into)
 end
 end
 end
-local lift = (if J_T(m.air) then 0.3 else K.step)
-local found = (if J_T(W.cast(p[0], (p[1] + lift), p[2], 0, -1, 0, (lift + (if J_T(m.air) then math.max(0.02, ((-(m.vy) * dt) + 0.02)) else 0.32)))) then (h.ny > 0.12) else false)
+local deep = (if J_T(m.air) then math.max(0.02, ((-(m.vy) * dt) + 0.02)) else 0.32)
+local high = (K.step + 0.01)
+local function floor(x, z, lift) return (if J_T(W.cast(x, (p[1] + lift), z, 0, -1, 0, (lift + deep))) then (h.ny > 0.12) else false) end
+local found = floor(p[0], p[2], (K.step + 0.4))
+if ((found and found ~= 0 and found ~= "") and ((h.y - p[1]) > high)) then local dx = (p[0] - m.p[0])
+local dz = (p[2] - m.p[2])
+local way = nil
+for _, a in J_next, _k3, -1 do local c = math.cos(a)
+local s = math.sin(a)
+local x = (m.p[0] + (((dx * c) + (dz * s)) * c))
+local z = (m.p[2] + (((dz * c) - (dx * s)) * c))
+found = floor(x, z, (K.step + 0.4))
+if (not (found and found ~= 0 and found ~= "") or ((h.y - p[1]) <= high)) then way = {[0] = x, z}
+break
+end
+end
+if (way and way ~= 0 and way ~= "") then p[0] = way[0]
+p[2] = way[1]
+else p[0] = m.p[0]
+p[2] = m.p[2]
+found = floor(p[0], p[2], (K.step + 0.4))
+if (((found and found ~= 0 and found ~= "") and ((h.y - p[1]) > high)) and not J_T(floor(p[0], p[2], K.step))) then found = floor(p[0], p[2], (K.step + 0.4))
+end
+end
+held = math.max(held, speed)
+m.wv[0] = ((p[0] - m.p[0]) / dt)
+m.wv[2] = ((p[2] - m.p[2]) / dt)
+end
 local fy = h.y
 local fn = (if (found and found ~= 0 and found ~= "") then {[0] = h.nx, h.ny, h.nz} else nil)
+local rise = (if (found and found ~= 0 and found ~= "") then _clamp((-(((m.wv[0] * h.nx) + (m.wv[2] * h.nz))) / h.ny), -6, 6) else 0)
 if J_T(m.air) then m.vy = (m.vy - (T.g * dt))
 p[1] = (p[1] + (m.vy * dt))
 if (m.vy < -0.1) then m.fell = math.max((if J_T(m.fell) then m.fell else -1000000000), p[1])
 end
-if (((found and found ~= 0 and found ~= "") and (m.vy <= 0.3)) and (p[1] <= (fy + 0.03))) then local v = -(m.vy)
+if (((found and found ~= 0 and found ~= "") and ((m.vy - math.max(0, rise)) <= 0.3)) and (p[1] <= (fy + 0.03))) then local v = -(m.vy)
 m.air = false
 settle(m, p, fy)
 m.groundN = fn
@@ -443,7 +477,7 @@ S.land = {t = 0, v = v, quality = "clean"}
 m.bus.emit("footstep", {foot = "L", run = true, mat = h.mat})
 m.wv = v3_mul(m.wv, (if (v > 5) then 0.5 else 0.9))
 end
-elseif ((found and found ~= 0 and found ~= "") and ((fy - p[1]) < (K.step + 0.01))) then settle(m, p, fy)
+elseif (found and found ~= 0 and found ~= "") then settle(m, p, fy)
 m.groundN = fn
 m.mat = h.mat
 else m.air = true
@@ -452,7 +486,7 @@ m.groundN = nil
 m.fell = p[1]
 end
 if ((not J_T(m.air) and J_T(I.pressed.ollie)) and (S.board ~= "drop")) then m.air = true
-m.vy = math.sqrt(((2 * T.g) * K.jump))
+m.vy = (math.sqrt(((2 * T.g) * K.jump)) + _clamp(rise, 0, 2.5))
 m.groundN = nil
 if ((g and g ~= 0 and g ~= "") and (g[1] < K.steep)) then m.wv[0] = (m.wv[0] + (g[0] * 1.5))
 m.wv[2] = (m.wv[2] + (g[2] * 1.5))
@@ -504,6 +538,8 @@ m.load = 1
 m.loadNow = 1
 m.soft = 15
 J.assign(S, J.all({vel = {[0] = 0, 0, 0}, speed = 0, travel = 1, pop = -1, walk = nil, bail = nil, load = 1, land = {t = 9, v = 0, quality = "clean"}, popT = 9, ground = {n = n, mat = (if J_T(m.mat) then m.mat else "concrete"), slope = 0, vert = false, wall = false}}, {"walk", "bail"}))
+m.hurry = false
+m.foot = nil
 mode(m, "ride")
 S.modeT = 0
 board(m, "feet")

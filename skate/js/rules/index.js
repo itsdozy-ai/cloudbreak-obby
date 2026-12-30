@@ -9,7 +9,7 @@ import { createBus } from '../core/bus.js';
 import { TRICKS } from './tricks.js';
 import { createSlots, CONTEXTS, DIRS } from './slots.js';
 import { createNaming, stanceOf, turns } from './naming.js';
-import { itemPoints, createMemory, multiplier } from './score.js';
+import { itemPoints, createMemory, weigh } from './score.js';
 import { CHALLENGES, LEVELS } from './challenges.js';
 import { HAWK, SKATERS, NOTE } from './skaters.js';
 
@@ -51,7 +51,8 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
   let grace = 0, alive = false;   // time left to go on; is a combo running
   let foot = null, last = null, wall = null; // last: the item that ended with a landing just now
   let high = null, turn = 0, full = false, msgT = 0, dirty = false, saveT = 0, liveKey = '', slideT = -9, travel = 1, landT = 9, endT = 9, reverted = true, synced = true, posBefore = null, rolled = 0;
-  let stairs = [], spots = [], place = ''; // spots: letters found, with the map's name in front of them
+  let again = 0, stairs = [], spots = [], place = ''; // again: how often he started over; spots: letters found, with the map's name in front of them
+  const soon = () => { dirty = true; saveT = Math.max(saveT, 1.7); }; // something worth keeping: written down at once, in case he leaves
   let bestLine = { points: 0, names: [] };
 
   const say = (text, t = 2) => { hud.message = text; msgT = t; };
@@ -85,9 +86,9 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
     line.push(it); fresh.push(it); alive = true; grace = GRACE; refresh(); return it;
   }
   function refresh() {
-    hud.combo.length = 0; let sum = 0;
-    for (const it of line) { it.points = Math.round(itemPoints(it) * it.factor / 10) * 10; sum += it.points; hud.combo.push({ name: it.name, points: it.points }); }
-    hud.base = sum; hud.mult = multiplier(line.map(i => i.name));
+    hud.combo.length = 0; let sum = 0; const w = weigh(line);
+    for (let i = 0; i < line.length; i++) { const it = line[i]; it.points = Math.round(itemPoints(it) * it.factor * w.share[i] / 10) * 10; sum += it.points; hud.combo.push({ name: it.name, points: it.points }); }
+    hud.base = sum; hud.mult = w.mult;
   }
   /** Rolling away on the wheels: what was done now counts. */
   function safe() {
@@ -96,7 +97,7 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
     for (const it of items) {
       memory.add(it.name);
       const f = factOf(it);
-      for (const id of f.ids) if (!landed.has(id)) { landed.add(id); dirty = true; bus.emit('newTrick', { def: byId[id] }); fact({ type: 'new', def: byId[id], ids: [] }); }
+      for (const id of f.ids) if (!landed.has(id)) { landed.add(id); soon(); bus.emit('newTrick', { def: byId[id] }); fact({ type: 'new', def: byId[id], ids: [] }); }
       fact(f);
       const signature = f.signature;
       if (it.points > 60) setSpecial(signature ? 0.3 : hud.special + clamp(it.points / 9000, 0.01, 0.10) * it.factor + (it.factor === 1 ? 0.045 : 0));
@@ -105,10 +106,10 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
   function bank() {
     safe();
     if (line.length) {
-      const names = line.map(i => i.name), mult = multiplier(names), points = Math.round(hud.base * mult);
+      const names = line.map(i => i.name), mult = weigh(line).mult, points = Math.round(hud.base * mult);
       if (points > 0) {
         hud.score += points;
-        if (points > bestLine.points) { bestLine = { points, names }; hud.best = points; dirty = true; if (names.length > 1 || points > 1000) say('Best line!', 2.5); }
+        if (points > bestLine.points) { bestLine = { points, names }; hud.best = points; soon(); if (names.length > 1 || points > 1000) say('Best line!', 2.5); }
         bus.emit('combo', { names, points, mult });
         fact({ type: 'combo', names, points, mult, items: line, kinds: line.map(i => i.kind), ids: [] });
       }
@@ -238,14 +239,14 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
   on('lipEnd', e => { if (open && open.kind === 'lip') finish(e.t); });
   on('stance', e => { if (e.def) begin('stance', e.def, {}); });
   on('bail', () => { lose(); setSpecial(hud.special - 0.4); foot = null; wall = null; });
-  on('respawn', () => { air = null; open = null; clear(); });
-  on('boardHand', () => { did.hand = true; if (air || open) lose(); else bank(); });
+  on('respawn', () => { air = null; open = null; foot = null; clear(); });
+  on('boardHand', () => { did.hand = true; foot = null; if (air || open) lose(); else bank(); });
   on('boardDown', () => fact({ type: 'boardDown', ids: [] }));
   on('push', () => { if (alive && !open && !air) bank(); fact({ type: 'push', ids: [] }); });
   on('slide', e => { if (e.on !== false && now - slideT > 1.5 && S.brake > 0.15 && landT > 0.25) { slideT = now; if (alive && !air && !open) { add({ kind: 'plain', name: 'Powerslide', points: 60 }); grace = GRACE_MORE; } mark('powerslide'); fact({ type: 'slide', ids: [] }); } });
   function revert() { if (reverted) return; reverted = true; mark('revert'); if (alive) { add({ kind: 'plain', name: 'Revert', points: 100 }); grace = GRACE_MORE; } }
   on('revert', () => { if (landT < 0.9 && !air && !open) revert(); }); // later than that it is only the skater turning round
-  const mark = id => { if (byId[id] && !landed.has(id)) { landed.add(id); dirty = true; bus.emit('newTrick', { def: byId[id] }); } };
+  const mark = id => { if (byId[id] && !landed.has(id)) { landed.add(id); soon(); bus.emit('newTrick', { def: byId[id] }); } };
 
   /** What we see by looking at S: rolling, turning, dropping in, wallrides, reverts. */
   function look(dt) {
@@ -280,7 +281,7 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
     else if (S.mode !== 'air' || (air && air.t > 0.35)) high = null;
     travel = S.travel;
     posBefore = posBefore || [0, 0, 0]; posBefore[0] = S.pos[0]; posBefore[1] = S.pos[1]; posBefore[2] = S.pos[2];
-    for (const l of hud.letters) if (!l.got && Math.hypot(S.pos[0] - l.pos[0], (S.pos[1] + 0.8 - l.pos[1]) * 0.7, S.pos[2] - l.pos[2]) < 1.3) { l.got = true; spots.push(`${place}${l.letter}`); dirty = true; say('Letter ' + l.letter + '!', 2); bus.emit('letter', { letter: l.letter }); fact({ type: 'letter', letter: l.letter, ids: [] }); }
+    for (const l of hud.letters) if (!l.got && Math.hypot(S.pos[0] - l.pos[0], (S.pos[1] + 0.8 - l.pos[1]) * 0.7, S.pos[2] - l.pos[2]) < 1.3) { l.got = true; spots.push(`${place}${l.letter}`); soon(); say('Letter ' + l.letter + '!', 2); bus.emit('letter', { letter: l.letter }); fact({ type: 'letter', letter: l.letter, ids: [] }); }
   }
 
   const G = {
@@ -347,22 +348,27 @@ export function createRules({ bus = createBus(), park = null, store = null } = {
     fillSpecial() { setSpecial(1); },
     save() {
       dirty = false; saveT = 0;
-      const data = { v: 1, slots: slots.changes(), landed: [...landed], best: bestLine, goals: Object.fromEntries(goals.filter(g => g.progress).map(g => [g.id, g.done ? -1 : g.progress])), letters: spots };
+      const data = { v: 1, again, slots: slots.changes(), landed: [...landed], best: bestLine, goals: Object.fromEntries(goals.filter(g => g.progress).map(g => [g.id, g.done ? -1 : g.progress])), letters: spots };
       try { (store || globalThis.localStorage).setItem(KEY, JSON.stringify(data)); return true; } catch { return false; }
     },
+    /** Puts what was kept together with what he did since: also when it comes late, nothing he won meanwhile is lost. */
     load() {
       let d = null; try { d = JSON.parse((store || globalThis.localStorage).getItem(KEY)); } catch { /* no storage here */ }
       if (!d || typeof d !== 'object') return false;
       for (const s of Array.isArray(d.slots) ? d.slots : []) if (Array.isArray(s)) slots.set(...s);
+      const then = +d.again || 0; if (then < again) return true; // from before he started over
+      if (then > again) { forget(); again = then; }
       for (const id of Array.isArray(d.landed) ? d.landed : []) if (byId[id]) landed.add(id);
-      if (d.best && d.best.points > 0 && Array.isArray(d.best.names)) { bestLine = { points: +d.best.points, names: d.best.names.map(String) }; hud.best = bestLine.points; }
-      for (const g of goals) { const p = d.goals && d.goals[g.id]; if (p === -1) { g.done = true; g.progress = g.goal; } else if ((p || 0) > 0) g.progress = Math.min(p, g.goal); }
-      spots = Array.isArray(d.letters) ? d.letters : []; for (const l of hud.letters) l.got = spots.includes(`${place}${l.letter}`);
+      if (d.best && d.best.points > bestLine.points && Array.isArray(d.best.names)) { bestLine = { points: +d.best.points, names: d.best.names.map(String) }; hud.best = bestLine.points; }
+      for (const g of goals) { const p = d.goals && d.goals[g.id]; if (p === -1) { g.done = true; g.progress = g.goal; } else if ((p || 0) > g.progress) g.progress = Math.min(p, g.goal); }
+      for (const id of Array.isArray(d.letters) ? d.letters : []) if (!spots.includes(id)) spots.push(id);
+      for (const l of hud.letters) l.got = spots.includes(`${place}${l.letter}`);
       return true;
     },
     /** Forgets goals, landed tricks and scores. Slots stay. */
-    resetProgress() { landed.clear(); bestLine = { points: 0, names: [] }; hud.best = hud.score = 0; for (const g of goals) { g.done = false; g.progress = 0; } spots = []; for (const l of hud.letters) l.got = false; memory.clear(); setSpecial(0); G.save(); },
+    resetProgress() { again++; forget(); memory.clear(); setSpecial(0); G.save(); },
   };
+  function forget() { landed.clear(); bestLine = { points: 0, names: [] }; hud.best = hud.score = 0; for (const g of goals) { g.done = false; g.progress = 0; } spots = []; for (const l of hud.letters) l.got = false; }
   /** If the park names no places for the letters: 4 metres in front of five starting points that are far apart. */
   function lettersFrom(p) {
     const named = (p.spawns || []).filter(s => /letter/i.test(s.name)).map(s => s.pos); if (named.length >= 5) return named.slice(0, 5);

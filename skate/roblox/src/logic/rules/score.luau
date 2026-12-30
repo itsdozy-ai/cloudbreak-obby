@@ -60,4 +60,20 @@ end
 return _clamp((1 - (n * 0.22)), 0.1, 1) end, add = function(name) J.m_push(list, name)
 if (J_len(list) > size) then J.m_shift(list)
 end end, clear = function() list = {} end} end
-return {base = base, QUALITY = QUALITY, airPoints = airPoints, itemPoints = itemPoints, createMemory = createMemory, multiplier = multiplier}
+local function weigh(line) local names = {}
+local share = {}
+local poses = 0
+local row = 0
+local before = ""
+for _, it in J_each(line) do local n = 1
+if (it.kind == "stance") then n = (function() poses = poses + 1; return poses end)()
+elseif (it.kind == "manual") then row = (if ((before == "manual") and not J_T(it["in"])) then (row + 1) else 1)
+n = row
+end
+J.m_push(share, (if (n > 2) then (1 / (n - 1)) else 1))
+if (n <= 3) then J.m_push(names, it.name)
+end
+before = it.kind
+end
+return {share = share, mult = multiplier(names)} end
+return {base = base, QUALITY = QUALITY, airPoints = airPoints, itemPoints = itemPoints, createMemory = createMemory, multiplier = multiplier, weigh = weigh}
