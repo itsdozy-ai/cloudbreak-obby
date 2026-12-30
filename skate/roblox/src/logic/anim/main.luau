@@ -194,13 +194,15 @@ boardWay()
 turnHead(dt)
 if (M.was ~= S.mode) then M.slow = (if ((M.was == "plant") or (M.was == "stance")) then 0.6 else 0)
 M.was = S.mode
+M.over = (rot(C.hips.q, {[0] = 0, 1, 0})[1] < -0.3)
 end
 if (M.slow > 0) then M.slow = (M.slow - dt)
 K.rate = math.min(K.rate, 9)
 end
-for _, l in J.each(C.foot) do l.quick = (if (M.slow > 0) then 3.4 else 0)
+for _, l in J.each(C.foot) do l.quick = (if (M.slow > 0) then (if J.T(M.over) then 2.7 else 3.4) else 0)
+l.hang = (if ((M.slow > 0) and J.T(M.over)) then (M.slow / 0.3) else 0)
 end
-for _, h in J.each(C.hand) do h.quick = 0
+for _, h in J.each(C.hand) do h.quick = (if ((S.mode == "plant") or (M.slow > 0)) then 3.2 else 0)
 end
 build(P, C)
 for _, f in J.each(K.posts) do f(C)
@@ -230,7 +232,7 @@ local cap = function(v, m) local l = len(v)
 return (if (l > m) then mul(v, (m / l)) else v) end
 if (((cut and cut ~= 0 and cut ~= "") and not J.T(M.fresh)) and J.T(M.F.now)) then M.held = M.F.now
 kick = {v = {[0] = 0, 0, 0}, w = {[0] = 0, 0, 0}}
-elseif ((J.T(M.fresh) and J.T(M.held)) and not (jump and jump ~= 0 and jump ~= "")) then kick = {v = rot(inv, cap(sub(M.held.v, now.v), 7)), w = rot(inv, cap(sub(M.held.w, now.w), 9))}
+elseif ((J.T(M.fresh) and J.T(M.held)) and not (jump and jump ~= 0 and jump ~= "")) then kick = {v = rot(inv, mul(cap(sub(M.held.v, now.v), 7), (if J.T(K.popped) then 0.5 else 1))), w = rot(inv, cap(sub(M.held.w, now.w), 9))}
 M.held = nil
 end
 M.fresh = cut
@@ -239,6 +241,9 @@ end
 end
 M.key = key
 blend.step(C, dt, {cut = cut, rate = K.rate, jump = jump, kick = kick})
+for _, l in J.each(C.foot) do if ((l.hang > 0) and (l.free.p[1] < 0.12)) then l.free.p[1] = 0.12
+end
+end
 life(S, dt, F, (not not (kick and kick ~= 0 and kick ~= "")))
 pin(dt, F)
 C.air = (S.mode == "air")

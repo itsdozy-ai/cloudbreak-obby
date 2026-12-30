@@ -125,7 +125,7 @@ Turn.from = function(self, q) if J.T(self.raw) then self.o = quat.toVec(qm(q, qu
 self.ov = {[0] = 0, 0, 0}
 end end
 local ease = function(x) return (if (x <= 0) then 0 else (if (x >= 1) then 1 else ((x * x) * (3 - (2 * x))))) end
-local limb = function() return {fp = Place.new(), bp = Place.new(), fq = Turn.new(), hp = Place.new(), hq = Turn.new(), w = 0, nums = nil, go = nil} end
+local limb = function() return {fp = Place.new(), bp = Place.new(), fq = Turn.new(), hp = Place.new(), hq = Turn.new(), w = 0, on = false, at = nil, aq = nil, av = nil, cq = nil, nums = nil, go = nil} end
 local Blend = {}
 Blend.new = function(...) local self = {}
 self.reset = function(...) return Blend.reset(self, ...) end
@@ -153,7 +153,7 @@ local _t5 = _t2.jump; if _t5 == nil then _t5 = nil end
 local jump = _t5
 local _t6 = _t2.kick; if _t6 == nil then _t6 = nil end
 local kick = _t6
-local p
+local q, p
 local a = (0.045 + ((150 * dt) * dt))
 local b = (0.22 + ((500 * dt) * dt))
 local w = rate
@@ -177,10 +177,8 @@ C.hips.q = qm(C.chest, self.hipsQ.step(low, dt, cut, b, w))
 C.board.p = self.board.step(C.board.p, dt, cut, a, w)
 C.board.q = self.boardQ.step(C.board.q, dt, cut, (0.4 + ((900 * dt) * dt)), w)
 for i = 0, 1 do for _, _t7 in J.each({[0] = {[0] = C.foot[i], self.foot[i], true}, {[0] = C.hand[i], self.hand[i], false}}) do local l, s, foot = _t7[0], _t7[1], _t7[2]
+local on
 local lw = (if (foot and foot ~= 0 and foot ~= "") then (w * 1.2) else (w * 0.85))
-local near = (if (foot and foot ~= 0 and foot ~= "") then nil else s.bp.step(rot(c0, sub(l.free.p, h0)), dt, cut, (a * 0.5), lw))
-l.free.p = s.fp.step(l.free.p, dt, cut, a, lw, (if (foot and foot ~= 0 and foot ~= "") then nil else kick))
-l.free.q = s.fq.step(l.free.q, dt, cut, b, lw)
 if (s.w <= 0) then s.hp.raw = nil
 s.hq.raw = nil
 s.hp.o = {[0] = 0, 0, 0}
@@ -192,17 +190,69 @@ s.hq.v = {[0] = 0, 0, 0}
 end
 l.held.p = s.hp.step(l.held.p, dt, cut, a, lw)
 l.held.q = s.hq.step(l.held.q, dt, cut, b, lw)
-local go = (dt * (if J.T(l.quick) then l.quick else (if (foot and foot ~= 0 and foot ~= "") then 11 else 6.5)))
+local go = (dt * (if J.T(l.quick) then l.quick else (if (foot and foot ~= 0 and foot ~= "") then 8 else 6.5)))
+on = (l.on > 0.5)
+local near
+local change = cut
+local turned = false
+if (foot and foot ~= 0 and foot ~= "") then if (on and on ~= 0 and on ~= "") then l.free.p = add(C.board.p, rot(C.board.q, l.held.p))
+l.free.q = qm(C.board.q, l.held.q)
+end
+turned = ((on ~= s.on) and (not J.T(self.first)))
+if (on ~= s.on) then change = true
+s.on = on
+end
+near = s.bp.step(rot(quat.inv(C.hips.q), sub(l.free.p, C.hips.p)), dt, change, (a * 0.5), lw)
+else near = s.bp.step(rot(c0, sub(l.free.p, h0)), dt, cut, (a * 0.5), lw)
+end
+l.free.p = s.fp.step(l.free.p, dt, change, a, lw, (if (foot and foot ~= 0 and foot ~= "") then nil else kick))
+l.free.q = s.fq.step(l.free.q, dt, change, b, lw)
+if not (foot and foot ~= 0 and foot ~= "") then local at = s.at
+local q = s.aq
+s.at = nil
+if (((s.w > 0) and (on and on ~= 0 and on ~= "")) and not (l.plant > 0)) then local k = ease(s.w)
+s.at = v3.lerp(l.free.p, add(C.board.p, rot(C.board.q, l.held.p)), k)
+s.aq = quat.slerp(l.free.q, qm(C.board.q, l.held.q), k)
+s.av = (if (at and at ~= 0 and at ~= "") then mul(sub(s.at, at), (1 / dt)) else {[0] = 0, 0, 0})
+elseif ((not (on and on ~= 0 and on ~= "") and J.T(s.on)) and (at and at ~= 0 and at ~= "")) then local un = quat.inv(C.chest)
+local p = add(at, mul(s.av, dt))
+local to = rot(un, sub(p, C.hips.p))
+s.fp.from(p, s.av)
+s.fq.from(q)
+s.bp.from(to, rot(un, s.av))
+l.free.p = p
+l.free.q = q
+near = to
+s.cq = qm(un, q)
+end
+if (not (on and on ~= 0 and on ~= "") and J.T(s.cq)) then if ((s.w > 0) and not (l.turn > 0)) then l.free.q = qm(C.chest, s.cq)
+else s.cq = nil
+end
+end
+s.on = on
+end
+if ((turned and turned ~= 0 and turned ~= "") and (on and on ~= 0 and on ~= "")) then local back = quat.inv(C.board.q)
+local at = rot(back, sub(l.free.p, C.board.p))
+local k = clamp(((0.05 - at[1]) / 0.15))
+if ((k > 0) and (rot(C.board.q, {[0] = 0, 1, 0})[1] > 0.15)) then local out = (if ((at[0] + (0.2 * rot(back, rot(l.free.q, {[0] = 0, 0, 1}))[0])) < 0) then -5.5 else 5.5)
+local v = rot(C.board.q, {[0] = (out * k), k, 0})
+s.fp.ov = add(s.fp.ov, v)
+s.bp.ov = add(s.bp.ov, rot(quat.inv(C.hips.q), v))
+end
+end
+if ((foot and foot ~= 0 and foot ~= "") and (on and on ~= 0 and on ~= "")) then go = (go * clamp((1.8 - len(s.fq.o)), 0.1, 1))
+end
 if J.T(self.first) then s.w = l.on
 end
 s.w = clamp((if (l.on > s.w) then math.min(l.on, (s.w + go)) else math.max(l.on, (s.w - go))))
-l.w = s.w
+l.grip = s.w
+l.w = (if not (on and on ~= 0 and on ~= "") then 0 else s.w)
 local N = (if (foot and foot ~= 0 and foot ~= "") then {[0] = "knee", "toe"} else {[0] = "elbow", "twist", "flex", "curl", "turn", "plant"})
 if (not J.T(s.nums) or J.T(self.first)) then s.nums = J.m_map(N, function(n) return l[n] end)
 s.go = J.m_map(N, function() return 0 end)
-else local g = 24
+else for n = 0, J.under(J.len(N)) do local g = (if (N[n] == "plant") then 13 else 24)
 local e = math.exp((-g * dt))
-for n = 0, J.under(J.len(N)) do local to = l[N[n]]
+local to = l[N[n]]
 local x = (s.nums[n] - to)
 local u = (s.go[n] + (g * x))
 s.nums[n] = (to + ((x + (u * dt)) * e))
@@ -210,16 +260,15 @@ s.go[n] = ((s.go[n] - ((u * g) * dt)) * e)
 l[N[n]] = s.nums[n]
 end
 end
-if (near and near ~= 0 and near ~= "") then local k = ease(clamp(l.plant))
-if (k < 1) then local p = add(C.hips.p, rot(C.chest, near))
+do local k = (if (foot and foot ~= 0 and foot ~= "") then (1 - ease(clamp(l.hang))) else ease(clamp(l.plant)))
+if (k < 1) then local p = add(C.hips.p, rot((if (foot and foot ~= 0 and foot ~= "") then C.hips.q else C.chest), near))
 l.free.p = (if (k > 0) then v3.lerp(p, l.free.p, k) else p)
-end
-end
+end end
 end
 end
 self.first = false
 self.turned = C.whole
-local q = C.whole.q
+q = C.whole.q
 p = C.whole.p
 if ((math.abs(q[3]) > 0.9999999) and (len(p) < 0.000001)) then return
 end

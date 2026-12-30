@@ -17,11 +17,11 @@ local _t3 = require(script.Parent.Parent.anim.deck)
 local DECK = _t3.DECK
 local deckTop = _t3.deckTop
 local RAD = _t3.RAD
-local twoBone, place, clearDeck, keepOff, solve, add, sub, mul, mad, dot, cross, norm, len, rot, qm, X, Y, Z, side, LEG, ARM, up, low, LEGMAX, LEGMIN, arm, fore, ARMMAX, aim, soft, T, nearTurn, ease, SOLES
+local twoBone, place, clearDeck, keepOff, solve, add, sub, mul, mad, dot, cross, norm, len, rot, qm, X, Y, Z, DOWN, side, LEG, ARM, up, low, LEGMAX, LEGMIN, arm, fore, ARMMAX, aim, soft, T, nearTurn, ease, SOLES
 twoBone = function(out, a, t, l1, l2, bend, sgn, way, frame, most) local d = sub(t, a)
 local l = J.either(len(d), 0.000001)
 d = mul(d, (1 / l))
-local L = clamp(soft(l, (l1 + l2)), (if (l1 > 0.35) then 0.24 else 0.155), (l1 + l2))
+local L = clamp(soft(l, (l1 + l2)), (if (l1 > 0.35) then LEGMIN else 0.155), (l1 + l2))
 local b = sub(bend, mul(d, dot(bend, d)))
 b = norm(b)
 if J.T(way.b) then local o = rot(frame, way.b)
@@ -47,16 +47,26 @@ end
 p = add(board.p, rot(board.q, l.held.p))
 q = qm(board.q, l.held.q)
 return (if (w >= 1) then {p = p, q = q} else {p = v3.lerp(l.free.p, p, w), q = quat.slerp(l.free.q, q, w)}) end
-clearDeck = function(f, board, inv) local push = 0
-for _, s in J.each(SOLES) do local c = rot(inv, sub(add(f.p, rot(f.q, s)), board.p))
-if ((math.abs(c[0]) > (DECK.half + 0.01)) or (math.abs(c[2]) > DECK.tip)) then continue
-end
+clearDeck = function(f, board, inv, way, k, dt) local push = 0
+local over = true
+local n = rot(board.q, Y)
+if (n[1] > 0.35) then for _, s in J.each(SOLES) do local c = rot(inv, sub(add(f.p, rot(f.q, s)), board.p))
 local d = (deckTop(c[2]) - c[1])
-if ((d > 0) and (d < 0.1)) then push = math.max(push, (d * (1 - smooth(0.06, 0.1, d))))
+if (d > 0.02) then over = false
+end
+if (((d <= 0) or (math.abs(c[0]) > (DECK.half + 0.01))) or (math.abs(c[2]) > DECK.tip)) then continue
+end
+if (J.T(way.over) and (d < 0.16)) then push = math.max(push, d)
+elseif (d < 0.1) then push = math.max(push, (d * (1 - smooth(0.06, 0.1, d))))
 end
 end
-if (push and push ~= 0 and push ~= "") then f.p = add(f.p, rot(board.q, {[0] = 0, push, 0}))
-end end
+else over = false
+end
+way.over = (if (over and over ~= 0 and over ~= "") then over else (if J.T(way.over) then (push > 0) else way.over))
+local o = mul((if J.T(way.out) then way.out else {[0] = 0, 0, 0}), math.exp((-14 * dt)))
+local less = (push - dot(o, n))
+way.out = (if ((less > 0) and (push > 0)) then mad(o, n, less) else o)
+f.p = add(f.p, v3.lerp(mul(n, push), way.out, k)) end
 keepOff = function(h, C, k) local d
 local low = add(C.hips.p, rot(C.hips.q, {[0] = 0, 0.08, 0}))
 local high = add(low, add(rot(C.hips.q, {[0] = 0, 0.12, 0}), rot(C.chest, {[0] = 0, 0.26, 0})))
@@ -70,17 +80,18 @@ local t = clamp((dot(sub(h.p, low), d) / dot(d, d)))
 out(mad(low, d, t), 0.175)
 out(face, 0.165) end
 solve = function(C, pose, dt) if dt == nil then dt = (1 / 60) end
+local asks, most
 local P = pose.p
 local Q = pose.q
 local board = C.board
 local inv = quat.inv(board.q)
-C.loose = (if J.T(C.air) then C.air else (not not (((C.hand[0].plant + C.hand[1].plant) > 0.5) and ((C.hand[0].w + C.hand[1].w) > 0))))
+local lean = (if J.T(C.air) then 1 else clamp((3 * math.max((C.hand[0].plant * ease(C.hand[1].grip)), (C.hand[1].plant * ease(C.hand[0].grip))))))
+local slack = (if (C.loose == nil) then lean else (C.loose + clamp((lean - C.loose), (-10 * dt), (10 * dt))))
+C.loose = slack
 local feet = J.m_map(C.foot, function(f) return place(f, board) end)
 local hands = J.m_map(C.hand, function(h) return place(h, board) end)
 local level = rot(board.q, Y)[1]
-J.m_forEach(C.foot, function(f, i) if ((f.w < 1) and (level > 0.35)) then clearDeck(feet[i], board, inv)
-end end)
-J.m_forEach(C.hand, function(h, i) local k = ((1 - ease(h.w)) * (1 - (if J.T(h.plant) then h.plant else 0)))
+J.m_forEach(C.hand, function(h, i) local k = ((1 - ease(h.grip)) * (1 - (if J.T(h.plant) then h.plant else 0)))
 if (k > 0) then keepOff(hands[i], C, k)
 end end)
 local hp = J.m_slice(C.hips.p)
@@ -89,23 +100,25 @@ local cq = C.chest
 local reachLegs = function(n) for k = 0, J.under(n) do for i = 0, 1 do local s = add(hp, rot(hq, OFFSET[LEG[i].top]))
 local d = sub(feet[i].p, s)
 local l = J.either(len(d), 0.000001)
-local hold = (if J.T(C.foot[i].plant) then 1 else (0.55 + (0.45 * ease(C.foot[i].w))))
+local hold = (if J.T(C.foot[i].plant) then 1 else (0.55 + (0.45 * ease(C.foot[i].grip))))
 if (l > (LEGMAX * 0.985)) then hp = mad(hp, d, (((l - (LEGMAX * 0.985)) / l) * hold))
 elseif (l < LEGMIN) then hp = mad(hp, d, (((l - LEGMIN) / l) * hold))
 end
 end
 end end
 reachLegs(4)
-for i = 0, 1 do if ((C.hand[i].w > 0) and (C.hand[(1 - i)].plant > 0.02)) then local sq = quat.slerp(hq, cq, 0.5)
-local j = add(add(hp, rot(hq, OFFSET[B.spine])), add(rot(sq, OFFSET[B.chest]), rot(cq, add(OFFSET[ARM[i].clav], OFFSET[ARM[i].top]))))
-local d = sub(hands[i].p, j)
+local shoulder = function(i) local sq = quat.slerp(hq, cq, 0.5)
+return add(add(hp, rot(hq, OFFSET[B.spine])), add(rot(sq, OFFSET[B.chest]), rot(cq, add(OFFSET[ARM[i].clav], OFFSET[ARM[i].top])))) end
+local shift = function(m) board.p = add(board.p, m)
+J.m_forEach(C.hand, function(h, n) if (h.grip > 0) then hands[n].p = add(hands[n].p, mul(m, ease(h.grip)))
+end end)
+J.m_forEach(C.foot, function(f, n) feet[n].p = add(feet[n].p, mul(m, ease(f.grip))) end) end
+local fetch = function(i, most, k) local d = sub(hands[i].p, shoulder(i))
 local l = len(d)
-local over = (((l - (ARMMAX * 0.96)) * ease(C.hand[i].w)) * C.hand[(1 - i)].plant)
-if (over > 0) then local m = mul(d, (-over / l))
-board.p = add(board.p, m)
-hands[i].p = add(hands[i].p, m)
-J.m_forEach(C.foot, function(f, k) feet[k].p = add(feet[k].p, mul(m, ease(f.w))) end)
-end
+local over = ((l - most) * k)
+if (over > 0) then shift(mul(d, (-over / l)))
+end end
+for i = 0, 1 do if ((C.hand[i].grip > 0) and (C.hand[(1 - i)].plant > 0)) then fetch(i, (ARMMAX * 0.96), (ease(C.hand[i].grip) * C.hand[(1 - i)].plant))
 end
 end
 local fold = 0
@@ -124,35 +137,30 @@ local sp = add(hp, rot(hq, OFFSET[B.spine]))
 local cp = add(sp, rot(sq, OFFSET[B.chest]))
 return {sq = sq, sp = sp, cp = cp} end
 local S = spineAt()
-local need = 0
 local hp0 = hp
 local hq0 = hq
 local cq0 = cq
-local holds = J.m_map({[0] = 0, 1}, function(i) local w = math.max(ease(C.hand[i].w), (if J.T(C.hand[i].plant) then C.hand[i].plant else 0))
-need = math.max(need, (if (w > 0.02) then w else 0))
-return (if (w > 0.02) then 1 else 0) end)
-do local k = 0
-local _t4 = false
-while true do
-if _t4 then k = k + 1 end
-_t4 = true
-if not ((k < 8) and (need and need ~= 0 and need ~= "")) then break end
-do local moved = false
-for i = 0, 1 do if not J.T(holds[i]) then continue
+local bendTo = function(one, two) hp = hp0
+hq = hq0
+cq = cq0
+S = spineAt()
+for k = 0, 7 do local moved = false
+for i = 0, 1 do if not J.T((if (i and i ~= 0 and i ~= "") then two else one)) then continue
 end
 local A = ARM[i]
 local j = add(S.cp, rot(cq, add(OFFSET[A.clav], OFFSET[A.top])))
 local d = sub(hands[i].p, j)
 local l = len(d)
 local over = (l - (ARMMAX * 0.99))
-if (over <= 0.001) then continue
+if (over <= 0) then continue
 end
-moved = true
+if (over > 0.001) then moved = true
+end
 local dir = mul(d, (1 / l))
 local lever = sub(j, hp)
 local ax = cross(lever, dir)
 local al = len(ax)
-if (al > 0.02) then local a = math.min(0.35, (((0.75 * over) * al) / ((al * al) + 0.02)))
+if (al > 0.0001) then local a = math.min(0.35, (((0.75 * over) * al) / ((al * al) + 0.02)))
 local turn = quat.axis(mul(ax, (1 / al)), a)
 cq = qm(turn, cq)
 hq = qm(quat.slerp({[0] = 0, 0, 0, 1}, turn, 0.45), hq)
@@ -162,12 +170,40 @@ end
 if not (moved and moved ~= 0 and moved ~= "") then break
 end
 reachLegs(2)
-S = spineAt() end
+S = spineAt()
 end end
-if ((need > 0) and (need < 1)) then hp = v3.lerp(hp0, hp, need)
-hq = quat.slerp(hq0, hq, need)
-cq = quat.slerp(cq0, cq, need)
-reachLegs(2)
+asks = J.m_map({[0] = 0, 1}, function(i) return math.max((ease(C.hand[i].grip) * (1 - J.either(C.hand[(1 - i)].plant, 0))), (if J.T(C.hand[i].plant) then C.hand[i].plant else 0)) end)
+most = math.max(asks[0], asks[1])
+local least = math.min(asks[0], asks[1])
+if (most > 0) then local i = (if (asks[0] >= asks[1]) then 0 else 1)
+local share = (least / most)
+if (share < 1) then bendTo((i == 0), (i == 1))
+end
+local hp1 = hp
+local hq1 = hq
+local cq1 = cq
+if (share > 0) then bendTo(true, true)
+if (share < 1) then hp = v3.lerp(hp1, hp, share)
+hq = quat.slerp(hq1, hq, share)
+cq = quat.slerp(cq1, cq, share)
+end
+end
+if (most < 1) then hp = v3.lerp(hp0, hp, most)
+hq = quat.slerp(hq0, hq, most)
+cq = quat.slerp(cq0, cq, most)
+end
+if ((most < 1) or ((share > 0) and (share < 1))) then reachLegs(2)
+end
+if (slack > 0) then for n = 0, 1 do if (C.hand[n].grip > 0) then fetch(n, (ARMMAX * 0.99), (ease(C.hand[n].grip) * slack))
+end
+end
+for n = 0, 3 do local k = math.fmod(n, 2)
+local d = sub(feet[k].p, add(hp, rot(hq, OFFSET[LEG[k].top])))
+local l = J.either(len(d), 0.000001)
+if (l < LEGMIN) then shift(mul(d, ((((LEGMIN - l) / l) * slack) * ease(C.foot[k].grip))))
+end
+end
+end
 S = spineAt()
 end
 P[B.hips] = hp
@@ -184,6 +220,10 @@ end
 Q[B.neck] = qm(cq, quat.fromVec(mul(rel, 0.42)))
 Q[B.head] = qm(cq, quat.fromVec(rel))
 P[B.head] = add(P[B.neck], rot(Q[B.neck], OFFSET[B.head]))
+J.m_forEach(C.foot, function(f, i) if (f.w < 1) then clearDeck(feet[i], board, inv, f.way, (1 - ease(f.w)), dt)
+else f.way.over = true
+f.way.out = nil
+end end)
 local off = {[0] = 0, 0, 0}
 local own = 0
 for i = 0, 1 do local L = LEG[i]
@@ -198,7 +238,9 @@ local fp = ft.p
 local toe = f.toe
 for k = 0, 1 do local ff = rot(fq, Z)
 local o = (f.knee * RAD)
-local bend = J.m_map({[0] = 0, 1, 2}, function(n) return (((hf[n] * 0.55) + (ff[n] * 0.65)) + ((hl[n] * s) * math.tan(o))) end)
+local d = rot(quat.inv(hq), norm(sub(fp, a)))
+local kf = (if (d[1] > 0.98) then hf else rot(hq, rot(quat.between(DOWN, d), Z)))
+local bend = J.m_map({[0] = 0, 1, 2}, function(n) return ((((hf[n] * 0.55) + (kf[n] * 0.2)) + (ff[n] * 0.65)) + ((hl[n] * s) * math.tan(o))) end)
 f.way.keep = (k == 1)
 twoBone(T, a, fp, up, low, bend, 1, f.way, hq, (11 * dt))
 if (k and k ~= 0 and k ~= "") then break
@@ -218,7 +260,7 @@ end
 P[L.top] = a
 P[L.mid] = T.mid
 P[L["end"]] = T["end"]
-if (f.w > 0) then local w = ease(f.w)
+if (f.grip > 0) then local w = ease(f.grip)
 own = (own + w)
 for n = 0, 2 do off[n] = (off[n] + ((T["end"][n] - fp[n]) * w))
 end
@@ -229,9 +271,9 @@ Q[L["end"]] = fq
 P[L.tip] = add(T["end"], rot(fq, OFFSET[L.tip]))
 Q[L.tip] = qm(fq, quat.x((-(clamp(toe, -25, 60)) * RAD)))
 end
-if (J.T(C.loose) and (own and own ~= 0 and own ~= "")) then local m = mul(off, (1 / math.max(1, own)))
+if ((slack > 0) and (own and own ~= 0 and own ~= "")) then local m = mul(off, (slack / math.max(1, own)))
 board.p = add(board.p, m)
-J.m_forEach(C.hand, function(h, i) if (h.w > 0) then hands[i].p = add(hands[i].p, mul(m, ease(h.w)))
+J.m_forEach(C.hand, function(h, i) if (h.grip > 0) then hands[i].p = add(hands[i].p, mul(m, ease(h.grip)))
 end end)
 end
 for i = 0, 1 do local a, back
@@ -265,14 +307,14 @@ P[A["end"]] = T["end"]
 Q[A.top] = aim(T.d1, T.h, A.rt)
 local fq = aim(T.d2, T.h, A.rm)
 local loose = qm(fq, qm(quat.axis(A.axis, ((-s * h.twist) * RAD)), quat.z(((-s * h.flex) * RAD))))
-local w = math.max(ease(h.w), h.turn)
+local w = math.max(ease(h.grip), h.turn)
 local hdq = (if (w <= 0) then loose else (if (w >= 1) then t.q else quat.slerp(loose, t.q, w)))
 local r = qm(quat.inv(fq), hdq)
 if (r[3] < 0) then r = {[0] = -(r[0]), -(r[1]), -(r[2]), -(r[3])}
 end
 local tw = nearTurn((2 * math.atan2((((r[0] * A.axis[0]) + (r[1] * A.axis[1])) + (r[2] * A.axis[2])), r[3])), (if J.T(h.way.tw) then h.way.tw else 0))
 local roll = clamp(tw, -1.9, 1.9)
-local most = (17 * dt)
+local most = (14 * dt)
 if (h.way.roll ~= nil) then roll = (h.way.roll + clamp((roll - h.way.roll), -most, most))
 end
 h.way.roll = roll
@@ -311,6 +353,7 @@ qm = quat.mul
 X = {[0] = 1, 0, 0}
 Y = {[0] = 0, 1, 0}
 Z = {[0] = 0, 0, 1}
+DOWN = {[0] = 0, -1, 0}
 side = function(i) return (if (i and i ~= 0 and i ~= "") then -1 else 1) end
 local N = function(l, i) return B[(J.str(l) .. (if (i and i ~= 0 and i ~= "") then "R" else "L"))] end
 LEG = J.m_map({[0] = 0, 1}, function(i) return {top = N("thigh", i), mid = N("shin", i), ["end"] = N("foot", i), tip = N("toe", i)} end)
@@ -318,7 +361,7 @@ ARM = J.m_map({[0] = 0, 1}, function(i) return {clav = N("clav", i), top = N("ar
 up = LENGTH[B.shinL]
 low = LENGTH[B.footL]
 LEGMAX = (up + low)
-LEGMIN = 0.225
+LEGMIN = 0.24
 arm = LENGTH[B.foreL]
 fore = LENGTH[B.handL]
 ARMMAX = (arm + fore)

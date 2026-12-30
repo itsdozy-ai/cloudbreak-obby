@@ -59,10 +59,11 @@ end
 if (k > 0.02) then K.post(function(C) C.hand[(if (mv.hand == "back") then 1 else 0)].on = 0 end)
 end
 end
-if (J.T(mv.boardOff) or J.m_test(J.regex("one-foot|beni|madonna|judo", ""), name)) then local give = smooth(0.7, 0.8, u)
-if (give > 0) then P.ffOn = (if (u > 0.72) then 1 else P.ffOn)
-P.bfOn = (if (u > 0.72) then 1 else P.bfOn)
+if (J.T(mv.boardOff) or J.m_test(J.regex("one-foot|beni|madonna|judo", ""), name)) then local give = smooth(0.62, 0.8, u)
+if (give > 0) then P.ffOn = (if (u > 0.78) then 1 else P.ffOn)
+P.bfOn = (if (u > 0.78) then 1 else P.bfOn)
 P.hipH = lerp(P.hipH, 0.56, give)
+P.chFwd = lerp(P.chFwd, math.max(P.chFwd, 22), give)
 P.bdX = (P.bdX * (1 - give))
 P.bdZ = (P.bdZ * (1 - give))
 P.bdY = lerp(P.bdY, 0.05, give)

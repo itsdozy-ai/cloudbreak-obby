@@ -16,6 +16,7 @@ local toward = _t2.toward
 local nudge = _t2.nudge
 local facing = _t2.facing
 local over = _t2.over
+local tip = _t2.tip
 local _t3 = require(script.Parent.Parent.anim.deck)
 local RAD = _t3.RAD
 local handTurn = _t3.handTurn
@@ -45,14 +46,16 @@ local _t13 = _t7.turn; if _t13 == nil then _t13 = 0 end
 local turn = _t13
 local _t14 = _t7.tilt; if _t14 == nil then _t14 = 0 end
 local tilt = _t14
-local _t15 = _t7["in"]; if _t15 == nil then _t15 = 0.42 end
-local from = _t15
+local _t15 = _t7.stand; if _t15 == nil then _t15 = 0.6 end
+local stand = _t15
+local _t16 = _t7["in"]; if _t16 == nil then _t16 = 0.42 end
+local from = _t16
 local through = _t7.through
-local _t16 = _t7.arm; if _t16 == nil then _t16 = {[0] = 0.03, 0.525, 0.06} end
-local arm = _t16
+local _t17 = _t7.arm; if _t17 == nil then _t17 = {[0] = 0.03, 0.525, 0.06} end
+local arm = _t17
 local up = smooth(0, from, t)
 local other = (1 - hand)
-set(P, J.assign({}, {hipH = 0.6, hipFwd = 10, chFwd = 16, chYaw = -76, chSide = (if (hand and hand ~= 0 and hand ~= "") then -8 else 8), hipYaw = -86, bal = 0.1, bdY = 0.05, ffZ = 0.18, bfZ = -0.24, ffKnee = 14, bfKnee = 14, lkYaw = -84, lkDown = -34}, part))
+set(P, J.assign({}, {hipH = 0.5, hipFwd = 44, chFwd = 64, chYaw = -76, chSide = (if (hand and hand ~= 0 and hand ~= "") then -8 else 8), hipYaw = -86, bal = 0.35, arm = 0.1, bdY = 0.05, ffZ = 0.18, bfZ = -0.24, ffKnee = 14, bfKnee = 14, lkYaw = -84, lkDown = -34}, part))
 local o = (if (hand and hand ~= 0 and hand ~= "") then "b" else "f")
 local r = v3.lerp({[0] = 0.24, 0.26, 0.26}, arm, up)
 P[(J.str(o) .. "Out")] = r[0]
@@ -68,9 +71,11 @@ P[(J.str(q) .. "Elb")] = (0.5 * up)
 end
 K.rate = 13
 K.post(function(C) local a = (lerp(-70, (-178 + tilt), up) * RAD)
-local q = quat.mul(quat.y((turn * RAD)), quat.x(a))
 local palm = (if (both and both ~= 0 and both ~= "") then v3.lerp(C.hand[0].free.p, C.hand[1].free.p, 0.5) else J.m_slice(C.hand[hand].free.p))
 local at = {[0] = 0, 0.05, 0.02}
+local h = quat.rot(quat.x(a), v3.sub(C.hips.p, palm))
+tip(C, quat.z(((-(math.atan2(h[0], math.max(0.2, h[1]))) * stand) * up)), palm)
+local q = quat.mul(quat.y((turn * RAD)), quat.x(a))
 over(C, q, palm, at)
 local back = quat.inv(q)
 for _, i in J.each((if (both and both ~= 0 and both ~= "") then {[0] = 0, 1} else {[0] = hand})) do local h = C.hand[i]
@@ -84,14 +89,14 @@ h.on = 0
 h.free.p = v3.add(palm, quat.rot(back, v3.sub(h.free.p, at)))
 h.free.q = quat.mul(back, h.free.q)
 end end) end
-handstand = function(P, K, t, _t17) local _t18 = _t17.hands; if _t18 == nil then _t18 = {[0] = 0.3, -0.3} end
-local hands = _t18
-local _t19 = _t17.legs; if _t19 == nil then _t19 = {} end
-local legs = _t19
-local _t20 = _t17.nose; if _t20 == nil then _t20 = 0 end
-local nose = _t20
-local _t21 = _t17.arms; if _t21 == nil then _t21 = 0.52 end
-local arms = _t21
+handstand = function(P, K, t, _t18) local _t19 = _t18.hands; if _t19 == nil then _t19 = {[0] = 0.3, -0.3} end
+local hands = _t19
+local _t20 = _t18.legs; if _t20 == nil then _t20 = {} end
+local legs = _t20
+local _t21 = _t18.nose; if _t21 == nil then _t21 = 0 end
+local nose = _t21
+local _t22 = _t18.arms; if _t22 == nil then _t22 = 0.52 end
+local arms = _t22
 local up = smooth(0, 0.55, t)
 local sway = ((math.sin((K.time * 1.9)) * 3) + (clamp((if J.T(K.S.balance) then K.S.balance else 0), -1, 1) * 9))
 if (nose and nose ~= 0 and nose ~= "") then seat(P, {[0] = 0, DECK.wheel, -(DECK.truck)}, 0, nose, 0, {at = {[0] = 0, DECK.wheel, -(DECK.truck)}})
@@ -151,15 +156,15 @@ h.turn = 1
 h.on = 0
 h.elbow = 0.4
 end end) end
-onTail = function(P, K, a, _t22) if _t22 == nil then _t22 = {} end
-local _t23 = _t22.front; if _t23 == nil then _t23 = "truck" end
-local front = _t23
-local _t24 = _t22.hop; if _t24 == nil then _t24 = 0 end
-local hop = _t24
-local _t25 = _t22.roll; if _t25 == nil then _t25 = 0 end
-local roll = _t25
-local _t26 = _t22.holdNose; if _t26 == nil then _t26 = true end
-local holdNose = _t26
+onTail = function(P, K, a, _t23) if _t23 == nil then _t23 = {} end
+local _t24 = _t23.front; if _t24 == nil then _t24 = "truck" end
+local front = _t24
+local _t25 = _t23.hop; if _t25 == nil then _t25 = 0 end
+local hop = _t25
+local _t26 = _t23.roll; if _t26 == nil then _t26 = 0 end
+local roll = _t26
+local _t27 = _t23.holdNose; if _t27 == nil then _t27 = true end
+local holdNose = _t27
 local c = (if (a > 85) then {[0] = 0, 0.147, -0.405} else {[0] = 0, (deckTop(-0.405) - 0.012), -0.405})
 set(P, {hipYaw = -176, chYaw = -172, lkYaw = -176, hipH = 0.8, hipFwd = 12, chFwd = 14, chSide = 0, fOut = 0.3, fUp = -0.2, bOut = 0.42, bUp = -0.02, bal = 0.4, hipX = 0, hipZ = 0.2, ffOn = 0, bfOn = 0})
 local q = {[0] = 0, 0, 0}
@@ -195,17 +200,17 @@ P.bdRoll = roll
 P.hipH = h
 P.hipX = x
 P.hipZ = z end
-flick = function(P, K, t, mv, _t27) if _t27 == nil then _t27 = {} end
-local _t28 = _t27.start; if _t28 == nil then _t28 = 0.3 end
-local start = _t28
-local _t29 = _t27["end"]; if _t29 == nil then _t29 = 0.72 end
-local end_ = _t29
-local _t30 = _t27.height; if _t30 == nil then _t30 = 0.3 end
-local height = _t30
-local _t31 = _t27.hand; if _t31 == nil then _t31 = false end
-local hand = _t31
-local _t32 = _t27.low; if _t32 == nil then _t32 = false end
-local low = _t32
+flick = function(P, K, t, mv, _t28) if _t28 == nil then _t28 = {} end
+local _t29 = _t28.start; if _t29 == nil then _t29 = 0.3 end
+local start = _t29
+local _t30 = _t28["end"]; if _t30 == nil then _t30 = 0.72 end
+local end_ = _t30
+local _t31 = _t28.height; if _t31 == nil then _t31 = 0.3 end
+local height = _t31
+local _t32 = _t28.hand; if _t32 == nil then _t32 = false end
+local hand = _t32
+local _t33 = _t28.low; if _t33 == nil then _t33 = false end
+local low = _t33
 local h = hopUp(t, start, (end_ + 0.04))
 local k = smooth((start + 0.02), (end_ - 0.02), t)
 local load = (smooth(0, 0.18, t) * (1 - smooth((start - 0.04), (start + 0.05), t)))
@@ -231,7 +236,7 @@ P.twist = ((K.lipSign * 100) * u)
 P.pivY = 0
 hold(K, 1, edge, where)
 K.post(function(C) local f = C.foot[1]
-f.free.p = {[0] = 0, 0.09, 0}
+f.free.p = {[0] = (-0.26 * math.sin((math.pi * clamp((t / 0.34))))), 0.09, 0}
 f.free.q = quat.y(((P.twist - 80) * RAD))
 f.plant = 1 end) end
 swing = function(P, z) local a = (P.bdYaw * RAD)
@@ -417,7 +422,7 @@ h.free.q = handTurn(quat.rot(q, {[0] = -1, 0, -0.3}), {[0] = 0, -1, 0}, false)
 h.turn = 1
 h.plant = 1 end) end, ["crail-stall"] = function(P, K) lipped(P, K, {[0] = 0, 0.12, -0.345}, (K.lipSign * 180), 9, {hipH = 0.52, hipFwd = 38, chFwd = 62, chYaw = -40, bfZ = -0.335, ffZ = 0.14, fUp = 0.18, fOut = 0.36, fFwd = -0.06}, {w = 0.25, pull = 0.6})
 hold(K, 1, "nose", 0, {open = 0.6})
-balancing(P, K, "z") end, invert = function(P, K, t) return planted(P, K, t, {turn = K.plantTurn(t), edge = "toe", where = 0}) end, ["frontside-invert"] = function(P, K, t) return planted(P, K, t, {hand = 0, turn = K.plantTurn(t), edge = "toe", where = 0}) end, ["andrecht-invert"] = function(P, K, t) return planted(P, K, t, {turn = K.plantTurn(t), edge = "heel", where = 0.2, tilt = 10, part = {hipFwd = -14, chFwd = -8, bdRoll = 34, bdX = 0.14, bdY = 0.12, hipH = 0.62}}) end, eggplant = function(P, K, t) return planted(P, K, t, {hand = 0, turn = K.plantTurn(t), edge = "toe", where = -0.05, part = {chFwd = 26}}) end, ["one-foot-eggplant"] = function(P, K, t) planted(P, K, t, {hand = 0, turn = K.plantTurn(t), edge = "toe", where = -0.05, part = {chFwd = 26, ffOn = (if (t < 0.35) then 1 else 0), fpX = -0.06, fpY = 0.03, fpZ = 0.55, fpYaw = -50, fpDown = 36}}) end, ["gymnast-plant"] = function(P, K, t) return planted(P, K, t, {both = true, turn = K.plantTurn(t), part = {hipH = 0.8, hipFwd = 2, chFwd = 0, chYaw = -84, chSide = 0, ffZ = 0.14, bfZ = -0.18}}) end, ["layback-air"] = function(P, K, t) return planted(P, K, t, {turn = (K.lipSign * (90 + (20 * smooth(0, 1, t)))), edge = "toe", where = 0, tilt = 58, arm = {[0] = 0.46, 0.02, -0.12}, part = {chFwd = 6, hipFwd = 4}}) end, ["tuck-knee-invert"] = function(P, K, t) return planted(P, K, t, {turn = K.plantTurn(t), edge = "toe", where = 0.05, part = {hipFwd = -10, chFwd = 0, bdRoll = 40, bdX = 0.18, bdY = 0.14, ffKnee = -20, bfKnee = -26}}) end, sadplant = function(P, K, t) return planted(P, K, t, {turn = K.plantTurn(t), edge = "toe", where = 0, part = {bdNose = -26, hipZ = -0.13, hipH = 0.64, ffKnee = 0}}) end, ["happy-plant"] = function(P, K, t) return planted(P, K, t, {turn = K.plantTurn(t), edge = "toe", where = 0, part = {bdNose = 26, hipZ = 0.13, hipH = 0.64, bfKnee = 0}}) end, ["smith-vert"] = function(P, K, t) return planted(P, K, t, {turn = (K.plantTurn(t) + 50), edge = "toe", where = 0.1, part = {bdYaw = 30, bdNose = -14, hipZ = -0.06}}) end, ["one-foot-invert"] = function(P, K, t) return planted(P, K, t, {turn = K.plantTurn(t), edge = "toe", where = -0.1, part = {ffOn = (if (t < 0.35) then 1 else 0), fpX = -0.05, fpY = 0, fpZ = 0.52, fpYaw = -50, fpDown = 40}}) end, ["miller-flip"] = function(P, K, t) return planted(P, K, t, {hand = 0, turn = K.plantTurn(t), edge = "toe", where = 0, part = {chFwd = 22}}) end, ["frontside-footplant"] = function(P, K, t) return copingFoot(P, K, t, "toe", 0.1, {}) end, ["indy-plant"] = function(P, K, t) return copingFoot(P, K, t, "toe", 0, {}) end, ["texas-plant"] = function(P, K, t) return copingFoot(P, K, t, "tail", 0, {bdZ = 0.62, bdY = 0.4, bdNose = 14, hipFwd = 34, chFwd = 42}) end}
+balancing(P, K, "z") end, invert = function(P, K, t) return planted(P, K, t, {turn = K.plantTurn(t), edge = "toe", where = 0}) end, ["frontside-invert"] = function(P, K, t) return planted(P, K, t, {hand = 0, turn = K.plantTurn(t), edge = "toe", where = 0}) end, ["andrecht-invert"] = function(P, K, t) return planted(P, K, t, {turn = K.plantTurn(t), edge = "heel", where = 0.2, tilt = 10, part = {hipFwd = -14, chFwd = -8, bdRoll = 60, bdX = 0.3, bdY = 0.26, hipH = 0.62, bal = 0.25, arm = 0.5}}) end, eggplant = function(P, K, t) return planted(P, K, t, {hand = 0, turn = K.plantTurn(t), edge = "toe", where = -0.05, part = {chFwd = 70}}) end, ["one-foot-eggplant"] = function(P, K, t) planted(P, K, t, {hand = 0, turn = K.plantTurn(t), edge = "toe", where = -0.05, part = {chFwd = 70, ffOn = (if (t < 0.35) then 1 else 0), fpX = -0.06, fpY = 0.03, fpZ = 0.55, fpYaw = -50, fpDown = 36}}) end, ["gymnast-plant"] = function(P, K, t) return planted(P, K, t, {both = true, turn = K.plantTurn(t), part = {hipH = 0.8, hipFwd = 2, chFwd = 0, chYaw = -84, chSide = 0, ffZ = 0.14, bfZ = -0.18}}) end, ["layback-air"] = function(P, K, t) return planted(P, K, t, {turn = (K.lipSign * (90 + (20 * smooth(0, 1, t)))), edge = "toe", where = 0, tilt = 58, stand = 0, arm = {[0] = 0.46, 0.02, -0.12}, part = {hipH = 0.46, chFwd = 62, hipFwd = 40, arm = 0.5}}) end, ["tuck-knee-invert"] = function(P, K, t) return planted(P, K, t, {turn = K.plantTurn(t), edge = "toe", where = 0.05, part = {hipFwd = 40, chFwd = 64, bdRoll = 14, bdX = 0.03, bdY = 0.05, hipH = 0.54, ffKnee = -20, bfKnee = -26}}) end, sadplant = function(P, K, t) return planted(P, K, t, {turn = K.plantTurn(t), edge = "toe", where = 0, part = {bdNose = -26, hipZ = -0.13, hipH = 0.55, ffKnee = 0}}) end, ["happy-plant"] = function(P, K, t) return planted(P, K, t, {turn = K.plantTurn(t), edge = "toe", where = 0.3, part = {bdNose = 26, hipZ = 0.1, hipH = 0.55, bfKnee = 0}}) end, ["smith-vert"] = function(P, K, t) return planted(P, K, t, {turn = (K.plantTurn(t) + 50), edge = "toe", where = 0.1, part = {bdYaw = 30, bdNose = -14, hipZ = -0.06}}) end, ["one-foot-invert"] = function(P, K, t) return planted(P, K, t, {turn = K.plantTurn(t), edge = "toe", where = -0.1, part = {ffOn = (if (t < 0.35) then 1 else 0), fpX = -0.05, fpY = 0, fpZ = 0.52, fpYaw = -50, fpDown = 40}}) end, ["miller-flip"] = function(P, K, t) return planted(P, K, t, {hand = 0, turn = K.plantTurn(t), edge = "toe", where = 0, part = {chFwd = 68}}) end, ["frontside-footplant"] = function(P, K, t) return copingFoot(P, K, t, "toe", 0.1, {}) end, ["indy-plant"] = function(P, K, t) return copingFoot(P, K, t, "toe", 0, {}) end, ["texas-plant"] = function(P, K, t) return copingFoot(P, K, t, "tail", 0, {bdZ = 0.62, bdY = 0.4, bdNose = 14, hipFwd = 34, chFwd = 42}) end}
 local SAME = {["fakie-manual"] = "manual", ["anti-casper"] = "casper", ["backside-g-turn"] = "g-turn", ["double-fingerflip"] = "fingerflip", ["varial-fingerflip"] = "fingerflip", ["360-fingerflip"] = "fingerflip", ["frontside-rock-and-roll"] = "rock-and-roll", ["ho-ho-plant"] = "gymnast-plant", mcegg = "eggplant", elguerial = "invert", unit = "invert", ["jolly-mambo"] = "miller-flip", ["phillips-66"] = "invert", ["fakie-rock"] = "rock-to-fakie"}
 holdPose = function(def) local id = (if J.T(def.move.pose) then def.move.pose else def.id)
 return (if J.T(HOLDS[id]) then id else (if J.T(SAME[id]) then SAME[id] else (if J.T(HOLDS[def.id]) then def.id else (if J.T(SAME[def.id]) then SAME[def.id] else nil)))) end

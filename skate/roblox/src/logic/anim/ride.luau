@@ -17,8 +17,8 @@ landing = function(land) if (not (land and land ~= 0 and land ~= "") or (land.t 
 end
 local v = clamp(math.abs((if J.T(land.v) then land.v else 0)), 0.3, 8)
 local depth = math.min(0.4, (0.035 + (0.075 * v)))
-local t1 = ((1.57 * depth) / v)
-return (depth * (if (land.t < t1) then math.sin((((math.pi / 2) * land.t) / t1)) else (1 - smooth(0, (0.3 + depth), (land.t - t1))))) end
+local t1 = ((2.67 * depth) / v)
+return (depth * (if (land.t < t1) then smooth(0, t1, land.t) else (1 - smooth(0, (0.3 + depth), (land.t - t1))))) end
 rolling = function(P, K) local press, kick
 local S = K.S
 local back = K.back

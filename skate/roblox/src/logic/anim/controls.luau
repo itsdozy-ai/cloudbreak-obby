@@ -8,7 +8,7 @@ local _t2 = require(script.Parent.Parent.core.rig)
 local REST = _t2.REST
 local B = _t2.B
 local newControls, flip, mirror, spot, limb, set
-newControls = function() return {hips = spot(REST[0]), chest = {[0] = 0, 0, 0, 1}, head = {[0] = 0, 0, 0, 1}, board = spot({[0] = 0, 0, 0}), whole = spot({[0] = 0, 0, 0}), foot = J.m_map({[0] = B.footL, B.footR, n = 2}, function(i) return J.assign({}, limb(REST[i]), {knee = 0, toe = 0, way = {}}) end), hand = J.m_map({[0] = B.handL, B.handR, n = 2}, function(i) return J.assign({}, limb(REST[i]), {elbow = 0, twist = 30, flex = 0, curl = 25, turn = 0, plant = 0, way = {keep = true}}) end)} end
+newControls = function() return {hips = spot(REST[0]), chest = {[0] = 0, 0, 0, 1}, head = {[0] = 0, 0, 0, 1}, board = spot({[0] = 0, 0, 0}), whole = spot({[0] = 0, 0, 0}), foot = J.m_map({[0] = B.footL, B.footR, n = 2}, function(i) return J.assign({}, limb(REST[i]), {knee = 0, toe = 0, hang = 0, way = {}}) end), hand = J.m_map({[0] = B.handL, B.handR, n = 2}, function(i) return J.assign({}, limb(REST[i]), {elbow = 0, twist = 30, flex = 0, curl = 25, turn = 0, plant = 0, way = {keep = true}}) end)} end
 flip = function(s, x, z) if J.T(s.p) then s.p[0] = (s.p[0] * x)
 s.p[2] = (s.p[2] * z)
 end
@@ -42,7 +42,7 @@ end
 end
 return C end
 spot = function(p) return {p = J.join(J.list(p)), q = {[0] = 0, 0, 0, 1}} end
-limb = function(p) return {free = spot(p), held = spot({[0] = 0, 0.2, 0}), on = 0, w = 0} end
+limb = function(p) return {free = spot(p), held = spot({[0] = 0, 0.2, 0}), on = 0, w = 0, grip = 0} end
 set = function(q, a, b, c, d) q[0] = a
 q[1] = b
 q[2] = c

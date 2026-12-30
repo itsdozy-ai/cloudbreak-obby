@@ -28,7 +28,7 @@ local pop = K.popped
 mix(AIR, AIR, 1, P)
 local tuck = lerp(0.68, (if (pop and pop ~= 0 and pop ~= "") then 0.49 else 0.56), big)
 local t1 = math.min((0.42 * T), 0.3)
-local start = (if (pop and pop ~= 0 and pop ~= "") then (0.6 + (0.16 * smooth(0, 0.07, t))) else 0.66)
+local start = (if (pop and pop ~= 0 and pop ~= "") then (0.6 + (0.16 * smooth(0, 0.1, t))) else 0.66)
 P.hipH = lerp(lerp(start, tuck, smooth((if (pop and pop ~= 0 and pop ~= "") then 0.05 else 0), t1, t)), 0.74, smooth(math.max(0.5, (1 - (0.42 / T))), 0.985, u))
 local k = smooth(0.74, 0.46, P.hipH)
 P.hipFwd = (14 + (22 * k))
