@@ -15,6 +15,7 @@ const SLICES = 4;                    // slices of time in one step of 1/120 s
 const BONE = PARTS.map(n => B[n]);   // the bone each part carries
 const PART = REST.map((_, b) => BONE.indexOf(b)); // and back, -1 for bones that only follow
 const HEAVY = MASS.reduce((a, b) => a + b, 0);
+const SHARE = PARTS.map((_, i) => MASS[i] / HEAVY);
 const LONGEST = 7;                   // seconds until it counts as settled whatever happens
 const NOTFEET = balls.map((b, i) => [i, KIND[b.body]]).filter(([, k]) => k !== 'foot' && k !== 'hand').map(([i]) => i);
 const TIPS = PARTS.map((_, p) => { let best = 0, far = -1; const j = joints.find(j => j.child === p); balls.forEach((b, i) => { if (b.body !== p) return; const d = j ? v3.dist(b.at, j.out) : 0; if (d > far) { far = d; best = i; } }); return best; });
@@ -87,8 +88,9 @@ export function createRagdoll({ world, bus = null }) {
   };
 
   function middle() { // middle of the weight and its speed
-    mid.fill(0); vel.fill(0);
-    for (let i = 0; i < PARTS.length; i++) for (let k = 0; k < 3; k++) { const m = MASS[i] / HEAVY; mid[k] += S.X[i * 3 + k] * m; vel[k] += S.V[i * 3 + k] * m; }
+    const X = S.X, V = S.V; let x = 0, y = 0, z = 0, u = 0, v = 0, w = 0;
+    for (let i = 0; i < PARTS.length; i++) { const k = i * 3, m = SHARE[i]; x += X[k] * m; y += X[k + 1] * m; z += X[k + 2] * m; u += V[k] * m; v += V[k + 1] * m; w += V[k + 2] * m; }
+    mid[0] = x; mid[1] = y; mid[2] = z; vel[0] = u; vel[1] = v; vel[2] = w;
   }
   /** Collar bones follow the arm a part of the way: up when it is lifted, forward when it reaches. */
   function collar(dt) {
@@ -98,9 +100,11 @@ export function createRagdoll({ world, bus = null }) {
       rel[c] = quat.slerp(rel[c], to, 1 - Math.exp(-(dt === 1 ? 0 : 7) * dt));
     }
   }
+  let grown = false; // the pose we started from has been let go of: only the arms' joints still move, with the collar bones
   function anchors() { // where the joints sit on their parents
+    const same = grown && fade === 0; grown = fade === 0;
     for (let j = 0; j < joints.length; j++) {
-      const n = joints[j], b = BONE[n.child], a = PARENT[b]; let p;
+      const n = joints[j], b = BONE[n.child], a = PARENT[b]; if (same && PART[a] >= 0) continue; let p;
       if (PART[a] >= 0) p = v3.sub(v3.add(REST[a], offset(b)), MID[n.parent]);
       else p = v3.sub(v3.add(v3.add(REST[PARENT[a]], offset(a)), quat.rot(rel[a], offset(b))), MID[n.parent]); // arm: over the collar bone
       S.anchors.set(p, j * 3);

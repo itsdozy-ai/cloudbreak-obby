@@ -7,7 +7,12 @@ import { createBus } from '../core/bus.js';
 import { newPose, COUNT } from '../core/rig.js';
 import { quat, v3, smooth, damp } from '../core/math.js';
 
-const copy = (a, b) => { for (let i = 0; i < COUNT; i++) { b.p[i] = [...a.p[i]]; b.q[i] = [...a.q[i]]; } b.board.p = [...a.board.p]; b.board.q = [...a.board.q]; };
+/** Copies pose a into pose b, number by number into the lists b already has: this runs three times a picture. */
+const copy = (a, b) => {
+  const ap = a.p, bp = b.p, aq = a.q, bq = b.q;
+  for (let i = 0; i < COUNT; i++) { const p = ap[i], o = bp[i], q = aq[i], r = bq[i]; o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; r[0] = q[0]; r[1] = q[1]; r[2] = q[2]; r[3] = q[3]; }
+  const p = a.board.p, o = b.board.p, q = a.board.q, r = b.board.q; o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; r[0] = q[0]; r[1] = q[1]; r[2] = q[2]; r[3] = q[3];
+};
 const IDLE = { x: 0, y: 0, cx: 0, cy: 0, dir: 0, pressed: {}, released: {} };
 
 export function createPlay({ park, store = null }) {

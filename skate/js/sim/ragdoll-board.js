@@ -68,12 +68,14 @@ export function createLooseBoard({ world, bus = null }) {
     if (S.X[1] < -60) LB.settled = true;
   };
   // Body against board: the board counts as a flat box, the body as its balls. Both get the same knock.
-  const c = [0, 0, 0], r = [0, 0, 0], d = [0, 0, 0], n = [0, 0, 0];
+  const c = [0, 0, 0], r = [0, 0, 0], d = [0, 0, 0], n = [0, 0, 0], close = [];
   function meets(R) {
-    const B = R.solver; let met = false;
-    for (let s = 0; s < B.balls.length; s++) {
-      const b = B.balls[s], i = b.body; if (Math.abs(B.X[i * 3] - S.X[0]) > 0.9 || Math.abs(B.X[i * 3 + 1] - S.X[1]) > 0.9 || Math.abs(B.X[i * 3 + 2] - S.X[2]) > 0.9) continue;
-      B.axis(i, b.at, r); for (let k = 0; k < 3; k++) c[k] = B.X[i * 3 + k] + r[k] - S.X[k];
+    const B = R.solver, X = B.X, x0 = S.X[0], x1 = S.X[1], x2 = S.X[2], balls = B.balls; let met = false, some = false;
+    for (let i = 0; i < B.n; i++) { const k = i * 3, is = !(Math.abs(X[k] - x0) > 0.9 || Math.abs(X[k + 1] - x1) > 0.9 || Math.abs(X[k + 2] - x2) > 0.9); close[i] = is; if (is) some = true; }
+    if (!some) return false; // the board has gone its own way
+    for (let s = 0; s < balls.length; s++) {
+      const b = balls[s], i = b.body; if (close[i] === false) continue;
+      const i3 = i * 3; B.axis(i, b.at, r); c[0] = X[i3] + r[0] - x0; c[1] = X[i3 + 1] + r[1] - x1; c[2] = X[i3 + 2] + r[2] - x2;
       S.back(0, c, d); // the ball as the board sees it
       const x = clamp(d[0], -0.097, 0.097), z = clamp(d[2], -0.40, 0.40), top = 0.0985 - MID[1] + Math.max(0, Math.abs(z) - 0.255) * KICK, y = clamp(d[1], top - 0.03, top + 0.006);
       n[0] = d[0] - x; n[1] = d[1] - y; n[2] = d[2] - z; const l = Math.hypot(n[0], n[1], n[2]); if (l >= b.r || l < 1e-5) continue;

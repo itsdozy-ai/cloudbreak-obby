@@ -30,11 +30,11 @@ export function bend(a, b, t, via = UP) {
 }
 export const hermite = (a, va, b, vb, s, T) => {
   const s2 = s * s, s3 = s2 * s, h0 = 2 * s3 - 3 * s2 + 1, h1 = (s3 - 2 * s2 + s) * T, h2 = 3 * s2 - 2 * s3, h3 = (s3 - s2) * T;
-  return [0, 1, 2].map(i => a[i] * h0 + va[i] * h1 + b[i] * h2 + vb[i] * h3);
+  return [a[0] * h0 + va[0] * h1 + b[0] * h2 + vb[0] * h3, a[1] * h0 + va[1] * h1 + b[1] * h2 + vb[1] * h3, a[2] * h0 + va[2] * h1 + b[2] * h2 + vb[2] * h3];
 };
 export const hermiteV = (a, va, b, vb, s, T) => {
   const s2 = s * s, h0 = (6 * s2 - 6 * s) / T, h1 = 3 * s2 - 4 * s + 1, h3 = 3 * s2 - 2 * s;
-  return [0, 1, 2].map(i => (a[i] - b[i]) * h0 + va[i] * h1 + vb[i] * h3);
+  return [(a[0] - b[0]) * h0 + va[0] * h1 + vb[0] * h3, (a[1] - b[1]) * h0 + va[1] * h1 + vb[1] * h3, (a[2] - b[2]) * h0 + va[2] * h1 + vb[2] * h3];
 };
 
 export function newState() {
@@ -69,12 +69,13 @@ export function shift(m, p, q, vel, soft = 15) {
   m.dr = quat.toVec(quat.mul(now, quat.inv(q))); m.drv = [0, 0, 0]; m.p = p; m.q = q; m.soft = soft;
 }
 export const shownTurn = m => Math.abs(m.dr[0]) + Math.abs(m.dr[1]) + Math.abs(m.dr[2]) > 1e-6 ? quat.mul(quat.fromVec(m.dr), m.q) : m.q;
+const settle = (x, v, w, e, dt) => { for (let i = 0; i < 3; i++) { const j = v[i] + w * x[i]; x[i] = (x[i] + j * dt) * e; v[i] = (v[i] - w * j * dt) * e; } };
 /** Shown = exact + leftover; the leftover is a spring that settles without swinging. */
 export function publish(m, dt, hard) {
   const S = m.S, w = m.soft;
   if (hard) { m.dp = [0, 0, 0]; m.dpv = [0, 0, 0]; m.dr = [0, 0, 0]; m.drv = [0, 0, 0]; }
   const e = Math.exp(-w * dt);
-  for (const [x, v] of [[m.dp, m.dpv], [m.dr, m.drv]]) for (let i = 0; i < 3; i++) { const j = v[i] + w * x[i]; x[i] = (x[i] + j * dt) * e; v[i] = (v[i] - w * j * dt) * e; }
+  settle(m.dp, m.dpv, w, e, dt); settle(m.dr, m.drv, w, e, dt);
   S.pos = [m.p[0] + m.dp[0], m.p[1] + m.dp[1], m.p[2] + m.dp[2]];
   S.rot = quat.norm(shownTurn(m));
 }

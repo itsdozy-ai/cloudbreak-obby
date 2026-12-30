@@ -18,15 +18,20 @@ const GRACE = 0.75, GRACE_MORE = 0.9;  // seconds after a landing to go on with 
 const BUTTON = { flip: 'Flip', grab: 'Grab', grind: 'Grind', manual: 'Grind on flat ground', lip: 'Grind at the edge of a ramp', foot: 'Grab on the ground', stance: 'Grab while nearly standing still', special: 'Special' };
 const isGrab = d => d.family === 'grab';
 
-/** Height of the ground under a point, straight from the park's triangles. */
+/** Height of the ground under a point, straight from the park's triangles; quicker with the tree of boxes that some parks bring along (see sim/world.js). */
 function floor(solid, x, y, z, other) {
   if (!solid) return other;
-  const P = solid.pos, I = solid.index; let best = -1e9;
-  for (let i = 0; i < I.length; i += 3) {
+  const P = solid.pos, I = solid.index, tree = solid.tree; let best = -1e9;
+  const look = i => {
     const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, x0 = P[a] - x, z0 = P[a + 2] - z, x1 = P[b] - x, z1 = P[b + 2] - z, x2 = P[c] - x, z2 = P[c + 2] - z;
-    const u = x1 * z2 - x2 * z1, v = x2 * z0 - x0 * z2, w = x0 * z1 - x1 * z0; if (!((u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0))) continue;
-    const s = u + v + w; if (Math.abs(s) < 1e-9) continue;
+    const u = x1 * z2 - x2 * z1, v = x2 * z0 - x0 * z2, w = x0 * z1 - x1 * z0; if (!((u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0))) return;
+    const s = u + v + w; if (Math.abs(s) < 1e-9) return;
     const h = (P[a + 1] * u + P[b + 1] * v + P[c + 1] * w) / s; if (h <= y && h > best) best = h;
+  };
+  if (!tree) for (let i = 0; i < I.length; i += 3) look(i);
+  else for (const todo = [0]; todo.length;) {
+    const n = todo.pop(), k = n * 6, B = tree.box; if (x < B[k] || x > B[k + 3] || z < B[k + 2] || z > B[k + 5]) continue;
+    const s = tree.first[n], c = tree.many[n]; if (c > 0) for (let i = s; i < s + c; i++) look(tree.order[i] * 3); else todo.push(s, s + 1);
   }
   return best > -1e8 ? best : other;
 }

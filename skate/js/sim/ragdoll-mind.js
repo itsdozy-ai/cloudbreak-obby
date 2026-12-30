@@ -44,6 +44,7 @@ export function createMind({ S, world }) {
   const M = { t: 0, tone: 1, stage: 'brace', knees: false, hitT: -1, base: 1, relax: 0, still: 0, aim: null };
   const now = { ...SHAPE.loose, hip: [0, 0], knee: [0, 0] };
   const nj = joints.length, want = new Float64Array(nj * 3), force = new Float64Array(nj);
+  const from = joints.map(j => j.parent), to = joints.map(j => j.child), thick = joints.map(j => j.most * (j.child === P.neck || j.child === P.head ? 0.12 : THICK));
   const a = [0, 0, 0];
   let rand = rng(1), swap = 0, reach = 0, whirl = 0, wild = [0, 0, 0, 0], look = 0, uprightWant = null, steadyMost = 0, away = 0, lost = 0, stopped = 0, high = 9, onFeet = 0; // high: middle of the body over the ground
 
@@ -177,7 +178,7 @@ export function createMind({ S, world }) {
   };
   /** Before every slice of time: the muscles pull. */
   M.pull = h => {
-    for (let j = 0; j < nj; j++) S.muscle(joints[j].parent, joints[j].child, want[j * 3], want[j * 3 + 1], want[j * 3 + 2], force[j], joints[j].most * (joints[j].child === P.neck || joints[j].child === P.head ? 0.12 : THICK), h);
+    for (let j = 0; j < nj; j++) { const k = j * 3; S.muscle(from[j], to[j], want[k], want[k + 1], want[k + 2], force[j], thick[j], h); }
     if (uprightWant) for (const [i, share] of [[P.hips, 1], [P.chest, 0.6]]) {
       const e = quat.toVec(quat.mul(uprightWant, quat.inv(q4(i))));
       S.steady(i, e[0] * 8, e[1] * 8, e[2] * 8, steadyMost * share, h);

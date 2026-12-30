@@ -10,35 +10,34 @@ export function createWorld(solid, edges = []) {
   const mats = solid.mats || ['concrete'], matOf = solid.mat || new Uint8Array(count);
 
   // --- one block of 9 numbers for each triangle: corner, side 1, side 2; and its flat normal
-  const T = new Float64Array(count * 9), F = new Float64Array(count * 3);
-  const cx = new Float32Array(count), cy = new Float32Array(count), cz = new Float32Array(count);
-  const lo = new Float32Array(count * 3), hi = new Float32Array(count * 3);
-  let used = 0;
-  let order = new Uint32Array(count);
   const ready = solid.tree || null, pause = solid.pause || null; // a tree made beforehand, and a way to take a breath while loading
+  const T = new Float64Array(count * 9); if (pause) pause(0); const F = new Float64Array(count * 3);
+  // middles and sides of the triangles' boxes: only needed to grow the tree
+  const some = ready ? 0 : count, cx = new Float32Array(some), cy = new Float32Array(some), cz = new Float32Array(some), lo = new Float32Array(some * 3), hi = new Float32Array(some * 3);
+  let used = 0, order = ready ? ready.order : new Uint32Array(count);
   for (let i = 0; i < count; i++) {
-    if (pause && i % 1500 === 0) pause(i / count);
-    const a = index[i * 3] * 3, b = index[i * 3 + 1] * 3, c = index[i * 3 + 2] * 3, k = i * 9;
-    for (let j = 0; j < 3; j++) {
-      const p = pos[a + j], q = pos[b + j], r = pos[c + j];
-      T[k + j] = p; T[k + 3 + j] = q - p; T[k + 6 + j] = r - p;
-      lo[i * 3 + j] = Math.min(p, q, r); hi[i * 3 + j] = Math.max(p, q, r);
-    }
-    let x = T[k + 4] * T[k + 8] - T[k + 5] * T[k + 7], y = T[k + 5] * T[k + 6] - T[k + 3] * T[k + 8], z = T[k + 3] * T[k + 7] - T[k + 4] * T[k + 6];
+    if (pause && i % 1000 === 0) pause(i / count);
+    const f = i * 3, k = i * 9, a = index[f] * 3, b = index[f + 1] * 3, c = index[f + 2] * 3;
+    const px = pos[a], py = pos[a + 1], pz = pos[a + 2], qx = pos[b], qy = pos[b + 1], qz = pos[b + 2], rx = pos[c], ry = pos[c + 1], rz = pos[c + 2];
+    const ux = qx - px, uy = qy - py, uz = qz - pz, vx = rx - px, vy = ry - py, vz = rz - pz;
+    T[k] = px; T[k + 1] = py; T[k + 2] = pz; T[k + 3] = ux; T[k + 4] = uy; T[k + 5] = uz; T[k + 6] = vx; T[k + 7] = vy; T[k + 8] = vz;
+    let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
     const l = Math.hypot(x, y, z);
     if (!(l > 1e-10)) continue; // a sliver with no area
     x /= l; y /= l; z /= l;
     // The drawn normals say which side is outside, whatever way round the corners go.
     if (nor && x * (nor[a] + nor[b] + nor[c]) + y * (nor[a + 1] + nor[b + 1] + nor[c + 1]) + z * (nor[a + 2] + nor[b + 2] + nor[c + 2]) < 0) { x = -x; y = -y; z = -z; }
-    F[i * 3] = x; F[i * 3 + 1] = y; F[i * 3 + 2] = z;
-    cx[i] = (lo[i * 3] + hi[i * 3]) / 2; cy[i] = (lo[i * 3 + 1] + hi[i * 3 + 1]) / 2; cz[i] = (lo[i * 3 + 2] + hi[i * 3 + 2]) / 2;
-    order[used++] = i;
+    F[f] = x; F[f + 1] = y; F[f + 2] = z;
+    if (!ready) {
+      lo[f] = Math.min(px, qx, rx); lo[f + 1] = Math.min(py, qy, ry); lo[f + 2] = Math.min(pz, qz, rz); hi[f] = Math.max(px, qx, rx); hi[f + 1] = Math.max(py, qy, ry); hi[f + 2] = Math.max(pz, qz, rz);
+      cx[i] = (lo[f] + hi[f]) / 2; cy[i] = (lo[f + 1] + hi[f + 1]) / 2; cz[i] = (lo[f + 2] + hi[f + 2]) / 2; order[used] = i;
+    }
+    used++;
   }
 
   // --- the tree
   const maxNodes = ready ? 1 : Math.max(1, used * 2);
   const box = ready ? ready.box : new Float32Array(maxNodes * 6), first = ready ? ready.first : new Int32Array(maxNodes), many = ready ? ready.many : new Int32Array(maxNodes);
-  if (ready) order = ready.order;
   let nodes = 1;
   const mid = [cx, cy, cz];
   const binLo = new Float64Array(BINS * 3), binHi = new Float64Array(BINS * 3), binN = new Int32Array(BINS), rightA = new Float64Array(BINS);
@@ -89,44 +88,49 @@ export function createWorld(solid, edges = []) {
   function cast(ox, oy, oz, dx, dy, dz, max) {
     if (!used) return false;
     const ix = 1 / (dx || 1e-12), iy = 1 / (dy || 1e-12), iz = 1 / (dz || 1e-12);
+    const ax = ix > 0 ? 0 : 3, ay = iy > 0 ? 1 : 4, az = iz > 0 ? 2 : 5, bx = 3 - ax, by = 5 - ay, bz = 7 - az; // the sides of a box the ray comes in and goes out by
     let top = 0, n = 0, bt = max, bi = -1, bu = 0, bv = 0;
     for (;;) {
       if (many[n] > 0) {
-        for (let i = first[n], e = i + many[n]; i < e; i++) {
+        const from = first[n], till = from + many[n];
+        for (let i = from; i < till; i++) {
           const t = order[i], f = t * 3;
           if (dx * F[f] + dy * F[f + 1] + dz * F[f + 2] >= -1e-7) continue; // seen from behind
-          const k = t * 9, ax = T[k + 3], ay = T[k + 4], az = T[k + 5], cxx = T[k + 6], cyy = T[k + 7], czz = T[k + 8];
+          const k = t * 9, ux = T[k + 3], uy = T[k + 4], uz = T[k + 5], cxx = T[k + 6], cyy = T[k + 7], czz = T[k + 8];
           const px = dy * czz - dz * cyy, py = dz * cxx - dx * czz, pz = dx * cyy - dy * cxx;
-          const det = ax * px + ay * py + az * pz;
+          const det = ux * px + uy * py + uz * pz;
           if (det < 1e-14 && det > -1e-14) continue;
           const q = 1 / det, sx = ox - T[k], sy = oy - T[k + 1], sz = oz - T[k + 2];
           const u = (sx * px + sy * py + sz * pz) * q;
           if (u < -1e-5 || u > 1.00001) continue;
-          const qx = sy * az - sz * ay, qy = sz * ax - sx * az, qz = sx * ay - sy * ax;
+          const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux;
           const v = (dx * qx + dy * qy + dz * qz) * q;
           if (v < -1e-5 || u + v > 1.00001) continue;
           const d = (cxx * qx + cyy * qy + czz * qz) * q;
           if (d >= 0 && d < bt) { bt = d; bi = t; bu = u; bv = v; }
         }
-        if (!top) break;
-        n = stack[--top]; continue;
+        if (top === 0) break;
+        top--; n = stack[top]; continue;
       }
-      // both halves: the nearer first
-      const a = first[n], b = a + 1; let ka = a * 6, ta, tb;
+      // both halves: the nearer first. Each is tested axis by axis, and most are out after the first.
+      const a = first[n], b = a + 1, k = a * 6, q = k + 6; let ta = Infinity, tb = Infinity;
       {
-        const x1 = (box[ka] - ox) * ix, x2 = (box[ka + 3] - ox) * ix, y1 = (box[ka + 1] - oy) * iy, y2 = (box[ka + 4] - oy) * iy, z1 = (box[ka + 2] - oz) * iz, z2 = (box[ka + 5] - oz) * iz;
-        const s = Math.max(x1 < x2 ? x1 : x2, y1 < y2 ? y1 : y2, z1 < z2 ? z1 : z2, 0), e = Math.min(x1 < x2 ? x2 : x1, y1 < y2 ? y2 : y1, z1 < z2 ? z2 : z1, bt);
-        ta = s <= e ? s : Infinity;
+        let s = (box[k + ax] - ox) * ix, e = (box[k + bx] - ox) * ix; if (s < 0) s = 0; if (e > bt) e = bt;
+        if (s <= e) {
+          const y0 = (box[k + ay] - oy) * iy, y1 = (box[k + by] - oy) * iy; if (y0 > s) s = y0; if (y1 < e) e = y1;
+          if (s <= e) { const z0 = (box[k + az] - oz) * iz, z1 = (box[k + bz] - oz) * iz; if (z0 > s) s = z0; if (z1 < e) e = z1; if (s <= e) ta = s; }
+        }
       }
-      ka += 6;
       {
-        const x1 = (box[ka] - ox) * ix, x2 = (box[ka + 3] - ox) * ix, y1 = (box[ka + 1] - oy) * iy, y2 = (box[ka + 4] - oy) * iy, z1 = (box[ka + 2] - oz) * iz, z2 = (box[ka + 5] - oz) * iz;
-        const s = Math.max(x1 < x2 ? x1 : x2, y1 < y2 ? y1 : y2, z1 < z2 ? z1 : z2, 0), e = Math.min(x1 < x2 ? x2 : x1, y1 < y2 ? y2 : y1, z1 < z2 ? z2 : z1, bt);
-        tb = s <= e ? s : Infinity;
+        let s = (box[q + ax] - ox) * ix, e = (box[q + bx] - ox) * ix; if (s < 0) s = 0; if (e > bt) e = bt;
+        if (s <= e) {
+          const y0 = (box[q + ay] - oy) * iy, y1 = (box[q + by] - oy) * iy; if (y0 > s) s = y0; if (y1 < e) e = y1;
+          if (s <= e) { const z0 = (box[q + az] - oz) * iz, z1 = (box[q + bz] - oz) * iz; if (z0 > s) s = z0; if (z1 < e) e = z1; if (s <= e) tb = s; }
+        }
       }
-      if (ta === Infinity && tb === Infinity) { if (!top) break; n = stack[--top]; }
-      else if (ta <= tb) { if (tb !== Infinity) stack[top++] = b; n = a; }
-      else { if (ta !== Infinity) stack[top++] = a; n = b; }
+      if (ta === Infinity && tb === Infinity) { if (top === 0) break; top--; n = stack[top]; }
+      else if (ta <= tb) { if (tb !== Infinity) { stack[top] = b; top++; } n = a; }
+      else { if (ta !== Infinity) { stack[top] = a; top++; } n = b; }
     }
     if (bi < 0) return false;
     const f = bi * 3, h = hit;
@@ -152,86 +156,125 @@ export function createWorld(solid, edges = []) {
   }
 
   // --- balls
-  const cp = [0, 0, 0]; let cpInside = false;
-  function closest(k, x, y, z) { // nearest point of triangle k to x,y,z
-    const ax = T[k], ay = T[k + 1], az = T[k + 2], ux = T[k + 3], uy = T[k + 4], uz = T[k + 5], vx = T[k + 6], vy = T[k + 7], vz = T[k + 8];
+  /** Nearest point of triangle t to x,y,z, and whether that point lies inside it, not on its rim. @inline */
+  function closest(t, x, y, z) {
+    const k = t * 9, ax = T[k], ay = T[k + 1], az = T[k + 2], ux = T[k + 3], uy = T[k + 4], uz = T[k + 5], vx = T[k + 6], vy = T[k + 7], vz = T[k + 8];
     const px = x - ax, py = y - ay, pz = z - az;
     const d1 = ux * px + uy * py + uz * pz, d2 = vx * px + vy * py + vz * pz;
-    cpInside = false;
-    let s, t;
-    if (d1 <= 0 && d2 <= 0) { s = 0; t = 0; } else {
+    let s = 0, w = 0, inside = false;
+    if (d1 > 0 || d2 > 0) {
       const uu = ux * ux + uy * uy + uz * uz, uv = ux * vx + uy * vy + uz * vz, vv = vx * vx + vy * vy + vz * vz;
       const d3 = d1 - uu, d4 = d2 - uv, d5 = d1 - uv, d6 = d2 - vv;
-      if (d3 >= 0 && d4 <= d3) { s = 1; t = 0; } else if (d6 >= 0 && d5 <= d6) { s = 0; t = 1; } else {
+      if (d3 >= 0 && d4 <= d3) s = 1; else if (d6 >= 0 && d5 <= d6) w = 1; else {
         const vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4;
-        if (vc <= 0 && d1 >= 0 && d3 <= 0) { s = d1 / (d1 - d3); t = 0; }
-        else if (vb <= 0 && d2 >= 0 && d6 <= 0) { s = 0; t = d2 / (d2 - d6); }
-        else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { t = (d4 - d3) / ((d4 - d3) + (d5 - d6)); s = 1 - t; }
-        else { const q = 1 / (va + vb + vc); s = vb * q; t = vc * q; cpInside = true; }
+        if (vc <= 0 && d1 >= 0 && d3 <= 0) s = d1 / (d1 - d3);
+        else if (vb <= 0 && d2 >= 0 && d6 <= 0) w = d2 / (d2 - d6);
+        else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { w = (d4 - d3) / ((d4 - d3) + (d5 - d6)); s = 1 - w; }
+        else { const q = 1 / (va + vb + vc); s = vb * q; w = vc * q; inside = true; }
       }
     }
-    cp[0] = ax + ux * s + vx * t; cp[1] = ay + uy * s + vy * t; cp[2] = az + uz * s + vz * t;
+    return [ax + ux * s + vx * w, ay + uy * s + vy * w, az + uz * s + vz * w, inside];
   }
-  const spare = [];
-  /** Everything a ball touches. Fills `hits` with {n, depth, mat, p} (objects are used again) and gives how many. */
-  function sphere(c, r, hits = spare) {
-    if (!used) return 0;
-    let count = 0, top = 0, n = 0; const x = c[0], y = c[1], z = c[2];
-    stack[top++] = 0;
-    while (top) {
-      n = stack[--top]; const k = n * 6;
-      if (x + r < box[k] || x - r > box[k + 3] || y + r < box[k + 1] || y - r > box[k + 4] || z + r < box[k + 2] || z - r > box[k + 5]) continue;
-      if (!many[n]) { stack[top++] = first[n]; stack[top++] = first[n] + 1; continue; }
-      for (let i = first[n], e = i + many[n]; i < e; i++) {
-        const t = order[i], f = t * 3, side = (x - T[t * 9]) * F[f] + (y - T[t * 9 + 1]) * F[f + 1] + (z - T[t * 9 + 2]) * F[f + 2];
+  /** Writes into `out` the last boxes of the tree (each holds a few triangles) that a cube around x,y,z reaches; gives how many. */
+  function boxesNear(x, y, z, r, out) {
+    const x0 = x - r, x1 = x + r, y0 = y - r, y1 = y + r, z0 = z - r, z1 = z + r;
+    if (x1 < box[0] || x0 > box[3] || y1 < box[1] || y0 > box[4] || z1 < box[2] || z0 > box[5]) return 0;
+    let n = 0, top = 0, c = 0;
+    for (;;) {
+      if (many[n] > 0) { out[c] = n; c++; } else {
+        const a = first[n], b = a + 1, k = a * 6, q = k + 6;
+        const inA = !(x1 < box[k] || x0 > box[k + 3] || y1 < box[k + 1] || y0 > box[k + 4] || z1 < box[k + 2] || z0 > box[k + 5]);
+        if (!(x1 < box[q] || x0 > box[q + 3] || y1 < box[q + 1] || y0 > box[q + 4] || z1 < box[q + 2] || z0 > box[q + 5])) { if (inA) { stack[top] = a; top++; } n = b; continue; }
+        if (inA) { n = a; continue; }
+      }
+      if (top === 0) return c;
+      top--; n = stack[top];
+    }
+  }
+  /** A corner of the park, for many small questions close together: `surround` finds the boxes within r of c once,
+   *  and sphere() then looks through those alone as long as its ball stays among them. */
+  const corner = () => ({ n: 0, boxes: [], x0: 1, x1: 0, y0: 1, y1: 0, z0: 1, z1: 0 });
+  /** Gets a corner ready. True when a ball of that size touches anything. */
+  function surround(o, c, r) {
+    if (!used) return false;
+    const x = c[0], y = c[1], z = c[2], boxes = o.boxes, count = boxesNear(x, y, z, r, boxes);
+    o.n = count; o.x0 = x - r; o.x1 = x + r; o.y0 = y - r; o.y1 = y + r; o.z0 = z - r; o.z1 = z + r;
+    for (let j = 0; j < count; j++) {
+      const n = boxes[j], s = first[n], e = s + many[n];
+      for (let i = s; i < e; i++) {
+        const t = order[i], f = t * 3, k = t * 9, side = (x - T[k]) * F[f] + (y - T[k + 1]) * F[f + 1] + (z - T[k + 2]) * F[f + 2];
         if (side > r || side < -r * 0.6) continue;
-        closest(t * 9, x, y, z);
-        let ex = x - cp[0], ey = y - cp[1], ez = z - cp[2], d = Math.hypot(ex, ey, ez), depth;
-        if (side < 0) { if (!cpInside) continue; ex = F[f]; ey = F[f + 1]; ez = F[f + 2]; depth = r - side; } // the middle has gone under
-        else { if (d >= r) continue; depth = r - d; if (d > 1e-6 && !cpInside) { ex /= d; ey /= d; ez /= d; } else { ex = F[f]; ey = F[f + 1]; ez = F[f + 2]; } }
-        let same = false;
-        for (let j = 0; j < count; j++) { const h = hits[j]; if (h.n[0] * ex + h.n[1] * ey + h.n[2] * ez > 0.996) { same = true; if (depth > h.depth) put(h, ex, ey, ez, depth, t); break; } }
-        if (same) continue;
-        if (!hits[count]) hits[count] = { n: [0, 0, 0], p: [0, 0, 0], depth: 0, mat: 'concrete', inside: false };
-        put(hits[count++], ex, ey, ez, depth, t);
+        const [px, py, pz, inside] = closest(t, x, y, z);
+        if (side < 0 ? inside : Math.hypot(x - px, y - py, z - pz) < r) return true;
+      }
+    }
+    return false;
+  }
+  const spare = [], boxes = [];
+  /** Everything a ball touches. Fills `hits` with {n, depth, mat, p} (objects are used again) and gives how many. */
+  function sphere(c, r, hits = spare, among = null) {
+    if (!used) return 0;
+    const x = c[0], y = c[1], z = c[2], x0 = x - r, x1 = x + r, y0 = y - r, y1 = y + r, z0 = z - r, z1 = z + r;
+    const known = among !== null && x0 >= among.x0 && x1 <= among.x1 && y0 >= among.y0 && y1 <= among.y1 && z0 >= among.z0 && z1 <= among.z1;
+    const from = known ? among.boxes : boxes, m = known ? among.n : boxesNear(x, y, z, r, boxes);
+    let count = 0, under = 0;
+    for (let b = 0; b < m; b++) {
+      const n = from[b];
+      if (known) { const k = n * 6; if (x1 < box[k] || x0 > box[k + 3] || y1 < box[k + 1] || y0 > box[k + 4] || z1 < box[k + 2] || z0 > box[k + 5]) continue; }
+      const s = first[n], e = s + many[n];
+      for (let i = s; i < e; i++) {
+        const t = order[i], f = t * 3, q = t * 9, side = (x - T[q]) * F[f] + (y - T[q + 1]) * F[f + 1] + (z - T[q + 2]) * F[f + 2];
+        if (side > r || side < -r * 0.6) continue;
+        const [px, py, pz, inside] = closest(t, x, y, z);
+        let ex = x - px, ey = y - py, ez = z - pz, depth = 0; const d = Math.hypot(ex, ey, ez);
+        if (side < 0) { if (!inside) continue; ex = F[f]; ey = F[f + 1]; ez = F[f + 2]; depth = r - side; } // the middle has gone under
+        else { if (d >= r) continue; depth = r - d; if (d > 1e-6 && !inside) { ex /= d; ey /= d; ez /= d; } else { ex = F[f]; ey = F[f + 1]; ez = F[f + 2]; } }
+        let h = null, same = false;
+        for (let j = 0; j < count; j++) { h = hits[j]; const N = h.n; if (N[0] * ex + N[1] * ey + N[2] * ez > 0.996) { same = true; break; } }
+        if (same) { if (depth <= h.depth) continue; if (h.inside) under--; }
+        else { h = hits[count]; if (!h) { h = { n: [0, 0, 0], p: [0, 0, 0], depth: 0, mat: 'concrete', inside: false }; hits[count] = h; } count++; }
+        const N = h.n, A = h.p; N[0] = ex; N[1] = ey; N[2] = ez; A[0] = px; A[1] = py; A[2] = pz; h.depth = depth; h.mat = mats[matOf[t]] || 'concrete'; h.inside = inside; if (inside) under++;
       }
     }
     // The rim of a neighbour that lies in the plane of a face already touched is not a touch of its own.
-    for (let i = 0; i < count; i++) {
+    if (under > 0 && under < count) for (let i = 0; i < count; i++) {
       const a = hits[i]; if (a.inside) continue;
       for (let j = 0; j < count; j++) {
         const b = hits[j]; if (i === j || !b.inside) continue;
-        if (Math.abs((a.p[0] - b.p[0]) * b.n[0] + (a.p[1] - b.p[1]) * b.n[1] + (a.p[2] - b.p[2]) * b.n[2]) < 2e-3) { hits[i--] = hits[--count]; hits[count] = a; break; }
+        if (Math.abs((a.p[0] - b.p[0]) * b.n[0] + (a.p[1] - b.p[1]) * b.n[1] + (a.p[2] - b.p[2]) * b.n[2]) < 2e-3) { count--; hits[i] = hits[count]; hits[count] = a; i--; break; }
       }
     }
     return count;
   }
-  function put(h, x, y, z, depth, t) { h.n[0] = x; h.n[1] = y; h.n[2] = z; h.p[0] = cp[0]; h.p[1] = cp[1]; h.p[2] = cp[2]; h.depth = depth; h.mat = mats[matOf[t]] || 'concrete'; h.inside = cpInside; }
 
   // --- edges, measured
+  if (pause) pause(1);
   const list = edges.map(measure).filter(e => e && e.length > 0.05), cells = new Map(), CELL = 2;
   for (const e of list) for (let i = 0; i < e.n; i++) {
+    if (pause && i % 32 === 0) pause(1);
     const a = e.pts[i], b = e.pts[(i + 1) % e.pts.length];
     for (let x = Math.floor(Math.min(a[0], b[0]) / CELL); x <= Math.floor(Math.max(a[0], b[0]) / CELL); x++)
       for (let z = Math.floor(Math.min(a[2], b[2]) / CELL); z <= Math.floor(Math.max(a[2], b[2]) / CELL); z++) { const k = x * 4096 + z; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(e, i); }
   }
+  if (pause) pause(1);
   /** Edges within r of p, nearest first: [{edge, u, d, p}], u is metres along the edge. */
   function edgesNear(p, r) {
-    const best = new Map();
-    for (let x = Math.floor((p[0] - r) / CELL); x <= Math.floor((p[0] + r) / CELL); x++) for (let z = Math.floor((p[2] - r) / CELL); z <= Math.floor((p[2] + r) / CELL); z++) {
-      const c = cells.get(x * 4096 + z); if (!c) continue;
+    const found = [], x = p[0], y = p[1], z = p[2], x1 = Math.floor((x + r) / CELL), z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
+    for (let cx = Math.floor((x - r) / CELL); cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+      const c = cells.get(cx * 4096 + cz); if (!c) continue;
       for (let i = 0; i < c.length; i += 2) {
-        const e = c[i], s = c[i + 1], a = e.pts[s], d = e.dir[s], l = e.cum[s + 1] - e.cum[s];
-        let t = (p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]; t = t < 0 ? 0 : t > l ? l : t;
-        const q = [a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t], w = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-        if (w > r) continue; const b = best.get(e.id);
-        if (!b || w < b.d) best.set(e.id, { edge: e, u: e.cum[s] + t, d: w, p: q });
+        const e = c[i], s = c[i + 1], a = e.pts[s], d = e.dir[s], l = e.cum[s + 1] - e.cum[s], ax = a[0], ay = a[1], az = a[2], dx = d[0], dy = d[1], dz = d[2];
+        let t = (x - ax) * dx + (y - ay) * dy + (z - az) * dz; t = t < 0 ? 0 : t > l ? l : t;
+        const qx = ax + dx * t, qy = ay + dy * t, qz = az + dz * t, w = Math.hypot(x - qx, y - qy, z - qz);
+        if (w > r) continue;
+        let at = 0; while (at < found.length && found[at].edge.id !== e.id) at++; // each edge once, where it is nearest
+        if (at === found.length || w < found[at].d) found[at] = { edge: e, u: e.cum[s] + t, d: w, p: [qx, qy, qz] };
       }
     }
-    return [...best.values()].sort((a, b) => a.d - b.d);
+    return found.length > 1 ? found.sort((a, b) => a.d - b.d) : found;
   }
 
-  return { ray, cast, hit, sphere, edgesNear, edges: list, edgeAt, triangles: used, nodes, tree: () => ({ order: order.slice(0, used), box: box.slice(0, nodes * 6), first: first.slice(0, nodes), many: many.slice(0, nodes) }),
+  return { ray, cast, hit, sphere, corner, surround, edgesNear, edges: list, edgeAt, triangles: used, nodes, tree: () => ({ order: order.slice(0, used), box: box.slice(0, nodes * 6), first: first.slice(0, nodes), many: many.slice(0, nodes) }),
     bounds: used ? [box[0], box[1], box[2], box[3], box[4], box[5]] : [0, 0, 0, 0, 0, 0] };
 }
 

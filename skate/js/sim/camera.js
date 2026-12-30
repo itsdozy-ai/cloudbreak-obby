@@ -10,7 +10,7 @@ export const VIEWS = {
   far: { dist: 4.90, perSpeed: 0.15, pitch: -0.30, fov: 56, wide: 0.8, lift: 0.85, least: 0.60 },
   filmer: { dist: 1.75, perSpeed: 0.03, pitch: 0.06, fov: 84, wide: 0.7, lift: 0.62, least: 0.16 }, // low and wide, like someone following with a camera in the hand
 };
-const ORDER = Object.keys(VIEWS);
+const ORDER = Object.keys(VIEWS), PARTS = Object.keys(VIEWS.normal);
 
 /** Follows a moving value with no lag at a steady speed and no jump at a sudden change. */
 function tracker(rate) {
@@ -32,7 +32,7 @@ export function createCamera({ world: W }) {
   function update(S, I = {}, dt = 1 / 60, pose = null) {
     dt = clamp(dt, 1e-4, 0.1); time += dt;
     if (I.pressed && I.pressed.camera) cam.mode = ORDER[(ORDER.indexOf(cam.mode) + 1) % ORDER.length];
-    const V = VIEWS[cam.mode]; for (const k in V) view[k] = damp(view[k], V[k], 6, dt);
+    const V = VIEWS[cam.mode]; for (const k of PARTS) view[k] = damp(view[k], V[k], 6, dt);
     const m = S.mode, vel = S.vel, flat = Math.hypot(vel[0], vel[2]), speed = Math.hypot(flat, vel[1]), foot = m === 'walk' || m === 'getup', fall = m === 'bail', plan = S.air && S.plan;
     // --- what it looks at: the hips, kept steady
     const up = quat.rot(S.rot, [0, 1, 0]), goal = foot || fall ? [0, 1, 0] : norm([up[0] * 0.6, up[1] * 0.6 + 0.4, up[2] * 0.6]);
@@ -83,7 +83,10 @@ export function createCamera({ world: W }) {
     // --- place it, out of walls and off the ground
     const y = base + lookY, p = clamp(pitch + lookP, -1.4, 0.75), look = [Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)], away = v3.mul(look, -1);
     let room = dist; const R = 0.24, sideV = [Math.cos(y), 0, -Math.sin(y)];
-    for (const s of [0, R, -R]) if (W.cast(f[0] + sideV[0] * s * 0.3, f[1], f[2] + sideV[2] * s * 0.3, ...norm([away[0] * dist + sideV[0] * s, away[1] * dist, away[2] * dist + sideV[2] * s]), dist + R)) room = Math.min(room, Math.max(0.55, W.hit.t - R));
+    for (const s of [0, R, -R]) {
+      const d = norm([away[0] * dist + sideV[0] * s, away[1] * dist, away[2] * dist + sideV[2] * s]);
+      if (W.cast(f[0] + sideV[0] * s * 0.3, f[1], f[2] + sideV[2] * s * 0.3, d[0], d[1], d[2], dist + R)) room = Math.min(room, Math.max(0.55, W.hit.t - R));
+    }
     if (started) { pull = room; pullV = 0; started = false; }
     { const w = room < pull ? 17 : 3.2, j = pullV + w * (pull - room), e = Math.exp(-w * dt); pull = room + (pull - room + j * dt) * e; pullV = (pullV - w * j * dt) * e; } if (pull > dist) { pull = dist; pullV = 0; }
     const eye = mad(f, away, pull);

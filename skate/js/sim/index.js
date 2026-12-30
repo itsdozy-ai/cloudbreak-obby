@@ -17,9 +17,9 @@ export function createSim({ world, spawns = [], bus, rules, bounds, joint = 3, l
   const m = createMover({ world, bus, rules, spawns, bounds, joint }), S = m.S;
   const J = { x: 0, y: 0, dir: 0, pressed: {}, released: {} };
 
-  function step(I, camYaw = 0, dt = 1 / 120) {
+  function step(I, camYaw = 0, dt = 1 / 120, p = I.pressed || NONE, r = I.released || NONE) {
     J.x = clamp(+I.x || 0, -1, 1); J.y = clamp(+I.y || 0, -1, 1); J.dir = I.dir || 0;
-    J.taps = I.taps || 0; const p = I.pressed || NONE, r = I.released || NONE; for (const n of NAMES) { J[n] = !!I[n]; J.pressed[n] = !!p[n]; J.released[n] = !!r[n]; }
+    J.taps = I.taps || 0; for (const n of NAMES) { J[n] = !!I[n]; J.pressed[n] = !!p[n]; J.released[n] = !!r[n]; }
     m.cam = camYaw; S.time += dt; S.modeT += dt; S.boardT += dt; S.popT += dt; S.land.t += dt; m.noLock -= dt;
     if (m.want && (m.want.t -= dt) < 0) m.want = null;
     if (rules && rules.hud && rules.hud.special !== undefined) S.special = +rules.hud.special || 0;
@@ -48,7 +48,7 @@ export function createSim({ world, spawns = [], bus, rules, bounds, joint = 3, l
   /** One drawn frame of any length: as many even steps as fit. Buttons pressed or let go count once. */
   function advance(I, camYaw, frame) {
     const t = clamp(frame, 0, 0.1), n = Math.max(1, Math.round(t * 120)); if (t <= 0) return S;
-    step(I, camYaw, t / n); const rest = { ...I, pressed: NONE, released: NONE }; for (let i = 1; i < n; i++) step(rest, camYaw, t / n); return S;
+    step(I, camYaw, t / n); for (let i = 1; i < n; i++) step(I, camYaw, t / n, NONE, NONE); return S;
   }
   const sim = {
     state: S, step, advance, m,
