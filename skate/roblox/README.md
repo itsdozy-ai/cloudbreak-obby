@@ -4,6 +4,8 @@
 
 ## What is in it
 
+- **An opening** (`../js/play/intro.js`, `Intro`): up the wall, a big spin, S-turns, a stop, the board in his hand and a smile, then a cut to the title with PLAY, Maps, Boards, Tricks and Settings. It is skated by the real physics, not played from a recording, and a tap or any key skips it.
+- **One screen for every device** (`Screen`): thumbs, mouse and keys, controllers and TVs, upright and wide.
 - **Four maps** (`../js/park/maps.js`): Dozy Park, Sunny Side School, Neon Rooftops, The Ditch. The server fetches the models of all four; each player puts up the one they skate, so friends can be on different maps.
 - **Flick controls** on touch, gamepad and keyboard (`Flick`, `Controls`), more than 280 named tricks, a ragdoll, and a board that teleports back when it is called.
 - **Points open boards** (`../js/skater/decks.js`, `Locker`): every landed line counts for good. 14 boards to earn, and one that only the game's owner has.
@@ -22,6 +24,10 @@
 | What | Command |
 |---|---|
 | Plays the built place, as a player and as the owner | `lune run tests/place.luau SK8TE.rbxl`, `lune run tests/place.luau SK8TE.rbxl - owner` |
+| The same when nothing can be loaded at first | `lune run tests/place.luau SK8TE.rbxl - trouble` |
+| The opening: no fall, the same at any speed, skipped at once | `node tests/intro.mjs` |
+| Presses everything at random and looks for errors | `lune run tests/monkey.luau SK8TE.rbxl <seed> <minutes>` |
+| Draws every page at ten screen sizes and looks for faults | `node tests/ui.mjs SK8TE.rbxl <folder>` |
 | Skates like the browser version | `node tests/compare.mjs` |
 | Trick names and points | `node ../tests/rules.mjs`, `node ../tests/rules-sim.mjs` |
 | Every map: can be stood on, skated, not escaped | `node ../tests/maps.mjs school` (`roofs`, `ditch`) |
