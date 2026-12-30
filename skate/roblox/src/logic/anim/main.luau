@@ -76,6 +76,7 @@ p = (math.sin(((1 - t) * o)) / n)
 q = ((math.sin((t * o)) / n) * s)
 end
 return quat_norm(J_set4(_quat_slerp1, ((a[0] * p) + (b[0] * q)), ((a[1] * p) + (b[1] * q)), ((a[2] * p) + (b[2] * q)), ((a[3] * p) + (b[3] * q)))) end
+local _k6 = {[0] = 0, 3, 0}
 local _s1 = {[0] = 0, 0, 0, 0}
 local _s2 = {[0] = 0, 0, 0, 0}
 local _s3 = {[0] = 0, 0, 0, 0}
@@ -400,6 +401,7 @@ pose.q[i] = quat_slerp(O.pose.q[i], pose.q[i], k)
 end
 return pose end
 local function update(S, dt) local M = M
+local blend = blend
 local C = C
 local K = K
 local HALF = HALF
@@ -412,15 +414,20 @@ local key = move(S)
 local vel = (if J_T(S.vel) then S.vel else {[0] = 0, 0, 0})
 boardWay()
 turnHead(dt)
-if (M.was ~= S.mode) then M.slow = (if ((M.was == "plant") or (M.was == "stance")) then 0.6 else 0)
+if (J_T(M.off) and ((M.time - M.off) > 0.05)) then M.off = 0
+end
+if ((M.was ~= S.mode) and J.m_test(J.regex("layback", ""), M.key)) then blend.hips.ov = v3_add(blend.hips.ov, _k6)
+end
+if (M.was ~= S.mode) then M.slow = (if (((M.was == "plant") or (M.was == "stance")) or J.m_test(J.regex("layback", ""), M.key)) then 0.6 else 0)
 M.was = S.mode
 M.over = (quat_rotTo(_s1, C.hips.q, _k1)[1] < -0.3)
 end
 if (M.slow > 0) then M.slow = (M.slow - dt)
 K.rate = math.min(K.rate, 9)
 end
+M.hang = math.max((if ((M.slow > 0) and J_T(M.over)) then (M.slow / 0.3) else 0), ((if J_T(M.hang) then M.hang else 0) - (dt / 0.3)))
 for _, l in J_each(C.foot) do l.quick = (if (M.slow > 0) then (if J_T(M.over) then 2.7 else 3.4) else 0)
-l.hang = (if ((M.slow > 0) and J_T(M.over)) then (M.slow / 0.3) else 0)
+l.hang = M.hang
 end
 for _, h in J_each(C.hand) do h.quick = (if ((S.mode == "plant") or (M.slow > 0)) then 3.2 else 0)
 end
@@ -451,7 +458,7 @@ local function cap(v, m) local l = v3_len(v)
 return (if (l > m) then v3_mul(v, (m / l)) else v) end
 if (((cut and cut ~= 0 and cut ~= "") and not J_T(M.fresh)) and J_T(M.F.now)) then M.held = M.F.now
 kick = {v = {[0] = 0, 0, 0}, w = {[0] = 0, 0, 0}}
-elseif ((J_T(M.fresh) and J_T(M.held)) and not (jump and jump ~= 0 and jump ~= "")) then kick = {v = quat_rot(inv, v3_mulTo(_s1, cap(v3_sub(M.held.v, now.v), 7), (if J_T(K.popped) then 0.5 else 1))), w = quat_rot(inv, cap(v3_sub(M.held.w, now.w), 9))}
+elseif ((J_T(M.fresh) and J_T(M.held)) and not (jump and jump ~= 0 and jump ~= "")) then kick = {v = quat_rot(inv, v3_mulTo(_s1, cap(v3_sub(M.held.v, now.v), 7), (if J_T(K.popped) then 0.5 else 1))), w = quat_rot(inv, cap(v3_sub(M.held.w, now.w), 16))}
 M.held = nil
 end
 M.fresh = cut
@@ -462,6 +469,11 @@ M.key = key
 blend.step(C, dt, {cut = cut, rate = K.rate, jump = jump, kick = kick})
 for _, l in J_each(C.foot) do if ((l.hang > 0) and (l.free.p[1] < 0.12)) then l.free.p[1] = 0.12
 end
+end
+if ((S.board == "drop") and (C.board.p[1] < 0)) then local b = blend.board
+b.o[1] = -(b.raw[1])
+b.ov[1] = -(b.v[1])
+C.board.p[1] = 0
 end
 life(S, dt, F, (not not (kick and kick ~= 0 and kick ~= "")))
 pin(dt, F)

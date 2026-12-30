@@ -196,9 +196,8 @@ P.bpDown = b[4]
 P.bpRoll = 0
 P.ffKnee = (P.ffKnee + (10 * hold))
 P.bfKnee = (P.bfKnee + (10 * hold))
-local on = ((p < 0.05) or (p > 0.93))
-P.ffOn = (if ((p < 0.075) or (p > 0.955)) then 1 else 0)
-P.bfOn = (if on then 1 else 0)
+P.ffOn = (if (p > 0.955) then 1 else 0)
+P.bfOn = (if (p > 0.93) then 1 else 0)
 if wrap then impossible(P, K, pitch, p)
 end end
 return {flying = flying, spinning = spinning, near = near, flipping = flipping}

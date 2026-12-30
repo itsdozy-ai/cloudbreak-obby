@@ -225,16 +225,16 @@ local carried = J.m_splice(K.posts, 0)
 K.post(function(C) local carried = carried
 for _, f in J_each(carried) do f(C)
 end
-local k = _smooth(0.05, 0.42, u)
-local drop = _smooth(0.28, 0.44, u)
+local k = _smooth(0, 0.46, u)
+local drop = _smooth(0.02, 0.46, u)
 local H = {p = C.board.p, q = C.board.q}
 local lay = {p = {[0] = 0, (0.2 * (1 - drop)), 0}, q = quat_id()}
 C.board.p = v3_lerp(H.p, lay.p, k)
 C.board.p[1] = (C.board.p[1] + ((0.1 * math.sin((math.pi * k))) * (1 - k)))
 C.board.q = quat_slerp(H.q, lay.q, k)
 local h = C.hand[1]
-h.on = (if (u < 0.3) then 1 else 0)
-h.quick = 12 end) end
+h.on = 0
+h.quick = 14 end) end
 local function jumping(P, K) local S = K.S
 local w = S.walk
 local v = math.abs((if J_T(w.speed) then w.speed else 0))

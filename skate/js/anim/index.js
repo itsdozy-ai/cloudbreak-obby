@@ -147,6 +147,7 @@ export function createAnimator() {
     M.key = key;
     blend.step(C, dt, { cut, rate: K.rate, jump, kick });
     for (const l of C.foot) if (l.hang > 0 && l.free.p[1] < 0.12) l.free.p[1] = 0.12; // coming round, not through the ground
+    if (S.board === 'drop' && C.board.p[1] < 0) { const b = blend.board; b.o[1] = -b.raw[1]; b.ov[1] = -b.v[1]; C.board.p[1] = 0; } // thrown down: it stops on the ground
     life(S, dt, F, !!kick); pin(dt, F);
 
     C.air = S.mode === 'air'; solve(C, pose, dt);

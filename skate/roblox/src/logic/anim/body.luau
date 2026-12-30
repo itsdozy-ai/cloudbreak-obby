@@ -167,11 +167,13 @@ end
 local function aim(d, h, rest) return quat_mul(quat_basisTo(_s1, h, d, v3_crossTo(_s2, h, d)), rest) end
 local function soft(l, max) local s = (max * 0.93)
 return (if (l <= s) then l else (s + (((max * 0.997) - s) * (1 - math.exp((-((l - s)) / ((max * 0.997) - s))))))) end
+local SWING = 60
+local HEAVE = 260
 local T = {mid = nil, ["end"] = nil, h = nil, d1 = nil, d2 = nil, bend = 0}
 local function nearTurn(a, was) return (a - ((math.floor(((a - was) / (2 * math.pi)) + 0.5) * 2) * math.pi)) end
 local function ease(x) return (if (x <= 0) then 0 else (if (x >= 1) then 1 else ((x * x) * (3 - (2 * x))))) end
 local SOLES = {[0] = {[0] = 0, -0.09, (SOLE.heel + 0.01)}, {[0] = 0.035, -0.09, 0.1}, {[0] = -0.035, -0.09, 0.1}, {[0] = 0, -0.09, (SOLE.toe - 0.03)}}
-local function twoBone(out, a, t, l1, l2, bend, sgn, way, frame, most) local d = v3_sub(t, a)
+local function twoBone(out, a, t, l1, l2, bend, sgn, way, frame, dt) local d = v3_sub(t, a)
 local l = J_either(v3_len(d), 0.000001)
 d = v3_mul(d, (1 / l))
 local L = _clamp(soft(l, (l1 + l2)), (if (l1 > 0.35) then LEGMIN else 0.155), (l1 + l2))
@@ -179,8 +181,17 @@ local b = v3_sub(bend, v3_mulTo(_s1, d, v3_dot(bend, d)))
 b = v3_norm(b)
 if J_T(way.b) then local o = quat_rot(frame, way.b)
 local w = v3_norm(v3_subTo(_s1, o, v3_mulTo(_s2, d, v3_dot(o, d))))
+if (v3_dot(w, w) > 0.5) then local v = (if J_T(way.v) then way.v else 0)
 local a = math.atan2(v3_dot(v3_crossTo(_s1, w, b), d), v3_dot(w, b))
-if ((v3_dot(w, w) > 0.5) and (math.abs(a) > most)) then b = quat_rot(quat_axisTo(_s1, d, (math.sign(a) * most)), w)
+if ((math.abs(a) > 2) and ((a * v) < 0)) then a = (a + (if (a < 0) then (2 * math.pi) else (-2 * math.pi)))
+end
+local g = math.min(SWING, math.sqrt((HEAVE / math.max(0.0001, math.abs(a)))))
+local e = math.exp((-g * dt))
+local u = (v - (g * a))
+local turn = _clamp((a + (((u * dt) - a) * e)), (-11 * dt), (11 * dt))
+b = quat_rot(quat_axisTo(_s1, d, turn), w)
+if J_T(way.keep) then way.v = (turn / dt)
+end
 end
 end
 if J_T(way.keep) then way.b = quat_rot(quat_invTo(_s1, frame), b)
@@ -411,7 +422,7 @@ local d = quat_rot(quat_invTo(_s1, hq), v3_normTo(_s2, v3_subTo(_s3, fp, a)))
 local kf = (if (d[1] > 0.98) then hf else quat_rot(hq, quat_rotTo(_s1, quat_betweenTo(_s2, DOWN, d), Z)))
 local bend = J.m_map({[0] = 0, 1, 2}, function(n) return ((((hf[n] * 0.55) + (kf[n] * 0.2)) + (ff[n] * 0.65)) + ((hl[n] * s) * math.tan(o))) end)
 f.way.keep = (k == 1)
-twoBone(T, a, fp, up, low, bend, 1, f.way, hq, (11 * dt))
+twoBone(T, a, fp, up, low, bend, 1, f.way, hq, dt)
 if (k and k ~= 0 and k ~= "") then break
 end
 local shin = T.d2
@@ -468,7 +479,7 @@ local high = math.max(0, d[1])
 local over = math.max(0, (-(d[0]) * s))
 local e = h.elbow
 local pole = {[0] = (s * ((((0.45 + (0.9 * back)) + (0.8 * high)) + (0.5 * over)) + (0.9 * e))), ((((-0.55 + (0.35 * back)) + (0.35 * high)) + (0.6 * e)) + (0.2 * over)), ((-0.75 + (1.05 * back)) + (0.35 * high))}
-twoBone(T, a, t.p, arm, fore, quat_rot(cq, pole), -1, h.way, cq, (11 * dt))
+twoBone(T, a, t.p, arm, fore, quat_rot(cq, pole), -1, h.way, cq, dt)
 P[A.top] = a
 P[A.mid] = T.mid
 P[A["end"]] = T["end"]

@@ -439,7 +439,12 @@ balancing(P, K, "x") end, ["50-50-truckstand"] = function(P, K) onTail(P, K, 74,
 balancing(P, K, "x") end, ["50-50-saran-wrap"] = function(P, K, t) local a = (6.283185307179586 * _smooth(0.12, 0.78, t))
 onTail(P, K, 74, {front = {[0] = ((0.24 * math.cos(a)) - 0.1), (0.3 + (0.42 * math.sin((a / 2)))), (0.2 - (0.42 * (math.sin((a / 2)) ^ 2)))}, holdNose = ((t < 0.28) or (t > 0.62))}) end, ["fan-flip"] = function(P, K, t) onTail(P, K, 89, {front = (if ((t < 0.2) or (t > 0.78)) then "clamp" else "free"), roll = (-360 * _smooth(0.22, 0.72, t)), holdNose = ((t < 0.24) or (t > 0.72)), hop = (0.16 * hopUp(t, 0.18, 0.76))})
 P.hipH = (P.hipH + (0.1 * hopUp(t, 0.18, 0.76))) end, coffin = function(P, K) return lie(P, K) end, handstand = function(P, K, t) return handstand(P, K, t, {legs = {[0] = {}, {}}}) end, ["one-handed-handstand"] = function(P, K, t) return handstand(P, K, t, {hands = (if (t < 0.7) then {[0] = 0.1, -0.12} else {[0] = nil, 0, n = 2}), legs = {[0] = {out = 0.32, len = 0.76}, {out = 0.32, len = 0.76}}}) end, headstand = function(P, K, t) return handstand(P, K, t, {hands = {[0] = 0.19, -0.19}, arms = 0.27, legs = {[0] = {}, {}}}) end, ["handstand-wheelie"] = function(P, K, t) return handstand(P, K, t, {nose = (12 * _smooth(0.4, 0.9, t)), legs = {[0] = {z = 0.12}, {z = -0.1}}}) end, ["handstand-flip"] = function(P, K, t) if (t < 0.55) then handstand(P, K, (math.min(t, 0.5) * 1.3), {legs = {[0] = {}, {}}})
-else local h = (1 - _smooth(0.55, 0.8, t))
+else if (J_T(K.M.key) and not J_T(K.M.off)) then K.M.slow = 0.6
+K.M.over = true
+K.cut = true
+end
+K.M.off = K.time
+local h = (1 - _smooth(0.55, 0.8, t))
 P.bdRoll = (-360 * _smooth(0.55, 0.78, t))
 P.hipH = (P.hipH + (0.3 * h))
 P.bdY = (P.bdY + (0.06 * h))

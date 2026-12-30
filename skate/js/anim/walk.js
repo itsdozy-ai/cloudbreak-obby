@@ -121,10 +121,10 @@ function toFeet(P, K, t, dur) {
   const carried = K.posts.splice(0);
   K.post(C => {
     for (const f of carried) f(C);
-    const k = smooth(0.05, 0.42, u), drop = smooth(0.28, 0.44, u), H = { p: C.board.p, q: C.board.q };
+    const k = smooth(0, 0.46, u), drop = smooth(0.02, 0.46, u), H = { p: C.board.p, q: C.board.q };
     const lay = { p: [0.0, 0.20 * (1 - drop), 0.0], q: quat.id() };
     C.board.p = v3.lerp(H.p, lay.p, k); C.board.p[1] += 0.10 * Math.sin(Math.PI * k) * (1 - k); C.board.q = quat.slerp(H.q, lay.q, k);
-    const h = C.hand[1]; h.on = u < 0.30 ? 1 : 0; h.quick = 12;
+    const h = C.hand[1]; h.on = 0; h.quick = 14; // he throws it down: holding on would pull him after it
   });
 }
 function jumping(P, K) {

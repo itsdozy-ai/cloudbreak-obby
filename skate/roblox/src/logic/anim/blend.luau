@@ -140,7 +140,8 @@ self.o = quat_rot(r, self.o)
 self.ov = quat_rot(r, self.ov) end
 Place.from = function(self, p, v) if v == nil then v = {[0] = 0, 0, 0} end
 if J_T(self.raw) then self.o = v3_sub(p, self.raw)
-self.ov = J_copy(v)
+self.ov = v3_sub(v, self.v)
+self.w = gentle(PUSH, self.o)
 end end
 local Turn = {}
 Turn.new = function(...) local self = {}

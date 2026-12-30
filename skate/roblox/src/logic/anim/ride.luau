@@ -9,6 +9,7 @@ local function J_T(v) return v ~= nil and v ~= false and v ~= 0 and v ~= "" and 
 local function _smooth(a, b, x) local t = _clamp(((x - a) / (b - a)))
 return ((t * t) * (3 - (2 * t))) end
 local function _lerp(a, b, t) return (a + ((b - a) * t)) end
+local function _damp(a, b, rate, dt) return (b + ((a - b) * math.exp((-rate * dt)))) end
 local function J_either(a, b) if a and a ~= 0 and a ~= "" and a == a then return a end return b end
 local _t1 = require(script.Parent.Parent.core.math)
 local _t2 = require(script.Parent.Parent.anim.figure)
@@ -83,8 +84,8 @@ P.chYaw = (P.chYaw + ((_clamp(-(K.lean), -1, 1) * 24) * c0))
 P.chYaw = (P.chYaw - ((44 * c0) * back))
 P.hipYaw = (P.hipYaw - ((14 * c0) * back))
 end
-local kick = ((_smooth(1, 2.6, math.abs(K.spin)) * (1 - _smooth(1.6, 2.6, K.speed))) * (1 - c0))
-if (kick ~= 0) then toward(P, {bfZ = -0.325, hipH = 0.7, chFwd = 26, fUp = -0.16, bUp = -0.14, fOut = 0.36, bOut = 0.36}, kick)
+local kick = (function() K.M.kick = _damp((if J_T(K.M.kick) then K.M.kick else 0), ((_smooth(1, 2.6, math.abs(K.spin)) * (1 - _smooth(1.6, 2.6, K.speed))) * (1 - c0)), 13, K.dt); return K.M.kick end)()
+if (kick > 0.002) then toward(P, {bfZ = -0.325, hipH = 0.7, chFwd = 26, fUp = -0.16, bUp = -0.14, fOut = 0.36, bOut = 0.36}, kick)
 P.bdNose = (P.bdNose + (11 * kick))
 P.bdY = (P.bdY + (0.034 * kick))
 P.hipZ = (P.hipZ - (0.07 * kick))
