@@ -118,7 +118,7 @@ export function flipping(P, K, mv, p) {
   P.fpX = 0.052 + f[0]; P.fpY = up + f[1]; P.fpZ = 0.17 + spread + f[2]; P.fpYaw = -62 + f[3]; P.fpDown = f[4]; P.fpRoll = 0;
   P.bpX = 0.052 + b[0]; P.bpY = up + b[1] + 0.02 * hold; P.bpZ = -0.25 - spread * 0.5 + b[2]; P.bpYaw = -86 + b[3]; P.bpDown = b[4]; P.bpRoll = 0;
   P.ffKnee += 10 * hold; P.bfKnee += 10 * hold;
-  const on = p < 0.05 || p > 0.93; P.ffOn = p < 0.075 || p > 0.955 ? 1 : 0; P.bfOn = on ? 1 : 0;
+  P.ffOn = p > 0.955 ? 1 : 0; P.bfOn = p > 0.93 ? 1 : 0; // both leave at once: a foot that waits is dragged down by the tail first
   if (wrap) impossible(P, K, pitch, p);
 }
 

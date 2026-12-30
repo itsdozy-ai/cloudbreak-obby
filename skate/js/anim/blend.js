@@ -28,7 +28,7 @@ class Place { // a point with an offset
   /** The frame it is measured in has jumped: r and m bring old places into the new one. */
   move(r, m) { if (!this.raw) return; this.raw = add(rot(r, this.raw), m); this.v = rot(r, this.v); this.o = rot(r, this.o); this.ov = rot(r, this.ov); }
   /** Starts again from a known place, so the value glides from there. */
-  from(p, v = [0, 0, 0]) { if (this.raw) { this.o = sub(p, this.raw); this.ov = v.slice(); this.w = gentle(PUSH, this.o); } }
+  from(p, v = [0, 0, 0]) { if (this.raw) { this.o = sub(p, this.raw); this.ov = sub(v, this.v); this.w = gentle(PUSH, this.o); } }
 }
 class Turn { // a turn with an offset (an axis times an angle, put on after the turn itself)
   constructor() { this.raw = null; this.v = [0, 0, 0]; this.o = [0, 0, 0]; this.ov = [0, 0, 0]; this.fresh = false; this.w = 99; }
