@@ -12,7 +12,7 @@ local K = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Scale")
 
 local gui = Instance.new("ScreenGui"); gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset, gui.ScreenInsets, gui.ZIndexBehavior = "Skate", false, true, Enum.ScreenInsets.DeviceSafeInsets, Enum.ZIndexBehavior.Sibling; gui.Parent = player:WaitForChild("PlayerGui")
 local FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Heavy)
-local cover = Instance.new("TextLabel"); cover.Size, cover.BackgroundColor3, cover.TextColor3, cover.TextSize, cover.ZIndex = UDim2.fromScale(1, 1), Color3.fromRGB(24, 22, 30), Color3.fromRGB(242, 181, 68), 34, 50; cover.FontFace, cover.RichText, cover.Active = FONT, true, true; cover.Parent = gui -- Active: nothing under it can be pressed
+local cover = Instance.new("TextLabel"); cover.Position, cover.Size, cover.BackgroundColor3, cover.TextColor3, cover.TextSize, cover.ZIndex = UDim2.fromOffset(-300, -300), UDim2.new(1, 600, 1, 600), Color3.fromRGB(24, 22, 30), Color3.fromRGB(242, 181, 68), 34, 50; cover.FontFace, cover.RichText, cover.Active = FONT, true, true; cover.Parent = gui -- Active: nothing under it can be pressed
 local function tell(t) cover.Text = 'SK8TE<br/><font size="16" color="#fff4dc">' .. t .. "</font>" end tell("Lacing up")
 for _, t in { Enum.CoreGuiType.Backpack, Enum.CoreGuiType.Health, Enum.CoreGuiType.EmotesMenu, Enum.CoreGuiType.PlayerList } do pcall(function() StarterGui:SetCoreGuiEnabled(t, false) end) end
 
@@ -53,13 +53,16 @@ for k, v in settings do set(k, v) end
 local function spawn_(i) G.sim.respawn(i); G.cam.reset(S) end
 local me, others = Body.new("Skater"), {}; me.ride(locker.deck().id)
 local travel, visit
-local scene = nil -- the opening or the title, while it is up
+local scene, chosen = nil, false -- scene: the opening or the title, while it is up. chosen: a map or a spot picked in the title comes before the map of last time
 local function leave() local s = scene; scene = nil; if s then s.leave(); controls.drop() end end
-local act = { settings = settings, spawn = function(i) leave(); spawn_(i) end, set = function(n, v) set(n, v); keep() end, reset = function() G.rules.resetProgress() end, maps = Place.list, here = function() return map end, travel = function(id) leave(); task.spawn(travel, id) end, locker = locker, wear = function(id) locker.choose(id); me.ride(id); keep() end }
+local act = { settings = settings, spawn = function(i) leave(); chosen = true; spawn_(i) end, set = function(n, v) set(n, v); keep() end, reset = function() G.rules.resetProgress() end, maps = Place.list, here = function() return map end, travel = function(id) leave(); chosen = true; task.spawn(travel, id) end, locker = locker, wear = function(id) locker.choose(id); me.ride(id); keep() end }
 --- From the title into the game, and back to it.
-function act.play() if not scene then return end leave(); if settings.map ~= map then task.spawn(travel, settings.map) else spawn_(park.start) end end
+function act.play()
+  if not scene then return end leave(); chosen = false; spawn_(park.start)
+  if settings.map ~= map then task.defer(function() if not (busy or chosen or scene) and settings.map ~= map then travel(settings.map) end end) end
+end
 function act.home() if scene or busy then return end if powers.fly then act.power("fly", false) end if screen.open then screen.close() end task.spawn(function() if map ~= HOME then local was = settings.map; travel(HOME); settings.map = was; keep() end if not busy and map == HOME and not scene then scene = Intro.new(G, me, sounds, screen, false) end end) end
-do local function logo() local l = ReplicatedStorage:GetAttribute("Logo"); act.logo = if type(l) == "string" then l else nil end logo(); ReplicatedStorage:GetAttributeChangedSignal("Logo"):Connect(logo) end
+do local function logo() local l = ReplicatedStorage:GetAttribute("Logo"); act.logo = if type(l) == "string" then string.match(l, "%d+$") else nil end logo(); ReplicatedStorage:GetAttributeChangedSignal("Logo"):Connect(logo) end
 if owner then
   act.powers = powers
   function act.power(name, value)
@@ -132,7 +135,7 @@ local drawn, later = 0, nil -- later: where he was called to while on the way
 local function curtain(title, text) drawn += 1; cover.BackgroundTransparency, cover.TextTransparency, cover.Visible, cover.Active = 0, 0, true, true; cover.Text = title .. '<br/><font size="16" color="#fff4dc">' .. text .. "</font>" end
 local function open_() local mine = drawn; cover.Active = false; for i = 1, 12 do cover.BackgroundTransparency, cover.TextTransparency = i / 12, i / 12; task.wait(0.03); if drawn ~= mine then return end end cover.Visible = false end
 --- He is there, or was called on to somewhere else meanwhile.
-local function arrive() busy = false; local l = later; later = nil; if l and l[1] ~= map and Place.find(l[1]) then return travel(l[1], l[2], l[3]) elseif l then visit(l[1], l[2], l[3]) end open_() end
+local function arrive() busy = false; local l = later; later = nil; if l and l[1] ~= map and Place.find(l[1]) then return travel(l[1], l[2], l[3]) elseif l and l[2] then visit(l[1], l[2], l[3]) end open_() end
 --- back: on the way back from a map that did not load.
 function travel(id, p, yaw, back)
   if busy or not Place.find(id) then return end busy = true; local m, was, up = Place.find(id), map, false; curtain(m.name, m.about); controls.drop(); sounds.quiet(1); task.wait(); from = os.clock()

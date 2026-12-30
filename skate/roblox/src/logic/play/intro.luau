@@ -107,6 +107,7 @@ old = newPose()
 now = newPose()
 pose = newPose()
 local pick = rules.pick
+local stance = S.stance
 I = {x = 0, y = 0, cx = 0, cy = 0, dir = 0, taps = 0, pressed = {}, released = {}}
 held = {}
 it = {pose = pose, wheel = 0, view = nil, smile = 0, over = false, fell = false, stage = "roll", t = 0, all = 0, shot = "chase", slow = 1, aspect = 1.78}
@@ -155,7 +156,9 @@ wheel1 = G.wheel; wheel0 = wheel1
 left = 0
 end
 stage("title") end
-it.finish = function() rules.pick = pick end
+it.finish = function() rules.pick = pick
+J.m_set(sim, {stance = stance}) end
+J.m_set(sim, {stance = "regular"})
 rules.pick = function(q) return (if (q.context == "special") then trick else pick(q)) end
 sim.place({[0] = 28.4, 0, LANE}, (math.pi / 2))
 m.v = 4.4
