@@ -34,12 +34,12 @@ local function press(b, f)
 end
 --- A bar that fills up.
 local function gauge(parent, props, color) local g = round(box(parent, props), 8); return round(box(g, { Size = part(0, 1), BackgroundColor3 = color }), 8), g end
---- A gesture on the FLICK pad or a stick: pulled to one side, through the middle and out at the other. Sides: 1 up, 2 up right and so on round; 0 starts in the middle.
+--- A gesture on the FLICK pad or a stick: pulled to one side, through the middle and out at the other. Sides: 1 up, 2 up right and so on round; 0 starts in the middle, or stays there.
 --- Drawn with dots: Roblox does not cut off turned lines at the edge of a page.
 local function gesture(parent, from, to, props)
   props.BackgroundTransparency = 0.25; local p = box(parent, props); make("UICorner", p, { CornerRadius = UDim.new(1, 0) }); make("UIAspectRatioConstraint", p, {}); local pale = EDGE:Lerp(PAPER, 0.45)
   local function dot(side, r, size, color) local q = (side - 1) * math.pi / 4; make("UICorner", box(p, { AnchorPoint = MIDDLE, Position = part(0.5 + math.sin(q) * r, 0.5 - math.cos(q) * r), Size = part(size, size), BackgroundColor3 = color }), { CornerRadius = UDim.new(1, 0) }) end
-  if from > 0 then dot(from, 0.32, 0.2, pale); dot(from, 0.2, 0.11, pale); dot(from, 0.1, 0.11, pale) end dot(1, 0, 0.12, if from > 0 then pale else MINT); dot(to, 0.09, 0.13, MINT); dot(to, 0.18, 0.15, MINT); dot(to, 0.31, 0.3, MINT); return p
+  if from > 0 then dot(from, 0.32, 0.2, pale); dot(from, 0.2, 0.11, pale); dot(from, 0.1, 0.11, pale) end dot(1, 0, 0.12, if from > 0 then pale else MINT); if to == 0 then return p end dot(to, 0.09, 0.13, MINT); dot(to, 0.18, 0.15, MINT); dot(to, 0.31, 0.3, MINT); return p
 end
 --- A little picture of a map, like a photo stuck on the card.
 local SCENE = {
@@ -130,11 +130,15 @@ function Screen.new(gui, G, park, controls, act, sounds)
   local go = round(make("TextButton", card, { Name = "Go", AnchorPoint = Vector2.new(1, 0), Size = at(104, 44), BackgroundColor3 = MINT, FontFace = HEAVY, TextSize = 18, TextColor3 = INK, Text = "SKATE" }), 12)
   local brand = words(card, { Position = at(18, 12), Size = at(130, 36), TextSize = 30, TextXAlignment = LEFT, Text = "SK8TE", TextColor3 = GOLD })
   local heading = label(card, { TextSize = 24, FontFace = HEAVY, TextWrapped = false }); local hint = empty(card, { AnchorPoint = Vector2.new(1, 0), AutomaticSize = Enum.AutomaticSize.X, Size = at(0, 44) }); stack(hint, 6, { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, HorizontalAlignment = Enum.HorizontalAlignment.Right })
-  local tabs = make("ScrollingFrame", card, { Name = "Tabs", BackgroundTransparency = 1, ScrollBarThickness = 0, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y }); local tabGrid = nil
-  local page = make("ScrollingFrame", card, { Name = "Page", BackgroundTransparency = 1, ScrollBarThickness = 6, ScrollBarImageColor3 = GOLD, ScrollBarImageTransparency = 0.3, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.Y })
+  local tabs = make("ScrollingFrame", card, { Name = "Tabs", BackgroundTransparency = 1, ScrollBarThickness = 0, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.Y }); local tabGrid = nil
+  local page = make("ScrollingFrame", card, { Name = "Page", BackgroundTransparency = 1, ScrollBarThickness = 6, ScrollBarImageColor3 = GOLD, ScrollBarImageTransparency = 0.3, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.Y })
+  -- How long the page is. Measured here, because Roblox's own way (AutomaticCanvasSize) goes wrong inside a UIScale.
+  local pageLong = 0
+  local function measure() local y, n = 10, 0; for _, c in page:GetChildren() do if c:IsA("GuiObject") and c.Visible then y += c.AbsoluteSize.Y / cardZoom.Scale; n += 1 end end y = math.ceil(y + 8 * math.max(0, n - 1)); if y ~= pageLong then pageLong = y; page.CanvasSize = at(0, y) end end
   local wide, turn, order, aim, up, tick, current = 560, 0, 0, nil, nil, nil, nil -- wide: the page in steps. turn: counts pages, so that a slow one can stop. aim: what a controller starts on. up: what B does before it closes. tick: what moves on the page
   local function clear() turn += 1; order, aim, up, tick = 0, nil, nil, nil; for _, c in page:GetChildren() do c:Destroy() end page.CanvasPosition = Vector2.zero; stack(page, 8); pad(page, 5, 5) end
-  local function choose(g) if controls.kind == "pad" then GuiService.SelectedObject = g end end
+  local typing = false -- he goes through the menu with the arrow keys
+  local function choose(g) if controls.kind == "pad" or typing then GuiService.SelectedObject = g end end
   local function pick(b, f) b.Activated:Connect(function() sounds.ui("move"); f() end) end
   local dim = '<font color="#c9c1d4">'
   local function row(text, color, act_) order += 1; local b = round(make(if act_ then "TextButton" else "TextLabel", page, { LayoutOrder = order, Size = UDim2.new(1, -10, 0, if act_ then 46 else 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = color or ROW, FontFace = BOLD, TextColor3 = PAPER, TextSize = 15, TextWrapped = true, RichText = true, TextXAlignment = LEFT, Text = text, Selectable = true })); pad(b, 12, 9); if act_ then pick(b, act_) end return b end
@@ -149,7 +153,7 @@ function Screen.new(gui, G, park, controls, act, sounds)
 
   function pages.Maps()
     clear(); local here = act.here(); local two = wide >= 500; local f = grid(if two then 2 else 1, if two then 104 else 88)
-    for i, m in act.maps do local on = m.id == here; local b = button(f, { LayoutOrder = i, Name = m.id, BackgroundColor3 = if on then GREEN else ROW, Text = '<font size="18"><b>' .. m.name .. "</b></font><br/>" .. (if on then '<font color="#62d6a5">You are here</font>' else dim .. m.about .. "</font>"), TextSize = 14 }, function() off(); if not on then act.travel(m.id) end end)
+    for i, m in act.maps do local on = m.id == here; local b = button(f, { LayoutOrder = i, Name = m.id, BackgroundColor3 = if on then GREEN else ROW, Text = '<font size="18"><b>' .. m.name .. "</b></font><br/>" .. (if on then '<font color="#62d6a5">You are here</font>' else dim .. m.about .. "</font>"), TextSize = 14 }, function() local start = me.titled; off(); if not on then act.travel(m.id) elseif start then act.stay() end end)
       make("UIPadding", b, { PaddingLeft = UDim.new(0, 112), PaddingRight = UDim.new(0, 8) }); scene(b, m.id, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -100, 0.5, 0), Size = at(88, if two then 78 else 66) }); if on then border(b, MINT, 2); aim = b end end
     head("Spots here"); f = grid(math.max(2, math.floor(wide / 170)), 46); for i, p in J.each(park.spawns) do local b = button(f, { LayoutOrder = i, Text = "<b>" .. p.name .. "</b>" }, function() off(); act.spawn(i - 0) end); pad(b, 12) end
   end
@@ -196,21 +200,58 @@ function Screen.new(gui, G, park, controls, act, sounds)
       local set; local b; b = row("<b>" .. l[2] .. "</b>" .. (if l[3] then "<br/>" .. dim .. l[3] .. "</font>" else ""), if P[l[1]] then GREEN else nil, function() act.power(l[1], not P[l[1]]); set(P[l[1]]); b.BackgroundColor3 = if P[l[1]] then GREEN else ROW end); set = switch(b, P[l[1]]); b:FindFirstChildOfClass("UIPadding").PaddingRight = UDim.new(0, 76); aim = aim or b
     end
     choice("Slow motion", { { 1, "Off" }, { 0.5, "Half speed" }, { 0.25, "Quarter" } }, function() return P.slow end, function(v) act.power("slow", v) end)
-    head("Everybody"); local n = 0; row("<b>Bring everybody to me</b>", nil, function() act.bring(); off() end); for _, p in Players:GetPlayers() do if p ~= Players.LocalPlayer then n += 1; row("Go to <b>" .. p.DisplayName .. "</b>", nil, function() if act.visit(p) then off() end end) end end if n == 0 then row(dim .. "Nobody else is here right now.</font>") end
+    head("Everybody"); local n = 0; row("<b>Bring everybody to me</b>", nil, function() act.bring(); off(); act.stay() end); for _, p in Players:GetPlayers() do if p ~= Players.LocalPlayer then n += 1; row("Go to <b>" .. p.DisplayName .. "</b>", nil, function() if act.visit(p) then off() end end) end end if n == 0 then row(dim .. "Nobody else is here right now.</font>") end
   end
 
+  local goalWords
   function pages.Goals()
     clear(); local group, done, all, count, first = nil, 0, 0, {}, rules.next; for _, g in J.each(rules.challenges) do all += 1; local c = count[g.group] or { 0, 0 }; count[g.group] = c; c[2] += 1; if g.done then done += 1; c[1] += 1 end end
     local f = block(58, GREEN); label(f, { Position = at(12, 6), Size = UDim2.new(1, -24, 0, 24), TextSize = 15, Text = string.format("<b>%d of %d goals</b> done. Best line: <b>%s</b> points.", done, all, commas(hud.best or 0)) }); gauge(f, { Position = UDim2.new(0, 12, 1, -20), Size = UDim2.new(1, -24, 0, 10) }, MINT).Size = part(done / math.max(1, all), 1)
-    local function text(g) return "<b>" .. g.name .. "</b><br/>" .. g.text .. (if g.goal > 1 and not g.done then string.format("  <b>%d of %d</b>", math.floor(g.progress), g.goal) else "") end
+    local function text(g) return "<b>" .. g.name .. "</b><br/>" .. goalWords(g) .. (if g.goal > 1 and not g.done then string.format("  <b>%d of %d</b>", math.floor(g.progress), g.goal) else "") end
     if first then local r = row('<font color="#c2410f"><b>NEXT</b></font>  ' .. text(first), PAPER); r.TextColor3, aim = INK, r end
     for _, g in J.each(rules.challenges) do if g.group ~= group then group = g.group; head(group .. "  " .. '<font size="14" color="#c9c1d4">' .. count[group][1] .. " of " .. count[group][2] .. "</font>") end row((if g.done then '<font color="#62d6a5"><b>✓</b></font> ' else "") .. text(g), if g.done then GREEN else nil) end
   end
 
+  -- Without a FLIP button the flicks pick the trick: every flick stands for a direction and a number of taps of that button.
+  local SIDE = { "up", "up and right", "right", "down and right", "down", "down and left", "left", "up and left" }
+  local function flicking() return settings.flick and controls.kind ~= "keys" end
+  local flicks = {}; for from, l in Flick.LIST do for to, r in l do if r[2] then flicks[r[2] * 2 + r[3]] = { from, to } end end end flicks[1] = flicks[15] -- the stick left alone is the same kickflip
+  local function flickOf(dir, bank) return flicks[dir * 2 + bank + 1] end
+  local function pull(f) return "pull " .. (if touch() then "FLICK" else "the right stick") .. " " .. SIDE[f[1]] .. ", flick " .. SIDE[f[2]] end
+  local function big(t) return string.upper(string.sub(t, 1, 1)) .. string.sub(t, 2) end
+  local function base(t) return if t.variant then t.variant.of else t.id end
+  local function placesFor(t) local l = {}; for _, c in J.each(rules.contexts) do if rules.fits(c, base(t)) then table.insert(l, c) end end return l end
+  --- What the trick book says, with the flicks in it if those are what he has.
+  local function howTo(t)
+    local how = ask(function() return rules.howTo(t.id) end) or ""; if string.find(how, "^Put it on") then return "Press here to put it on " .. (if flicking() and string.find(how, "flip slot") then "a flick." else "a button.") end
+    if not flicking() then return how end how = string.gsub(how, "^Hold ollie, then let go", "Pull " .. (if touch() then "FLICK" else "the right stick") .. " down, then flick it up")
+    for bank = 1, 0, -1 do for d = 0, 8 do local say = "lip, stick " .. (if d == 0 then "free" else rules.dirs[d]) .. (if bank == 1 then ", two quick taps" else ""); local a, b = string.find(how, "[Ff]" .. string.gsub(say, "%-", "%%-")); local after = b and string.sub(how, b + 1, b + 1)
+      if a and after ~= "-" and not (bank == 0 and string.sub(how, b + 1, b + 5) == ", two") then local f = flickOf(d, bank); if not f then return if #placesFor(t) > 0 then "Press here to put it on a flick." else "With <b>Buttons</b> instead of flicks, see Settings: " .. how end local w = pull(f); return string.sub(how, 1, a - 1) .. (if a == 1 then big(w) else w) .. string.sub(how, b + 1) end end end
+    return how
+  end
+  --- The goals talk about buttons too.
+  local GOALS = { ["first-ollie"] = "%s down, then flick it up.", ["high-ollie"] = "%s down, hold it there for longer, then flick up: get 50 centimetres off the ground.", kickflip = "Land a kickflip: %s down, flick up and left.", heelflip = "Land a heelflip: %s down, flick up and right.", tre = "Land a 360 flip: %s down and right, flick up and left." }
+  function goalWords(g) local t = flicking() and GOALS[g.id]; if not t then return g.text end local w = "pull " .. (if touch() then "FLICK" else "the right stick"); return string.format(t, if string.sub(t, 1, 1) == "%" then big(w) else w) end
+
   local FAMILY = { basic = "Jumps and turns", flip = "Flip tricks", grab = "Grabs", grind = "Grinds", slide = "Slides", manual = "Manuals", lip = "Lip tricks", air = "Air tricks", footplant = "Foot plants", freestyle = "Freestyle", stance = "Freestyle stands", plant = "Hand plants" }
+  local PLACE = { flip = "Flip", grab = "Grab, in the air", grind = "Grind, on a rail or ledge", manual = "Grind, on flat ground", lip = "Grind, at the edge of a ramp", foot = "Grab, on the ground", stance = "Grab, nearly standing still", special = "Special" }
+  --- Every button and direction holds a trick. Here he picks which one makes room for this one.
+  function sub.put(t, back_, where)
+    clear(); up = back_; aim = row("<b>Back to the tricks</b>", Color3.fromRGB(70, 60, 90), turnTo(back_)); choose(aim); local id, all = base(t), placesFor(t); where = where or all[1]; head("Put " .. t.name .. " in place of:")
+    if #all > 1 then local f = grid(math.max(1, math.floor(wide / 220)), 46); for i, c in all do pad(button(f, { LayoutOrder = i, Text = "<b>" .. PLACE[c] .. "</b>", BackgroundColor3 = if c == where then GOLD else EDGE, TextColor3 = if c == where then INK else PAPER }, function() sub.put(t, back_, c) end), 12) end end
+    local boxes = {}; local function paint() for _, q in boxes do local now = rules.slots[where][q.d][q.b]; local d = rules.byId[now]; q.box.BackgroundColor3 = if now == id then GREEN else ROW; q.text.Text = (if q.say then dim .. q.say .. "</font><br/>" else "") .. "<b>" .. (if d then d.name else "Free") .. "</b>" end end
+    local function slot(f, order_, d, b, say, from, to)
+      local q = button(f, { LayoutOrder = order_, Text = "" }, function() if rules.setSlot(where, d, b, id) then paint() end end)
+      gesture(q, from, to, { Position = at(8, 8), Size = at(44, 44), BackgroundColor3 = INK }); boxes[#boxes + 1] = { d = d, b = b, say = say, text = label(q, { Position = at(60, 2), Size = UDim2.new(1, -66, 1, -4) }) }; boxes[#boxes].box = q
+    end
+    local across = math.max(1, math.floor(wide / 190))
+    if where == "flip" and flicking() then local f, n = grid(across, 60), 0; for _, from in { 5, 6, 4 } do for _, to in { 1, 8, 2, 7, 3 } do local r = Flick.LIST[from][to]; if r[2] then n += 1; slot(f, n, r[2], r[3] - 1, nil, from, to) end end end
+    else for b = 0, 1 do head(if where == "special" then (if b == 0 then "High above a ramp" else "On the street, a rail or an edge") elseif b == 0 then "One tap" else "Two quick taps"); local f = grid(across, 60); for d = 0, 8 do slot(f, d, d, b, if d == 0 then "no direction" else SIDE[d], 0, d) end end end
+    paint(); row("<b>Put these buttons back as they were</b>", WINE, function() rules.resetSlots(where); paint() end)
+  end
   function sub.tricks(f, list)
     clear(); local mine = turn; up = pages.Tricks; aim = row("<b>Back to all groups</b>", Color3.fromRGB(70, 60, 90), turnTo(pages.Tricks)); choose(aim); head(FAMILY[f] or f)
-    for i, t in list do local how = ask(function() return rules.howTo(t.id) end) or ""; row((if rules.landed(t.id) then '<font color="#62d6a5"><b>✓</b></font> ' else "") .. "<b>" .. t.name .. "</b><br/>" .. dim .. (if t.how then t.how .. "<br/>" else "") .. "</font>" .. how, if rules.landed(t.id) then GREEN else nil); if i % 25 == 0 then task.wait(); if turn ~= mine then return end end end
+    for i, t in list do local how = howTo(t); row((if rules.landed(t.id) then '<font color="#62d6a5"><b>✓</b></font> ' else "") .. "<b>" .. t.name .. "</b><br/>" .. dim .. (if t.how then t.how .. "<br/>" else "") .. "</font>" .. how, if rules.landed(t.id) then GREEN else nil, if #placesFor(t) > 0 then function() sub.put(t, function() sub.tricks(f, list) end) end else nil); if i % 25 == 0 then task.wait(); if turn ~= mine then return end end end
   end
   function pages.Tricks()
     clear(); local f = block(58, GREEN); local all = J.len(rules.tricks); label(f, { Position = at(12, 6), Size = UDim2.new(1, -24, 0, 24), TextSize = 15, Text = string.format("<b>%d of %d tricks</b> landed.", rules.landedCount, all) }); gauge(f, { Position = UDim2.new(0, 12, 1, -20), Size = UDim2.new(1, -24, 0, 10) }, MINT).Size = part(rules.landedCount / math.max(1, all), 1)
@@ -234,7 +275,7 @@ function Screen.new(gui, G, park, controls, act, sounds)
       head(if fingers then "The FLICK pad" elseif keys then "Flicks: hold the left mouse button and drag" else "Flicks: the right stick"); f = grid(if three then 3 else 1, 5 * 46 + 34)
       for i, p in { { 5, "Pull down" }, { 6, "Down and left" }, { 4, "Down and right" } } do
         local b = round(box(f, { LayoutOrder = i, BackgroundColor3 = ROW, Selectable = true }), 12); label(b, { Position = at(10, 4), Size = UDim2.new(1, -20, 0, 26), FontFace = HEAVY, TextColor3 = GOLD, Text = p[2] .. ", then" })
-        for n, d in { 1, 8, 2, 7, 3 } do gesture(b, p[1], d, { Position = at(8, 32 + (n - 1) * 46), Size = at(40, 40), BackgroundColor3 = INK }); label(b, { Position = at(56, 32 + (n - 1) * 46), Size = UDim2.new(1, -60, 0, 40), Text = "<b>" .. Flick.LIST[p[1]][d][1] .. "</b>" }) end
+        for n, d in { 1, 8, 2, 7, 3 } do gesture(b, p[1], d, { Position = at(8, 32 + (n - 1) * 46), Size = at(40, 40), BackgroundColor3 = INK }); label(b, { Position = at(56, 32 + (n - 1) * 46), Size = UDim2.new(1, -60, 0, 40), Text = "<b>" .. (function() local r = Flick.LIST[p[1]][d]; local t = r[2] and rules.byId[rules.slots.flip[r[2]][r[3] - 1]]; return if t then t.name else r[1] end)() .. "</b>" }) end
       end
       row(dim .. "Pull <b>up</b> first to pop off the nose. In the air, flick once more for a late trick.</font>")
     end
@@ -264,9 +305,10 @@ function Screen.new(gui, G, park, controls, act, sounds)
   -- ---------------------------------------------------------------- what may be seen, and what the thumbs may do
   local title, film = empty(gui, { Name = "Title", Size = part(1, 1), Visible = false, ZIndex = 8 }), empty(gui, { Name = "Film", Size = part(1, 1), ZIndex = 30 })
   local filming, skipping, playButton, open_ = false, nil, nil, nil
-  local function dress() local free = not (me.open or me.titled or filming or skipping); controls.menu = not free; layer.Visible, shade.Visible = free, me.open; if me.titled then title.Visible = not me.open end controls.dress(); if not me.open then choose(if me.titled then playButton else nil) end end
+  local function dress() local free = not (me.open or me.titled or filming or skipping); if me.onDress then me.onDress(free) end controls.menu = not free; layer.Visible, shade.Visible = free, me.open; if me.titled then title.Visible = not me.open end controls.dress(); if not me.open then choose(if me.titled then playButton else nil) end end
   function me.menu(n) if skipping or filming then return end if not me.open then controls.drop() end me.open = true; go.Text = if me.titled then "BACK" else "SKATE"; dress(); show(n or "Maps") end
-  function me.close() if not me.open then return end me.open = false; clear(); dress(); sounds.ui("back") end
+  function me.close() if not me.open then return end me.open = false; clear(); dress(); typing = false; sounds.ui("back") end
+  local tight = false -- a phone held sideways: room for one thing at a time in the middle
   local wanted; function me.toggle() if me.open then me.close() elseif not me.titled then me.menu(wanted) end end
   local function step() if up then sounds.ui("back"); turnTo(up)() else me.close() end end
   go.Activated:Connect(function() me.close() end)
@@ -315,6 +357,7 @@ function Screen.new(gui, G, park, controls, act, sounds)
   local skip = round(box(film, { Name = "Skip", AnchorPoint = Vector2.new(1, 1), Size = at(0, 44), AutomaticSize = Enum.AutomaticSize.X, BackgroundColor3 = EDGE, BackgroundTransparency = 0.15, Visible = false, ZIndex = 3 }), 22); local skipZoom = make("UIScale", skip, {}); pad(skip, 16); stack(skip, 8, { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center }); local skipKey = keycap(skip, "", { LayoutOrder = 1 }); label(skip, { LayoutOrder = 2, Size = at(0, 26), AutomaticSize = Enum.AutomaticSize.X, FontFace = HEAVY, TextSize = 16, TextWrapped = false, Text = "Skip" })
   --- A tap anywhere, Space, Enter, Escape or A, B and Start on a controller call f, once.
   function me.skip(on, f) skipping = if on then f or function() end else nil; skip.Visible = skipping ~= nil; dress() end
+  local ARROWS = { [C.Up] = true, [C.Down] = true, [C.Left] = true, [C.Right] = true }
   local ENDS = { [C.Space] = true, [C.Return] = true, [C.KeypadEnter] = true, [C.Escape] = true, [C.ButtonA] = true, [C.ButtonB] = true, [C.ButtonStart] = true }
   --- Nothing is chosen for the controller, because Roblox or a page drawn anew took it away.
   local function lost(what, where) local g = GuiService.SelectedObject; return string.find(what.Name, "Gamepad") ~= nil and not (g and g:IsDescendantOf(where)) end
@@ -322,7 +365,7 @@ function Screen.new(gui, G, park, controls, act, sounds)
     local k, what = input.KeyCode, input.UserInputType
     if skipping then if ENDS[k] and not UserInputService:GetFocusedTextBox() or not taken and (what == Enum.UserInputType.Touch or what == Enum.UserInputType.MouseButton1) then local f = skipping; me.skip(false); f() end return true end
     if UserInputService:GetFocusedTextBox() then return false end
-    if me.open then if k == C.ButtonB then step() elseif k == C.ButtonL1 then beside(-1) elseif k == C.ButtonR1 then beside(1) elseif lost(what, card) then choose(first()) else return false end return true end
+    if me.open then if k == C.ButtonB then step() elseif k == C.ButtonL1 then beside(-1) elseif k == C.ButtonR1 then beside(1) elseif k == C.Q then beside(-1) elseif k == C.E then beside(1) elseif ARROWS[k] and not (GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(card)) then typing = true; choose(first()) elseif lost(what, card) then choose(first()) else return false end return true end
     if me.titled then if k == C.Return or k == C.KeypadEnter or k == C.ButtonA and not GuiService.SelectedObject then start() elseif lost(what, desk) then choose(desk:FindFirstChild("Play")) end return true end
     wanted = if k == C.B then "Boards" else nil; return false -- opened by me.toggle, if he is not on the way to another map
   end
@@ -336,32 +379,32 @@ function Screen.new(gui, G, park, controls, act, sounds)
     local free = ask(function() return GuiService.TopbarInset end); local known = free ~= nil and free.Width > 0; local x0 = (if tv then 0 elseif known then free.Min.X - area.AbsolutePosition.X else 164) / s + (if tv then 0 else 8); local x1 = W - (if tv then 0 else 10) - (if known and not tv then math.max(0, area.AbsolutePosition.X + A.X - free.Max.X) / s else 0)
     local y = if tv then 0 else 7; burger.Position = at(x1 - 48, y); local y2 = if narrow then y + 52 else y; local right = if narrow then x1 else x1 - 54; local cw_ = if narrow then 172 else math.clamp(W - 430, 110, 172); chip.Size, maps.Position, chip.Position = at(cw_, 44), at(right - 70, y2), at(right - 76 - cw_, y2)
     score.Position, score.Size = at(x0, y - 3), at((if narrow then x1 - 54 else right - 76 - cw_) - x0 - 8, 32); bar.Position = at(x0, y + 32); barSpace = math.min(230, (if narrow then x1 - 54 else right - 76 - cw_) - x0 - 8); letterKey = nil; found.Position = at(x0 + barSpace - 66, y + 27)
-    local thumbs = controls.kind == "touch"; local room = if thumbs and not high then math.clamp(2 * (controls.free.top / s - 10 - W / 2), 250, 560) else math.min(W - 20, 560); top.Position, top.Size = UDim2.new(0.5, 0, 0, y2 + 52), at(room, 200); tip.Size, goal.Size = at(math.min(room, 372), 64), at(math.min(room, 340), 48)
-    talk.Parent, balance.Parent = if thumbs then top else layer, if thumbs then top else layer; if not thumbs then talk.AnchorPoint, talk.Position, talk.Size = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -14), at(math.min(W * 0.62, 760), 70); balance.AnchorPoint, balance.Position = MIDDLE, UDim2.new(0.5, 0, 1, -104) else talk.Size = UDim2.new(1, 0, 0, 68) end talkList.VerticalAlignment = if thumbs then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom; line.TextSize = if W < 720 then 17 else 19
+    local thumbs = controls.kind == "touch"; tight = thumbs and not high and H < 560; local room = if thumbs and not high then math.clamp(2 * (controls.free.top / s - 10 - W / 2), 250, 560) else math.min(W - 20, 560); top.Position, top.Size = UDim2.new(0.5, 0, 0, y2 + 52), at(room, 200); tip.Size, goal.Size = at(math.min(room, 372), 64), at(math.min(room, 340), 48)
+    talk.Parent, balance.Parent = if thumbs then top else layer, if thumbs then top else layer; if not thumbs then local lift = if W < 1180 then 48 else 0; talk.AnchorPoint, talk.Position, talk.Size = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -14 - lift), at(if W < 600 then W - 20 else math.min(W * 0.62, 760), 70); balance.AnchorPoint, balance.Position = MIDDLE, UDim2.new(0.5, 0, 1, -104 - lift) else talk.Size = UDim2.new(1, 0, 0, 68) end talkList.VerticalAlignment = if thumbs then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom; line.TextSize = if W < 720 then 17 else 19
     help.Position, help.Visible = UDim2.new(1, if tv then 0 else -14, 1, if tv then 0 else -14), not thumbs; skipZoom.Scale = s; skip.Position = UDim2.new(1, -(edge.X + 14 * s), 1, -(edge.Y + 14 * s))
     -- the menu: a sheet over a whole phone, a card on anything larger
     local sheet = H < 560 or narrow; local cw, ch = if sheet then W else math.min(W - 24, 960), if sheet then H else math.min(H - (if tv then 0 else 130 / s), 640); cardZoom.Scale, cardRound.CornerRadius, card.Size = s, UDim.new(0, if sheet then 0 else 18), at(cw, ch); back.BackgroundColor3, back.BackgroundTransparency = if sheet then PLUM else INK, if sheet then 0 else 0.35
     local topY = if sheet and not tv then 58 else 62; go.Position, hint.Position = UDim2.new(1, -10, 0, 7), UDim2.new(1, -124, 0, 7); brand.Visible = not sheet or tv; heading.Visible = not narrow
-    if narrow then local across = if #LIST > 6 then 4 else 3; if tabGrid then tabGrid:Destroy() end tabGrid = cells(tabs, across, 6, UDim.new(0, 44)); tabs.Position, tabs.Size = at(10, topY), UDim2.new(1, -20, 0, 94); page.Position, page.Size = at(10, topY + 100), UDim2.new(1, -16, 1, -topY - 104); wide = cw - 36
-    else local gap = math.clamp((ch - topY - 6 - 44 * #LIST) / (#LIST - 1), 0, 8); if tabGrid then tabGrid:Destroy() end tabGrid = cells(tabs, 1, math.floor(gap), UDim.new(0, 44)); tabs.Position, tabs.Size = at(10, topY), UDim2.new(0, 134, 1, -topY - 4); page.Position, page.Size = at(152, topY - 4), UDim2.new(1, -158, 1, -topY); heading.Position, heading.Size = at(if sheet and not tv then math.max(158, x0) else 158, 7), at(220, 44); wide = cw - 178 end
+    if narrow then local across = if #LIST > 6 then 4 else 3; if tabGrid then tabGrid:Destroy() end tabGrid = cells(tabs, across, 6, UDim.new(0, 44)); tabs.CanvasSize = at(0, math.ceil(#LIST / across) * 50 - 6); tabs.Position, tabs.Size = at(10, topY), UDim2.new(1, -20, 0, 94); page.Position, page.Size = at(10, topY + 100), UDim2.new(1, -16, 1, -topY - 104); wide = cw - 36
+    else local gap = math.clamp((ch - topY - 6 - 44 * #LIST) / (#LIST - 1), 0, 8); if tabGrid then tabGrid:Destroy() end tabGrid = cells(tabs, 1, math.floor(gap), UDim.new(0, 44)); tabs.CanvasSize = at(0, #LIST * (44 + math.floor(gap)) - math.floor(gap)); tabs.Position, tabs.Size = at(10, topY), UDim2.new(0, 134, 1, -topY - 4); page.Position, page.Size = at(152, topY - 4), UDim2.new(1, -158, 1, -topY); heading.Position, heading.Size = at(if sheet and not tv then math.max(158, x0) else 158, 7), at(220, 44); wide = cw - 178 end
     for _, b in marks do b.TextXAlignment = if narrow then Enum.TextXAlignment.Center else LEFT; local p = b:FindFirstChildOfClass("UIPadding") or pad(b, 0); p.PaddingLeft = UDim.new(0, if narrow then 2 else 14); p.PaddingRight = UDim.new(0, 2) end
   end
 
   -- ---------------------------------------------------------------- another device in the hand
   local tipKind, boardWord = nil, ""
   local function prompts()
-    for _, c in hint:GetChildren() do if c:IsA("GuiObject") then c:Destroy() end end if controls.kind == "pad" then keycap(hint, cap(C.ButtonL1), { LayoutOrder = 1 }); keycap(hint, cap(C.ButtonR1), { LayoutOrder = 2 }); label(hint, { LayoutOrder = 3, AutomaticSize = Enum.AutomaticSize.X, Size = at(0, 26), TextWrapped = false, Text = "Page  " }); keycap(hint, cap(C.ButtonB), { LayoutOrder = 4 }); label(hint, { LayoutOrder = 5, AutomaticSize = Enum.AutomaticSize.X, Size = at(0, 26), TextWrapped = false, Text = "Back" }) end
     pSpecial.key.Text, pBoard.key.Text, pMenu.key.Text = name("special"), name("board"), name("menu"); skipKey.Visible = not touch(); skipKey.Text = if controls.kind == "pad" then cap(C.ButtonA) else "Space"; tipKind, boardWord = nil, ""
+    for _, c in hint:GetChildren() do if c:IsA("GuiObject") then c:Destroy() end end if not touch() then local onPad = controls.kind == "pad"; keycap(hint, cap(if onPad then C.ButtonL1 else C.Q), { LayoutOrder = 1 }); keycap(hint, cap(if onPad then C.ButtonR1 else C.E), { LayoutOrder = 2 }); if narrow then return end label(hint, { LayoutOrder = 3, AutomaticSize = Enum.AutomaticSize.X, Size = at(0, 26), TextWrapped = false, Text = "Page  " }); keycap(hint, cap(if onPad then C.ButtonB else C.P), { LayoutOrder = 4 }); label(hint, { LayoutOrder = 5, AutomaticSize = Enum.AutomaticSize.X, Size = at(0, 26), TextWrapped = false, Text = "Back" }) end
   end
   function controls.onKind(kind)
     prompts(); fit(); if kind ~= "pad" then GuiService.SelectedObject = nil elseif me.open then choose(first()) elseif me.titled then choose(playButton) end
-    if me.open and (current == "How to play" or current == "Creator") then local y = page.CanvasPosition; show(current); page.CanvasPosition = y end
+    if me.open and (current == "How to play" or current == "Creator" or current == "Goals") then local y = page.CanvasPosition; show(current); page.CanvasPosition = y end
   end
   local size = nil
-  area:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fit(); if me.open and size ~= wide then show(current) end size = wide end); controls.onLayout = fit; ask(function() GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(fit) end); build(); fit(); prompts(); dress(); size = wide
+  area:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() fit(); prompts(); if me.open and size ~= wide then show(current) end size = wide end); controls.onLayout = fit; ask(function() GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(fit) end); build(); fit(); prompts(); dress(); size = wide
   RunService.Heartbeat:Connect(function(dt)
     for k, m in moves do m.t += dt; local t = math.min(1, m.t / m.s); m.step(t); if t >= 1 and moves[k] == m then moves[k] = nil; if m.done then m.done() end end end
-    if me.open then if tick then tick(dt) end local r = controls.right; if r and math.abs(r.Y) > 0.2 then page.CanvasPosition = Vector2.new(0, math.max(0, page.CanvasPosition.Y - r.Y * dt * 900 * s)) end end
+    if me.open then measure(); if tick then tick(dt) end local r = controls.right; if r and math.abs(r.Y) > 0.2 then page.CanvasPosition = Vector2.new(0, math.clamp(page.CanvasPosition.Y - r.Y * dt * 900 * s, 0, math.max(0, pageLong * s - page.AbsoluteSize.Y))) end end
   end)
 
   -- ---------------------------------------------------------------- the first minute: one short hint at a time
@@ -370,7 +413,7 @@ function Screen.new(gui, G, park, controls, act, sounds)
     { function() return if not settings.flick then "Hold <b>" .. name("ollie") .. "</b>, then let go to jump." elseif touch() then "Pull <b>FLICK</b> down, then flick it <b>up</b> to ollie." elseif controls.kind == "pad" then "Pull the right stick down, then flick it <b>up</b> to ollie." else "Hold <b>" .. name("ollie") .. "</b> and let go to jump. Or hold the left mouse button, pull down, flick up." end, "pop", 1 },
     { function() return if not settings.flick then "Tap <b>" .. name("flip") .. "</b> to kickflip. Add a direction for other tricks." elseif touch() then "Now down, then <b>up and left</b>: a kickflip. Every angle is another trick." elseif controls.kind == "pad" then "Right stick down, then <b>up and left</b>: a kickflip. Every angle is another trick." else "Press <b>" .. name("flip") .. "</b> to kickflip, or pull down with the mouse and flick up and left." end, "catch", 8 },
     { function() return "Hold <b>" .. name("grind") .. "</b> on flat ground for a manual, or near a rail to grind." end, { "manualStart", "grindStart", "lipStart" }, nil },
-    { function() return "Board gone? Press <b>" .. name("board") .. "</b> and it jumps into your hand. Press again to get on." end, "boardHand", nil },
+    { function() local b = "<b>" .. (if touch() then boardWord else name("board")) .. "</b>"; return if boardWord == "CALL IT" then "Board gone? Press " .. b .. " and it jumps into your hand." elseif boardWord == "GET ON" then "Press " .. b .. " to get on again." elseif boardWord == "GET UP" then "Press " .. b .. " to get up at once." else "Press " .. b .. " to take the board in your hand. If it rolls away, the same button calls it back." end, "boardHand", nil },
     { function() return if touch() then "Points open new boards. Four maps to skate: press <b>MAPS</b>, top right." else "Points open new boards. Four maps to skate: press <b>" .. name("maps") .. "</b>." end, function() return false end, nil },
   }
   for i in STEPS do make("UICorner", box(tipDots, { LayoutOrder = i, Size = at(5, 5) }), { CornerRadius = UDim.new(1, 0) }) end
@@ -379,7 +422,7 @@ function Screen.new(gui, G, park, controls, act, sounds)
   --- on: from the start, or from one of the steps.
   function me.teach(on) at_ = if type(on) == "number" then on elseif on then 1 else #STEPS + 1; stepT, passed, tipKind = 0, false, nil; tip.Visible = false end
   local function hintNow()
-    local q = STEPS[at_]; tipKind = controls.kind .. tostring(settings.flick) .. at_; tipText.Text = q[1](); local signed = q[3] ~= nil and (if at_ == 1 then controls.kind ~= "keys" else settings.flick); tipSign:ClearAllChildren(); if signed then gesture(tipSign, if at_ == 1 then 0 else 5, q[3], { Size = part(1, 1), BackgroundColor3 = PLUM }) end
+    local q = STEPS[at_]; tipKind = controls.kind .. tostring(settings.flick) .. at_ .. boardWord; tipText.Text = q[1](); local signed = q[3] ~= nil and (if at_ == 1 then controls.kind ~= "keys" else settings.flick); tipSign:ClearAllChildren(); if signed then gesture(tipSign, if at_ == 1 then 0 else 5, q[3], { Size = part(1, 1), BackgroundColor3 = PLUM }) end
     tipText.Position, tipText.Size, tipText.TextXAlignment = at(if signed then 66 else 12, 4), UDim2.new(1, if signed then -74 else -24, 1, -14), if signed then LEFT else Enum.TextXAlignment.Center; for _, d in tipDots:GetChildren() do if d:IsA("Frame") then d.BackgroundColor3, d.BackgroundTransparency = if d.LayoutOrder <= at_ then RED else INK, if d.LayoutOrder <= at_ then 0 else 0.75 end end
   end
 
@@ -399,18 +442,18 @@ function Screen.new(gui, G, park, controls, act, sounds)
       if key ~= lineKey then lineKey = key; local most = if W < 720 then 2 else 3; local names = {}; for i = math.max(0, all - most), all - 1 do table.insert(names, hud.combo[i].name) end if all > most then table.insert(names, 1, (all - most) .. " more") end if hud.live and hud.live ~= "" and names[#names] ~= hud.live then table.insert(names, hud.live) end heldText = table.concat(names, "  +  ") end put(line, heldText)
       if held <= 0 then sum.TextColor3 = GOLD; put(sum, if hud.base > 0 then commas(hud.base) .. "  x" .. (if hud.mult % 1 > 0 then string.format("%.1f", hud.mult) else tostring(hud.mult)) else "") end
     elseif held > 0 then put(line, heldText) else put(line, ""); put(sum, ""); lineKey = "" end
-    if held > 0 then held -= dt; put(sum, heldSum); sum.TextColor3 = heldColor; if held <= 0 then put(sum, "") end end see(talk, line.Text ~= "" or sum.Text ~= "")
+    if held > 0 then held -= dt; put(sum, heldSum); sum.TextColor3 = heldColor; if held <= 0 then put(sum, "") end end see(talk, line.Text ~= "" or sum.Text ~= ""); local hush = tight and talk.Visible -- the cards wait until the line is over
     if hud.message ~= was then was = hud.message or ""; if was ~= "" and not string.find(was, "^Goal done") and not string.find(was, "^Letter") then say(was) end end
     noteT -= dt; if noteT <= 0 then local n = table.remove(wait, 1); if n then note.Text, note.TextColor3, noteT = n[1], n[2], n[3] end see(note, n ~= nil) end
-    if prizeT > 0 then prizeT -= dt; prizeShow(math.sin(prizeT * 1.4) * 0.3, math.clamp(prizeT - 4.3, 0, 0.7) / 0.7 * math.pi * 2); if prizeT <= 0 then prize.Visible = false end elseif prizes[1] and not talk.Visible and not note.Visible then present(table.remove(prizes, 1)) elseif prize.Visible then prize.Visible = false end
+    if prizeT > 0 and hush then see(prize, false) elseif prizeT > 0 then see(prize, true); prizeT -= dt; prizeShow(math.sin(prizeT * 1.4) * 0.3, math.clamp(prizeT - 4.3, 0, 0.7) / 0.7 * math.pi * 2); if prizeT <= 0 then prize.Visible = false end elseif prizes[1] and not talk.Visible and not note.Visible then present(table.remove(prizes, 1)) elseif prize.Visible then prize.Visible = false end
     key = ""; for _, l in J.each(hud.letters) do key ..= if l.got then "1" else "0" end if key ~= letterKey then letterKey = key; local t = ""; for _, l in J.each(hud.letters) do t ..= '<font color="' .. (if l.got then "#f2b544" else "#8a8296") .. '">' .. l.letter .. "</font>" .. (if l.letter == "E" then "" else " ") end local some = string.find(key, "1") ~= nil; found.Text = if some then t else ""; bar.Size = at(math.min(150, barSpace - (if some then 74 else 0)), 8) end
-    local next_ = rules.next; if next_ and next_.id ~= goalId and at_ > #STEPS then goalId, goalT = next_.id, 9; goalText.Text = '<font color="#f2b544"><b>Next goal</b></font>  ' .. next_.text end goalT -= dt; see(goal, goalT > 0)
+    local next_ = rules.next; if next_ and next_.id ~= goalId and at_ > #STEPS then goalId, goalT = next_.id, 9; goalText.Text = '<font color="#f2b544"><b>Next goal</b></font>  ' .. goalWords(next_) end local free = not (hush or prize.Visible); if free then goalT -= dt end see(goal, free and goalT > 0)
     local m = S.mode; local on = m == "grind" or m == "manual" or m == "lip" or m == "plant"; see(balance, on); if on then local b = math.clamp(S.balance or 0, -1, 1); angle += (b - angle) * (1 - math.exp(-30 * dt)); needle.Position = part(0.5 + angle * 0.48, 0.5); needle.BackgroundColor3 = if math.abs(angle) > 0.72 then RED else PAPER else angle = 0 end
     -- the board button says what it does now, and calls out when the board is not under his feet
     local b = if S.mode == "bail" then "GET UP" elseif S.board == "hand" or S.board == "fly" then "GET ON" elseif S.board == "loose" then "CALL IT" else "PICK UP"
     if b ~= boardWord then boardWord = b; local g, loud = controls.buttons.board.gui, b ~= "PICK UP"; g.Text, g.TextColor3, g.BackgroundColor3 = b, if loud then INK else PAPER, if loud then GOLD else INK; pBoard.text.Text = if b == "CALL IT" then "Call the board back" elseif b == "GET ON" then "Get on" elseif b == "GET UP" then "Get up" else "Pick up"; pBoard.box.BackgroundColor3, pBoard.box.BackgroundTransparency, pBoard.text.TextColor3 = if loud then GOLD else INK, if loud then 0 else 0.35, if loud then INK else PAPER end
     if at_ <= #STEPS then
-      local q = STEPS[at_]; stepT += dt; if tipKind ~= controls.kind .. tostring(settings.flick) .. at_ then hintNow() end see(tip, true); if type(q[2]) == "function" and q[2]() then passed = true end
+      local q = STEPS[at_]; if free or at_ < #STEPS then stepT += dt end if tipKind ~= controls.kind .. tostring(settings.flick) .. at_ .. boardWord then hintNow() end see(tip, free); if type(q[2]) == "function" and q[2]() then passed = true end
       if passed and stepT > 1.2 or stepT > (if at_ == #STEPS then 7 else 40) then at_ += 1; stepT, passed = 0, false; if at_ > #STEPS then tip.Visible = false; settings.taught = true; act.set("taught", true); say("Nice. Go skate!", MINT, 2) end end
     end
   end

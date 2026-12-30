@@ -51,7 +51,7 @@ export function createMover({ world, bus, rules, spawns = [], bounds, joint = 3 
     W: world, bus: bus || { emit() {} }, rules, spawns, bounds, S, T: TUNE, A: TUNE.assist.easy, level: 'easy', joint, boss: null, floor: 0, floats: false,
     p: [0, 0, 0], vel: [0, 0, 0], q: [0, 0, 0, 1], n: [0, 1, 0], dir: [0, 0, 1], v: 0, slip: 0, slipTo: 0, turn: 0,
     dp: [0, 0, 0], dpv: [0, 0, 0], dr: [0, 0, 0], drv: [0, 0, 0], soft: 15,
-    load: 1, bendRate: 0, charge: 0, lipPop: null, want: null, safe: [], seed: 7, taps: {}, clock: 0, rough: 0, noLock: 0, cam: 0, loadNow: 1, legT: -9, curveT: -9, pushing: 0, mat: 'concrete', sway: 0,
+    load: 1, bendRate: 0, charge: 0, lipPop: null, want: null, safe: [], wedge: { p: [0, 0, 0], t: 0, n: 0, d: [0, 0, 0, 0, 0, 0, 0, 0] }, seed: 7, taps: {}, clock: 0, rough: 0, noLock: 0, cam: 0, loadNow: 1, legT: -9, curveT: -9, pushing: 0, mat: 'concrete', sway: 0,
   };
   m.rnd = () => { m.seed = Math.imul(m.seed, 48271) % 2147483647; return (m.seed & 2147483647) / 2147483647; };
   return m;

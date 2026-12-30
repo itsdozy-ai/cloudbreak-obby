@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local rig = require(ReplicatedStorage.Logic.core.rig)
 local K = require(ReplicatedStorage.Shared.Scale)
+local whole = require(ReplicatedStorage.Shared.Whole)
 local Body = {}
 local COUNT, REST, BONES, PARENT = rig.COUNT, rig.REST, rig.BONES, rig.PARENT
 local home = table.create(COUNT) -- takes a place in the standing model to a place on its bone
@@ -43,7 +44,7 @@ function Body.deck(id) for i, d in Decks do if d.id == id then return d, i end e
 local function colours(list) local q = {}; for i, c in list do q[i] = ColorSequenceKeypoint.new(if #list > 1 then (i - 1) / (#list - 1) else 0, Color3.fromHex(c)) end if #q == 1 then q[2] = ColorSequenceKeypoint.new(1, q[1].Value) end return ColorSequence.new(q) end
 --- The pieces of one board, into a folder: { part, bone, at }. Also for the pictures in the menu.
 function Body.board(design, folder)
-	local list, source = {}, if ReplicatedStorage:GetAttribute("Boards") == "here" then ReplicatedStorage:FindFirstChild("Boards") else nil
+	local list, source = {}, ReplicatedStorage:FindFirstChild("Boards"); if not whole("Boards", source) then source = nil end
 	local wheel, truck = Color3.fromHex(design.wheel), Color3.fromHex(design.truck)
 	if source and source:FindFirstChild("deck_" .. design.id) then
 		for _, name in { "deck_" .. design.id, "truck", "wheel1", "wheel2", "wheel3", "wheel4" } do
@@ -81,13 +82,13 @@ function Body.new(name)
 	function me.dress()
 		if detailed then return end
 		local source = ReplicatedStorage:FindFirstChild("Skater")
-		if not source or ReplicatedStorage:GetAttribute("Skater") ~= "here" then return end
+		if not whole("Skater", source) then return end
 		for _, e in person do e.part:Destroy() end
 		person, detailed = fine(folder, source), true; sort()
 	end
 	--- Puts another board under his feet. Without an id: the same one, in detail if that has come in since.
 	function me.ride(id)
-		local now = ReplicatedStorage:GetAttribute("Boards") == "here"; if (id == nil or design and design.id == id) and design and real == now then return end
+		local now = whole("Boards", ReplicatedStorage:FindFirstChild("Boards")); if (id == nil or design and design.id == id) and design and real == now then return end
 		design = Body.deck(id or design and design.id); real = now
 		for _, e in wood do e.part:Destroy() end if light then light.part:Destroy() end wood, light = Body.board(design, folder), shine(design, folder); sort()
 	end

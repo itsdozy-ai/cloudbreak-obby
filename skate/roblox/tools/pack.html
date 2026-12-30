@@ -9,6 +9,12 @@ const palette = () => { const at = new Map(), list = []; return { cell(r, g, b) 
 const piece = (name, tris, m, { uvs, info = {}, texture }) => { // tris: corners; every corner is written with its own uv if the uv depends on the triangle
   const pos = [], nor = [], uv = [], index = [], map = new Map(); for (let t = 0; t < tris.length; t++) for (let k = 0; k < 3; k++) { const v = m.index[tris[t] * 3 + k], u = uvs(v, tris[t]), key = v + ':' + u[0].toFixed(5) + ':' + u[1].toFixed(5); let i = map.get(key); if (i === undefined) { i = pos.length / 3; map.set(key, i); pos.push(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]); nor.push(m.nor[v * 3], m.nor[v * 3 + 1], m.nor[v * 3 + 2]); uv.push(u[0], u[1]); } index.push(i); }
   if (index.length) got.meshes.push({ name, pos, nor, uv, index, texture, info }); };
+/** Roblox takes nothing wider than 2048 studs, which is 585 m, and squeezes what is: the grass around a map would creep in over it. So wide pieces are cut in halves until they fit. */
+const WIDE = 500, src = { pos: 3, nor: 3, uv: 2 }, span = (m, a) => { let lo = 1e9, hi = -1e9; for (let i = a; i < m.pos.length; i += 3) { lo = Math.min(lo, m.pos[i]); hi = Math.max(hi, m.pos[i]); } return [lo, hi]; };
+const half = (m, a, at, side) => { const o = { pos: [], nor: [], uv: [], index: [] }, seen = new Map(), over = v => (m.pos[v * 3 + a] - at) * side, put = (v, w, k) => { const key = k ? Math.min(v, w) + '_' + Math.max(v, w) : v; if (seen.has(key)) return seen.get(key); const i = o.pos.length / 3; seen.set(key, i); for (const n in src) for (let j = 0; j < src[n]; j++) { const p = m[n][v * src[n] + j]; o[n].push(k ? n === 'pos' && j === a ? at : p + (m[n][w * src[n] + j] - p) * k : p); } return i; };
+  for (let t = 0; t < m.index.length; t += 3) { const q = []; for (let k = 0; k < 3; k++) { const v = m.index[t + k], w = m.index[t + (k + 1) % 3], x = over(v), y = over(w); if (x >= 0) q.push(put(v)); if (x > 0 && y < 0 || x < 0 && y > 0) q.push(v < w ? put(v, w, x / (x - y)) : put(w, v, y / (y - x))); } if (q.length > 2 && m.index.slice(t, t + 3).some(v => over(v) > 1e-6)) for (let k = 2; k < q.length; k++) o.index.push(q[0], q[k - 1], q[k]); }
+  return o; };
+const cut = m => { for (const a of [0, 1, 2]) { const [lo, hi] = span(m, a); if (hi - lo > WIDE) return [-1, 1].flatMap(side => cut({ ...m, ...half(m, a, (lo + hi) / 2, side) })).filter(q => q.index.length); } return [m]; };
 window.make = async what => {
   got.meshes = []; got.pics = new Map();
   if (what === 'boards') { // every deck with its own picture; trucks and wheels get their colours in the game
@@ -53,6 +59,7 @@ window.make = async what => {
     window.plants = []; for (const i of P.instances) {
       const c = i.mesh, name = 'plant' + window.plants.length, mean = [0, 0, 0]; for (let v = 0; v < c.color.length; v += 4) for (let a = 0; a < 3; a++) mean[a] += c.color[v + a] / (c.color.length / 4); const order = Array.from({ length: c.index.length / 3 }, (_, t) => t), leaves = i.material === 'leaves', key = leaves ? name : 'palette';
       if (leaves) got.pics.set(name, url(tint(await pic(P.materials.leaves.map, 512), mean))); piece(name, order, c, { texture: key, info: { mat: i.material, plant: true, shadow: !/^far/.test(i.name) }, uvs: leaves ? v => [c.uv[v * 2], c.uv[v * 2 + 1]] : (v, t) => pal.uv(pal.cell(...colour(c, t))) }); window.plants.push({ name, matrices: Array.from(i.matrices, v => +v.toFixed(4)) }); }
+    got.meshes = got.meshes.flatMap(m => { const l = cut(m); return l.length > 1 ? l.map((q, i) => ({ ...q, name: `${m.name}_${i}` })) : l; });
     got.pics.set('palette', url(pal.picture())); console.log('colours', pal.n);
   }
   return { meshes: got.meshes.map((m, i) => ({ i, name: m.name, tris: m.index.length / 3, texture: m.texture, info: m.info })), pics: [...got.pics.keys()] };

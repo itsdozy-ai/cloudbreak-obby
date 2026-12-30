@@ -12,6 +12,18 @@ export { TUNE };
 
 const NAMES = ['ollie', 'flip', 'grab', 'grind', 'board', 'stanceKey', 'special', 'camera', 'pause', 'respawn'], NONE = {};
 
+/** Trying to get away and getting nowhere, on the board or on foot: he is stuck in a gap that nobody was meant to stand in.
+    One wall is not enough: on the board he turns away from it by himself, on foot several directions have to be tried. */
+function wedged(m, J, dt) {
+  const { S } = m, w = m.wedge, a = S.pos, x = a[0] - w.p[0], y = a[1] - w.p[1], z = a[2] - w.p[2], foot = S.mode === 'walk';
+  if (x * x + y * y + z * z > 0.36) { w.p[0] = a[0]; w.p[1] = a[1]; w.p[2] = a[2]; w.t = 0; w.n = 0; for (let i = 0; i < 8; i++) w.d[i] = 0; return false; }
+  if (foot ? S.climb || Math.hypot(J.x, J.y) < 0.35 : S.mode !== 'ride' || m.fly || J.ollie || Math.hypot(J.x, J.y) < 0.35) return false;
+  const i = Math.floor(((m.cam - Math.atan2(J.x, J.y)) / (2 * Math.PI) % 1 + 1) % 1 * 8) % 8; if (!w.d[i]) { w.d[i] = 1; w.n++; }
+  if (foot || J.y > 0.3 || w.n > 2) w.t += dt;
+  if (!(w.t > 5 && (!foot && J.y > 0.3 || w.n > 3))) return false;
+  w.t = 0; m.safe = m.safe.filter(q => Math.hypot(q.p[0] - a[0], q.p[1] - a[1], q.p[2] - a[2]) > 2.5); return true; // not back into the same gap
+}
+
 /** world: from createWorld. bounds: [minx,minz,maxx,maxz]; outside it the skater comes back by itself. joint: metres between saw cuts (0: none). */
 export function createSim({ world, spawns = [], bus, rules, bounds, joint = 3, low = world.bounds[1] - 4 }) { // low: whoever falls below it comes back
   const m = createMover({ world, bus, rules, spawns, bounds, joint }), S = m.S;
@@ -38,7 +50,7 @@ export function createSim({ world, spawns = [], bus, rules, bounds, joint = 3, l
       case 'wall': wall(m, J, dt); break;
       default: if (m.fly) air(m, J, dt); else ride(m, J, dt);
     }
-    publish(m, dt);
+    publish(m, dt); if (wedged(m, J, dt)) respawn(m);
     S.plan = m.fly && m.fly.plan ? m.fly.plan : null;
     const a = S.pos, b = bounds;
     if (!(Math.abs(a[0]) + Math.abs(a[1]) + Math.abs(a[2]) + Math.abs(S.rot[3]) < 1e6)) { console.error('[sim] lost the skater in', S.mode); m.safe = []; respawn(m); }

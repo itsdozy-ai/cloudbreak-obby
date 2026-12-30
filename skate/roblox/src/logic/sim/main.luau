@@ -2,14 +2,16 @@
 --!optimize 2
 -- Made by tools/to-luau.mjs from js/sim/index.js. Change that file, not this one.
 local J = require(script.Parent.Parent.js)
+local function J_under(v) return math.ceil(v) - 1 end
+local function J_hypot2(a, b) return math.sqrt(a * a + b * b) end
 local function J_T(v) return v ~= nil and v ~= false and v ~= 0 and v ~= "" and v == v end
+local function J_either(a, b) if a and a ~= 0 and a ~= "" and a == a then return a end return b end
+local function J_hypot3(a, b, c) return math.sqrt(a * a + b * b + c * c) end
 local function _clamp(x, a, b) if a == nil then a = 0 end
 if b == nil then b = 1 end
 return (if (x < a) then a else (if (x > b) then b else x)) end
-local function J_either(a, b) if a and a ~= 0 and a ~= "" and a == a then return a end return b end
 local function J_next(t, i) i += 1; local v = t[i]; if v ~= nil or i < J.len(t) then return i, v end return nil end
 local function J_each(t) if type(t) == "table" and not t.isMap then return J_next, t, -1 end return J.each(t) end
-local function J_under(v) return math.ceil(v) - 1 end
 local function J_copy(t) if type(t) == "table" and t[0] ~= nil and t.n == nil and not t.isMap then return table.clone(t) end return J.join(J.list(t)) end
 local function J_len(t) if type(t) == "string" then return #t end local n = t.n; if type(n) == "number" then return n end return if t[0] ~= nil then #t + 1 else #t end
 local _t1 = require(script.Parent.Parent.sim.mover)
@@ -56,6 +58,35 @@ local _t8 = require(script.Parent.Parent.sim.world)
 local _t9 = require(script.Parent.Parent.sim.camera)
 local NAMES = {[0] = "ollie", "flip", "grab", "grind", "board", "stanceKey", "special", "camera", "pause", "respawn"}
 local NONE = {}
+local function wedged(m, J_, dt) local S = m.S
+local w = m.wedge
+local a = S.pos
+local x = (a[0] - w.p[0])
+local y = (a[1] - w.p[1])
+local z = (a[2] - w.p[2])
+local foot = (S.mode == "walk")
+if ((((x * x) + (y * y)) + (z * z)) > 0.36) then w.p[0] = a[0]
+w.p[1] = a[1]
+w.p[2] = a[2]
+w.t = 0
+w.n = 0
+for i = 0, 7 do w.d[i] = 0
+end
+return false
+end
+if J_T((if foot then (if J_T(S.climb) then S.climb else (J_hypot2(J_.x, J_.y) < 0.35)) else J_either(J_either(((S.mode ~= "ride") or m.fly), J_.ollie), (J_hypot2(J_.x, J_.y) < 0.35)))) then return false
+end
+local i = math.fmod(math.floor((math.fmod((math.fmod(((m.cam - math.atan2(J_.x, J_.y)) / (2 * math.pi)), 1) + 1), 1) * 8)), 8)
+if not J_T(w.d[i]) then w.d[i] = 1
+w.n = w.n + 1
+end
+if ((foot or (J_.y > 0.3)) or (w.n > 2)) then w.t = (w.t + dt)
+end
+if not ((w.t > 5) and ((not foot and (J_.y > 0.3)) or (w.n > 3))) then return false
+end
+w.t = 0
+m.safe = J.m_filter(m.safe, function(q) return (J_hypot3((q.p[0] - a[0]), (q.p[1] - a[1]), (q.p[2] - a[2])) > 2.5) end)
+return true end
 local function createSim(_t10) local world = _t10.world
 local _t11 = _t10.spawns; if _t11 == nil then _t11 = {} end
 local spawns = _t11
@@ -128,6 +159,8 @@ else ride(m, J_, dt)
 end
 end
 publish(m, dt)
+if J_T(wedged(m, J_, dt)) then respawn(m)
+end
 S.plan = (if (J_T(m.fly) and J_T(m.fly.plan)) then m.fly.plan else nil)
 local a = S.pos
 local b = bounds

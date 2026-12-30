@@ -78,6 +78,7 @@ function Controls.new(gui, onPause)
   end
   local function aim(f, p)
     local d = p - f.base; local far = R * 0.86 * 1.45; if d.Magnitude > far then f.base += d.Unit * (d.Magnitude - far); d = p - f.base end -- the ring comes along with a long thumb
+    if d.X < 0 then d = Vector2.new(d.X * f.left, d.Y) end if d.Y > 0 then d = Vector2.new(d.X, d.Y * f.down) end
     local v = math.clamp((d.Magnitude / (R * 0.86) - 0.13) / 0.87, 0, 1); stick = if d.Magnitude > 0 then Vector2.new(d.X, -d.Y) / d.Magnitude * v else Vector2.zero; ring.Position = UDim2.fromOffset(f.base.X, f.base.Y); knob.Position = UDim2.new(0.5, stick.X * R * 0.78, 0.5, -stick.Y * R * 0.78)
   end
   function me.dress() layer.Visible = me.kind == "touch" and not me.menu end
@@ -89,7 +90,10 @@ function Controls.new(gui, onPause)
     elseif n then
       local f = { name = n, from = p, t = 0 }; fingers[input] = f; show(n, true)
       if (n == "flip" or n == "grab" or n == "grind") and stick.Magnitude < 0.45 then f.wait = true; if n == "flip" and not me.state() then press("ollie", "swipe", true) end else press(n, input, true) end
-    elseif p.X < layer.AbsoluteSize.X / 2 and not me.thumb then local f = { stick = true, base = Vector2.new(math.clamp(p.X, R + 8, math.huge), math.clamp(p.Y, R + 50, math.max(R + 50, layer.AbsoluteSize.Y - R - 8))) }; fingers[input] = f; me.thumb = f; aim(f, p)
+    elseif p.X < layer.AbsoluteSize.X / 2 and not me.thumb then 
+      -- The stick starts where the thumb lands. Close to the edge of the screen there is less way to go, so there it goes further for the same way.
+      local function room(way) return math.clamp(R * 0.86 / math.max(1, way), 1, 2.6) end
+      local f = { stick = true, base = p, left = room(p.X), down = room(layer.AbsoluteSize.Y - p.Y) }; fingers[input] = f; me.thumb = f; aim(f, p)
     else fingers[input] = { look = p } end
   end)
   UserInputService.TouchMoved:Connect(function(input)

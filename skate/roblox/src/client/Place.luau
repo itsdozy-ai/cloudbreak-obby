@@ -4,6 +4,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local K = require(ReplicatedStorage.Shared.Scale)
+local whole = require(ReplicatedStorage.Shared.Whole)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local unpack_ = require(ReplicatedStorage.Logic.unpack)
 local Place = { list = Maps, at = nil }
@@ -23,11 +24,12 @@ local function light(look)
 end
 --- Puts a map up and takes the last one down. Waits for the models, but not for ever; without them the ground itself is drawn, until they come. Gives back whether there is anything to see.
 function Place.show(id, park, pause)
-  local store, note, from = ReplicatedStorage:WaitForChild("Maps", 10), "Map_" .. id, os.clock(); while not ReplicatedStorage:GetAttribute(note) and os.clock() - from < 45 do task.wait(0.1) end
+  local store, note, from = ReplicatedStorage:WaitForChild("Maps", 10), "Map_" .. id, os.clock(); local function here() return whole(note, store and store:FindFirstChild(id)) end
+  while not here() and ReplicatedStorage:GetAttribute(note) ~= "missing" and os.clock() - from < 45 do task.wait(0.1) end
   if shown then shown.Parent = store end if lamps then lamps:Destroy(); lamps = nil end light(park.look)
-  local folder = store and store:FindFirstChild(id); if ReplicatedStorage:GetAttribute(note) ~= "here" or not folder then
+  local folder = store and store:FindFirstChild(id); if not here() or not folder then
     if not sketches[id] then sketches[id] = require(script.Parent.Sketch)(park, K, pause) end folder = sketches[id]
-    ReplicatedStorage:GetAttributeChangedSignal(note):Once(function() if Place.at == id and shown == sketches[id] then Place.show(id, park, pause) end end)
+    local drawn = sketches[id]; task.spawn(function() repeat task.wait(1) until Place.at ~= id or shown ~= drawn or here(); if Place.at == id and shown == drawn then Place.show(id, park, pause) end end)
   end
   shown, Place.at = folder, id; folder.Parent = Workspace
   if #park.lights > 0 or park.lights[0] then

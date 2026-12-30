@@ -15,6 +15,8 @@ local FONT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeigh
 local cover = Instance.new("TextLabel"); cover.Position, cover.Size, cover.BackgroundColor3, cover.TextColor3, cover.TextSize, cover.ZIndex = UDim2.fromOffset(-300, -300), UDim2.new(1, 600, 1, 600), Color3.fromRGB(24, 22, 30), Color3.fromRGB(242, 181, 68), 34, 50; cover.FontFace, cover.RichText, cover.Active = FONT, true, true; cover.Parent = gui -- Active: nothing under it can be pressed
 local function tell(t) cover.Text = 'SK8TE<br/><font size="16" color="#fff4dc">' .. t .. "</font>" end tell("Lacing up")
 for _, t in { Enum.CoreGuiType.Backpack, Enum.CoreGuiType.Health, Enum.CoreGuiType.EmotesMenu, Enum.CoreGuiType.PlayerList } do pcall(function() StarterGui:SetCoreGuiEnabled(t, false) end) end
+local function chat(on) pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat, on) end) end chat(false) -- on a computer it lies where the title and the menu are
+pcall(function() player.PlayerGui.ScreenOrientation = Enum.ScreenOrientation.Sensor end) -- a phone may be held either way
 
 pcall(function() game:GetService("GuiService").TouchControlsEnabled = false end)
 if not game:IsLoaded() then game.Loaded:Wait() end
@@ -44,18 +46,19 @@ local G = require(ReplicatedStorage.Logic.play.main).createPlay({ park = park, s
 local Body, Controls, Screen, Sounds, Locker, Intro = require(script.Body), require(script.Controls), require(script.Screen), require(script.Sounds), require(script.Locker), require(script.Intro)
 local settings, screen = kept.settings, nil
 local locker, busy, map = Locker.new(kept, owner), true, HOME
+local scene, chosen = nil, false -- scene: the opening or the title, while it is up. chosen: a map or a spot picked in the title comes before the map of last time
 local powers = { never = false, fly = false, high = false, moon = false, fast = false, special = false, slow = 1 }
 local controls = Controls.new(gui, function() if screen and not busy then screen.toggle() end end)
 controls.state = function() return S.mode == "air", -(S.pop or -1) end -- S.pop is -1 for the tail
 local sounds = Sounds.new(G)
-local function set(name, value) if name == "assists" then G.sim.set({ assists = value }) elseif name == "stance" then G.sim.set({ stance = value }) elseif name == "camera" then G.cam.set(value) elseif name == "invert" then controls.invert = value elseif name == "flick" then controls.setFlick(value and not powers.fly) elseif name == "sound" then sounds.on = value elseif name == "music" then sounds.setMusic(value) end end
+local function set(name, value) if name == "assists" then G.sim.set({ assists = value }) elseif name == "stance" then if not scene then G.sim.set({ stance = value }) end elseif name == "camera" then G.cam.set(value) elseif name == "invert" then controls.invert = value elseif name == "flick" then controls.setFlick(value and not powers.fly) elseif name == "sound" then sounds.on = value elseif name == "music" then sounds.setMusic(value) end end
 for k, v in settings do set(k, v) end
 local function spawn_(i) G.sim.respawn(i); G.cam.reset(S) end
 local me, others = Body.new("Skater"), {}; me.ride(locker.deck().id)
 local travel, visit
-local scene, chosen = nil, false -- scene: the opening or the title, while it is up. chosen: a map or a spot picked in the title comes before the map of last time
-local function leave() local s = scene; scene = nil; if s then s.leave(); controls.drop() end end
-local act = { settings = settings, spawn = function(i) leave(); chosen = true; spawn_(i) end, set = function(n, v) set(n, v); keep() end, reset = function() G.rules.resetProgress() end, maps = Place.list, here = function() return map end, travel = function(id) leave(); chosen = true; task.spawn(travel, id) end, locker = locker, wear = function(id) locker.choose(id); me.ride(id); keep() end }
+local function leave() local s = scene; scene = nil; if s then s.leave(); set("stance", settings.stance); controls.drop() end end -- the film has him stand its own way
+local function stay() chosen = true; if settings.map ~= map then settings.map = map; keep() end end -- on this map, also after the title, which else goes on to the map of last time
+local act = { settings = settings, stay = stay, spawn = function(i) leave(); stay(); spawn_(i) end, set = function(n, v) set(n, v); keep() end, reset = function() G.rules.resetProgress() end, maps = Place.list, here = function() return map end, travel = function(id) leave(); chosen = true; task.spawn(travel, id) end, locker = locker, wear = function(id) locker.choose(id); me.ride(id); keep() end }
 --- From the title into the game, and back to it.
 function act.play()
   if not scene then return end leave(); chosen = false; spawn_(park.start)
@@ -73,7 +76,7 @@ if owner then
   function act.bring() local p, m = S.pos, G.sim.m; ReplicatedStorage.Boss:FireServer("bring", map, p[0], p[1], p[2], if S.mode == "walk" then (m.yaw or 0) % (2 * math.pi) else math.atan2(m.dir[0], m.dir[2])) end
   function act.visit(p) local o = others[p.UserId]; if not o or not o.at then screen.say("No sign of " .. p.DisplayName .. " yet", nil, 1.5); return false end task.spawn(visit, Place.list[o.at.map].id, o.at.p); return true end
 end
-screen = Screen.new(gui, G, park, controls, act, sounds)
+screen = Screen.new(gui, G, park, controls, act, sounds); screen.onDress = function(free) chat(free) end
 screen.teach(not settings.taught)
 spawn_(park.start)
 
@@ -86,7 +89,7 @@ end end
 spell()
 -- Dust and sparks.
 local puff = Instance.new("Part"); puff.Size, puff.Transparency, puff.Anchored, puff.CanCollide, puff.CanQuery, puff.CanTouch, puff.Parent = Vector3.one * 0.2, 1, true, false, false, false, Workspace
-local dust = Instance.new("ParticleEmitter"); dust.Enabled, dust.Lifetime, dust.Speed, dust.SpreadAngle, dust.Drag = false, NumberRange.new(0.3, 0.7), NumberRange.new(1, 4), Vector2.new(70, 70), 4; dust.Color, dust.Size, dust.Transparency = ColorSequence.new(Color3.fromRGB(200, 188, 170)), NumberSequence.new(0.3, 1.6), NumberSequence.new(0.75, 1); dust.Parent = puff
+local dust = Instance.new("ParticleEmitter"); dust.Enabled, dust.Lifetime, dust.Speed, dust.SpreadAngle, dust.Drag = false, NumberRange.new(0.3, 0.7), NumberRange.new(1, 4), Vector2.new(70, 70), 4; dust.Color, dust.Size, dust.Transparency = ColorSequence.new(Color3.fromRGB(200, 188, 170)), NumberSequence.new(0.3, 1.6), NumberSequence.new(0.75, 1); dust.Texture, dust.Rotation = "rbxasset://textures/particles/smoke_main.dds", NumberRange.new(0, 360); dust.Parent = puff -- a soft cloud that Roblox brings along; without it dust is little stars
 local spark = Instance.new("ParticleEmitter"); spark.Enabled, spark.Lifetime, spark.Speed, spark.SpreadAngle, spark.Acceleration = false, NumberRange.new(0.12, 0.35), NumberRange.new(8, 18), Vector2.new(35, 35), Vector3.new(0, -60, 0); spark.Color, spark.Size, spark.LightEmission, spark.Orientation = ColorSequence.new(Color3.fromRGB(255, 196, 110)), NumberSequence.new(0.12, 0.02), 1, Enum.ParticleOrientation.VelocityParallel; spark.Parent = puff
 local function burst(e, p, n) puff.CFrame = CFrame.new(Vector3.new(p[0], p[1], p[2]) * K); e:Emit(n) end
 G.bus.on("land", function(l) if (l.v or 0) > 1.5 then burst(dust, S.pos, math.min(14, 4 + math.floor(l.v))) end end)
@@ -122,7 +125,7 @@ local function frame(dt)
     for _, l in letters do l.part.BillboardGui.Enabled = false end return
   end
   if not screen.open then rests = false
-    local size = camera.ViewportSize; G.cam.aspect = size.X / math.max(1, size.Y); G.frame(dt * powers.slow, I); me.set(G.pose, G.wheel, G.eyes); me.streak(S.board == "feet" and math.abs(S.speed or 0) > 2.5 or S.mode == "air" or S.mode == "grind"); screen.update(dt); sounds.update(dt)
+    local size = camera.ViewportSize; G.cam.aspect = size.X / math.max(1, size.Y); G.frame(dt * powers.slow, I); if G.cam.mode ~= settings.camera then settings.camera = G.cam.mode; keep(); screen.say("Camera: " .. ({ close = "close", normal = "normal", far = "far", filmer = "low" })[G.cam.mode], nil, 1.2) end me.set(G.pose, G.wheel, G.eyes); me.streak(S.board == "feet" and math.abs(S.speed or 0) > 2.5 or S.mode == "air" or S.mode == "grind"); screen.update(dt); sounds.update(dt)
     if S.mode == "grind" and math.abs(S.speed or 0) > 1 then sparkT += dt; if sparkT > 0.04 then sparkT = 0; local t = S.grind and S.grind.edge and S.grind.edge.type; burst(if t == "rail" or t == "coping" then spark else dust, S.pos, 2) end end
   else if not rests then rests = true; G.rules.save() end sounds.quiet(dt) end -- whoever leaves from the menu has everything saved
   sent += dt; if sent > (if screen.open then 2 else 1 / 15) and #Players:GetPlayers() > 1 then sent = 0; local _, a = Place.find(map); local _, d = locker.deck(); ReplicatedStorage.Pose:FireServer(Body.pack(G.pose, G.wheel, a, d)) end -- in the menu he stands still, but is not gone
@@ -135,7 +138,7 @@ local drawn, later = 0, nil -- later: where he was called to while on the way
 local function curtain(title, text) drawn += 1; cover.BackgroundTransparency, cover.TextTransparency, cover.Visible, cover.Active = 0, 0, true, true; cover.Text = title .. '<br/><font size="16" color="#fff4dc">' .. text .. "</font>" end
 local function open_() local mine = drawn; cover.Active = false; for i = 1, 12 do cover.BackgroundTransparency, cover.TextTransparency = i / 12, i / 12; task.wait(0.03); if drawn ~= mine then return end end cover.Visible = false end
 --- He is there, or was called on to somewhere else meanwhile.
-local function arrive() busy = false; local l = later; later = nil; if l and l[1] ~= map and Place.find(l[1]) then return travel(l[1], l[2], l[3]) elseif l and l[2] then visit(l[1], l[2], l[3]) end open_() end
+local function arrive() busy = false; local l = later; later = nil; if l then leave() end if l and l[1] ~= map and Place.find(l[1]) then return travel(l[1], l[2], l[3]) elseif l and l[2] then visit(l[1], l[2], l[3]) end open_() end
 --- back: on the way back from a map that did not load.
 function travel(id, p, yaw, back)
   if busy or not Place.find(id) then return end busy = true; local m, was, up = Place.find(id), map, false; curtain(m.name, m.about); controls.drop(); sounds.quiet(1); task.wait(); from = os.clock()

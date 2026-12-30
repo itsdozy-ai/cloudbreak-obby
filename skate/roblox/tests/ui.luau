@@ -5,6 +5,7 @@ local file, out, who, only = process.args[1], process.args[2], process.args[3] o
 local V2, Enum = roblox.Vector2, roblox.Enum
 -- What is used most on each: width, height, how it is held, and what the notch and the home bar take: left, top, right, bottom.
 local SIZES = {
+  phonepad = { 844, 390, "pad", 47, 0, 47, 21 }, smallpad = { 667, 375, "pad" }, uprightpad = { 390, 844, "pad", 0, 47, 0, 34 },
   phone = { 844, 390, "touch", 47, 0, 47, 21 }, small = { 667, 375, "touch" }, wide = { 932, 430, "touch", 59, 0, 59, 21 }, upright = { 390, 844, "touch", 0, 47, 0, 34 },
   tablet = { 1180, 820, "touch", 0, 24, 0, 20 }, tall = { 820, 1180, "touch", 0, 24, 0, 20 }, window = { 1024, 600, "keys" }, computer = { 1920, 1080, "keys" }, ultra = { 2560, 1080, "keys" }, tv = { 1920, 1080, "pad" },
 }
@@ -79,6 +80,7 @@ if who == "player" then
   shot("new board", { "phone", "small", "upright", "computer" }, still(function() quiet(); screen.say("New board: Bare Maple!", roblox.Color3.fromRGB(242, 181, 68), 3); for _ = 1, 60 do screen.update(1 / 60) end end)); quiet()
   hud.score, hud.special = 123456789, 1; shot("big score", ALL, still(function() quiet(); hud.message = "Special ready!" end)); hud.score, hud.special = 48210, 0.6
   shot("board lost", FEW, still(function() quiet(); G.S.board = "loose" end)); G.S.board = "feet"
+  shot("everything at once", { "phone", "small", "upright", "tablet", "phonepad", "smallpad", "uprightpad" }, still(function() quiet(); screen.teach(5); screen.say("New board: Bare Maple!", roblox.Color3.fromRGB(242, 181, 68), 3); for _ = 1, 20 do screen.update(1 / 60) end G.S.mode, G.S.balance = "grind", 0.3; hud.special = 1; hud.combo, hud.base, hud.mult, hud.live = list("Pop shove-it", "Late frontside pop shove-it"), 800, 2, "Manual"; hud.message = "Gap! 15.3 m" end)); G.S.mode = "ride"; hud.special = 0.6; quiet()
   screen.teach(true); screen.teach(false); local next_ = G.rules.next; shot("goal", FEW, still(function(k) G.rules.next = { id = k .. #shots, text = "Hold the stick on a slant and land a Smith, a feeble or a crooked grind." } end)); G.rules.next = next_; quiet()
 else E.friend = roblox.Instance.new("Player"); E.friend.Name = "Friend"; E.friend.__DisplayName = "WWWWWWWWWWWWWWWWWWWW"; quiet() end
 local card = gui.Menu
@@ -86,6 +88,7 @@ local function page(n, more) return function(k) if screen.open then screen.close
 local function press(text) for _, t in card:GetDescendants() do if t:IsA("TextButton") and string.find(t.Text, text, 1, true) then E.press(t); return end end error("no button says " .. text) end
 if who == "player" then
   for _, n in { "Maps", "Boards", "Goals", "Tricks", "How to play", "Settings" } do shot("menu " .. n, if n == "Boards" or n == "Maps" then ALL else FEW, page(n)) end
+  shot("menu Tricks put", { "phone", "upright", "tablet", "computer", "phonepad", "uprightpad" }, page("Tricks", function() press("Flip tricks"); E.step(1.5); press("Double Kickflip") end)); shot("menu Tricks place", { "phone", "upright", "computer" }, page("Tricks", function() press("Manuals"); E.step(0.5); press("<b>Manual") end))
   shot("menu Tricks open", FEW, page("Tricks", function() press("Flip tricks") end)); shot("menu Boards end", { "phone", "computer" }, page("Boards", function() for _, d in card:GetDescendants() do if d:IsA("ScrollingFrame") and d.Name == "Page" then d.CanvasPosition = V2.new(0, 1e5) end end end))
 else for _, n in { "Creator", "Boards" } do shot("menu " .. n, FEW, page(n)) end end
 fs.writeFile(out, serde.encode("json", shots)); for _, w in E.warnings do if not string.find(w, "models did not load") then print("warning: " .. w) end end print(#shots .. " moments")

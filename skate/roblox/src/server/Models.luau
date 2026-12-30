@@ -38,11 +38,12 @@ local CUT = { fence = true, leaves = true, art = true, hair = true }
 --- Puts one upload where it belongs, in studs.
 function Models.assemble(tree: Instance, name: string, info: any, into: Instance)
 	local found: { [string]: MeshPart }, mine, points = {}, {}, {}
-	for _, item in tree:GetDescendants() do if item:IsA("MeshPart") then found[item.Name] = item end end
+	-- Roblox adds "_Node" to a name that a shape and its place share, on one of the two.
+	for _, item in tree:GetDescendants() do if item:IsA("MeshPart") then for _, n in { item.Name, (item.Parent :: Instance).Name } do n = string.gsub(n, "_Node$", ""); found[n] = found[n] or item end end end
 	for _, p in info.pieces do
 		if p.Pack == name then
 			local part = found[p.Id]
-			if not part then error("piece " .. p.Id .. " is missing") end
+			if not part then local names = {}; for n in found do table.insert(names, n); if #names > 7 then break end end error("piece " .. p.Id .. " is missing; there are: " .. table.concat(names, ", ")) end
 			table.insert(mine, { piece = p, part = part, middle = Vector3.new(p.Middle[1], p.Middle[2], p.Middle[3]) })
 			table.insert(points, { is = part.CFrame.Position, was = mine[#mine].middle })
 		end
@@ -57,9 +58,10 @@ function Models.assemble(tree: Instance, name: string, info: any, into: Instance
 		part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, p.shadow ~= false
 		part.Material = MATERIAL[p.mat] or Enum.Material.SmoothPlastic
 		-- See-through edges of a picture only show on a part that is a little see-through itself.
-		if CUT[p.mat] and not part:FindFirstChildOfClass("SurfaceAppearance") then part.Transparency = 0.02 end
+		local coat = part:FindFirstChildOfClass("SurfaceAppearance"); if CUT[p.mat] then if coat then pcall(function() (coat :: any).AlphaMode = Enum.AlphaMode.Transparency end) else part.Transparency = 0.02 end end
+		pcall(function() (part :: any).DoubleSided = true end) -- the upload asks for it; sleeves, hair and leaves are open at the back
 		-- Lamps, wheels and trucks have one plain colour, and no picture.
-		if p.rgb or p.mat == "wheel" or p.mat == "truck" then local coat = part:FindFirstChildOfClass("SurfaceAppearance"); if coat then coat:Destroy() end part.TextureID = ""; part.Color = if p.rgb then Color3.fromRGB(p.rgb[1], p.rgb[2], p.rgb[3]) else Color3.new(1, 1, 1) end
+		if p.rgb or p.mat == "wheel" or p.mat == "truck" then if coat then coat:Destroy() end part.TextureID = ""; part.Color = if p.rgb then Color3.fromRGB(p.rgb[1], p.rgb[2], p.rgb[3]) else Color3.new(1, 1, 1) end
 		part:SetAttribute("Bone", p.bone)
 		if p.lid and p.lid > 0 then part:SetAttribute("Lid", p.lid); part.Transparency = 1 end
 		if p.smile then part:SetAttribute("Smile", p.smile); if p.smile > 0 then part.Transparency = 1 end end
@@ -101,7 +103,8 @@ function Models.load(what: string, parent: Instance, name: string, note: string)
 				local ok, problem = pcall(function() Models.assemble(InsertService:LoadAsset(pack.Id), pack.name, info, folder) end)
 				if ok then
 					left -= 1; if left > 0 then return end
-					plant(folder, info); folder.Parent = parent; ReplicatedStorage:SetAttribute(note, "here"); return
+					plant(folder, info); folder:SetAttribute("Pieces", #folder:GetChildren()); folder.Parent = parent -- how many a player's machine has to wait for
+					ReplicatedStorage:SetAttribute(note, "here"); return
 				end
 				warn("The", pack.name, "models did not load:", problem)
 				if attempt == 4 then ReplicatedStorage:SetAttribute(note, "missing") end -- nobody waits any longer, but they may still come
