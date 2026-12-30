@@ -117,10 +117,13 @@ export function createAnimator() {
     dt = clamp(dt || 1 / 60, 1 / 480, 0.1);
     M.time += dt; read(S, dt);
     const F = { p: S.pos, q: S.rot }, key = move(S), vel = S.vel || [0, 0, 0]; boardWay(); turnHead(dt);
-    // Coming down from a handplant or off his back takes longer than a change of stance.
-    if (M.was !== S.mode) { M.slow = M.was === 'plant' || M.was === 'stance' ? 0.6 : 0; M.was = S.mode; M.over = rot(C.hips.q, [0, 1, 0])[1] < -0.3; }
+    // Coming down from a handplant, up from a layback or off his back takes longer than a change of stance.
+    if (M.off && M.time - M.off > 0.05) M.off = 0;
+    if (M.was !== S.mode && /layback/.test(M.key)) blend.hips.ov = add(blend.hips.ov, [0, 3, 0]); // up first, then across: not through his own feet
+    if (M.was !== S.mode) { M.slow = M.was === 'plant' || M.was === 'stance' || /layback/.test(M.key) ? 0.6 : 0; M.was = S.mode; M.over = rot(C.hips.q, [0, 1, 0])[1] < -0.3; }
     if (M.slow > 0) { M.slow -= dt; K.rate = Math.min(K.rate, 9); }
-    for (const l of C.foot) { l.quick = M.slow > 0 ? (M.over ? 2.7 : 3.4) : 0; l.hang = M.slow > 0 && M.over ? M.slow / 0.3 : 0; } for (const h of C.hand) h.quick = S.mode === 'plant' || M.slow > 0 ? 3.2 : 0; // upside down the hand takes hold of the board while he goes over, not at once
+    M.hang = Math.max(M.slow > 0 && M.over ? M.slow / 0.3 : 0, (M.hang || 0) - dt / 0.3);
+    for (const l of C.foot) { l.quick = M.slow > 0 ? (M.over ? 2.7 : 3.4) : 0; l.hang = M.hang; } for (const h of C.hand) h.quick = S.mode === 'plant' || M.slow > 0 ? 3.2 : 0; // upside down the hand takes hold of the board while he goes over, not at once
     build(P, C);
     for (const f of K.posts) f(C);
     mirror(C, K.mx, K.mz);
@@ -137,7 +140,7 @@ export function createAnimator() {
         // The body keeps the speed and the turning the frame had when the movement changed: added now, and what the frame does from here on taken off again next time.
         const now = { v: mul(sub(F.p, M.F.p), 1 / dt), w: mul(quat.toVec(qm(F.q, quat.inv(M.F.q))), 1 / dt) }, cap = (v, m) => { const l = len(v); return l > m ? mul(v, m / l) : v; };
         if (cut && !M.fresh && M.F.now) { M.held = M.F.now; kick = { v: [0, 0, 0], w: [0, 0, 0] }; }
-        else if (M.fresh && M.held && !jump) { kick = { v: rot(inv, mul(cap(sub(M.held.v, now.v), 7), K.popped ? 0.5 : 1)), w: rot(inv, cap(sub(M.held.w, now.w), 9)) }; M.held = null; }
+        else if (M.fresh && M.held && !jump) { kick = { v: rot(inv, mul(cap(sub(M.held.v, now.v), 7), K.popped ? 0.5 : 1)), w: rot(inv, cap(sub(M.held.w, now.w), 16)) }; M.held = null; }
         M.fresh = cut; F.now = jump ? M.F.now : now;
       }
     }

@@ -161,7 +161,7 @@ export const HOLDS = {
   'one-handed-handstand': (P, K, t) => handstand(P, K, t, { hands: t < 0.7 ? [0.10, -0.12] : [null, 0], legs: [{ out: 0.32, len: 0.76 }, { out: 0.32, len: 0.76 }] }),
   headstand: (P, K, t) => handstand(P, K, t, { hands: [0.19, -0.19], arms: 0.27, legs: [{}, {}] }),
   'handstand-wheelie': (P, K, t) => handstand(P, K, t, { nose: 12 * smooth(0.4, 0.9, t), legs: [{ z: 0.12 }, { z: -0.10 }] }),
-  'handstand-flip': (P, K, t) => { if (t < 0.55) handstand(P, K, Math.min(t, 0.5) * 1.3, { legs: [{}, {}] }); else { const h = 1 - smooth(0.55, 0.80, t); P.bdRoll = -360 * smooth(0.55, 0.78, t); P.hipH += 0.30 * h; P.bdY += 0.06 * h; P.ffOn = P.bfOn = t > 0.80 ? 1 : 0; set(P, { fpY: 0.2 + 0.40 * h, bpY: 0.2 + 0.40 * h, fpZ: 0.17, bpZ: -0.24 }); } },
+  'handstand-flip': (P, K, t) => { if (t < 0.55) handstand(P, K, Math.min(t, 0.5) * 1.3, { legs: [{}, {}] }); else { if (K.M.key && !K.M.off) { K.M.slow = 0.6; K.M.over = true; K.cut = true; } K.M.off = K.time; const h = 1 - smooth(0.55, 0.80, t); P.bdRoll = -360 * smooth(0.55, 0.78, t); P.hipH += 0.30 * h; P.bdY += 0.06 * h; P.ffOn = P.bfOn = t > 0.80 ? 1 : 0; set(P, { fpY: 0.2 + 0.40 * h, bpY: 0.2 + 0.40 * h, fpZ: 0.17, bpZ: -0.24 }); } },
   'casper-360-flip': (P, K, t) => { if (t < 0.32) casper(P, K); else { flick(P, K, t, { roll: 0, shuv: K.def.move.shuv }, { start: 0.30, end: 0.74, height: 0.34 }); P.bdRoll += 180 * (1 - smooth(0.34, 0.70, t)); } },
   fingerflip: (P, K, t) => flick(P, K, t, K.def.move, { hand: true, height: 0.32 }),
   gingersnap: (P, K, t) => { set(P, t < 0.32 ? TOES(0.28) : {}); flick(P, K, t, K.def.move, { height: 0.36 }); P.bdNose -= 60 * hopUp(t, 0.30, 0.72); },

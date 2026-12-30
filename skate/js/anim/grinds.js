@@ -36,7 +36,7 @@ export const GRINDS = {
   'casper-slide': { hipH: 0.72, hipFwd: 14, chFwd: 20, fOut: 0.44, bOut: 0.44, fUp: -0.02, bUp: 0.0 },
   'crail-slide': { ...BACK, ffZ: 0.20, hipH: 0.50, hipFwd: 36, chFwd: 60, fUp: 0.16, fFwd: -0.10, w: 0.35 },
   bertslide: { hipH: 0.34, hipFwd: 40, chFwd: 48, chSide: 0, ffZ: 0.20, bfZ: -0.24, fUp: 0.02, w: 0.45 },
-  'layback-slide': { hipH: 0.34, hipFwd: 0, chFwd: -8, chSide: 24, fUp: 0.10, w: 0.3 },
+  'layback-slide': { hipX: 0.24, hipZ: -0.12, hipH: 0.52, hipFwd: 0, chFwd: -8, chSide: 24, fUp: 0.10, w: 0.3 },
 };
 const SAME = { hurricane: 'feeble-grind', sugarcane: 'smith-grind', barley: 'willy-grind', bennett: 'willy-grind' };
 export function grindPose(def) {

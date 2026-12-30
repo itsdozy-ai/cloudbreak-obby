@@ -23,12 +23,21 @@ const aim = (d, h, rest) => qm(quat.basis(h, d, cross(h, d)), rest); // h is one
 const soft = (l, max) => { const s = max * 0.93; return l <= s ? l : s + (max * 0.997 - s) * (1 - Math.exp(-(l - s) / (max * 0.997 - s))); };
 
 /** Bends a two-bone limb from a towards t. bend: which way the middle joint moves away. Writes mid, end, and both turns. */
-function twoBone(out, a, t, l1, l2, bend, sgn, way, frame, most) {
+const SWING = 60, HEAVE = 260; // how closely the middle joint follows (1/s), and how hard it may be swung (rad/s2)
+function twoBone(out, a, t, l1, l2, bend, sgn, way, frame, dt) {
   let d = sub(t, a), l = len(d) || 1e-6; d = mul(d, 1 / l);
   const L = clamp(soft(l, l1 + l2), l1 > 0.35 ? LEGMIN : 0.155, l1 + l2);
   let b = sub(bend, mul(d, dot(bend, d))); b = norm(b);
-  // A knee or an elbow never whips round: it turns about the limb only so fast. way: where it pointed last time, seen from the trunk.
-  if (way.b) { const o = rot(frame, way.b), w = norm(sub(o, mul(d, dot(o, d)))), a = Math.atan2(dot(cross(w, b), d), dot(w, b)); if (dot(w, w) > 0.5 && Math.abs(a) > most) b = rot(quat.axis(d, Math.sign(a) * most), w); }
+  // A knee or an elbow never whips round: it swings about the limb with a weight of its own, and a swing of nearly half
+  // a turn goes on the way it began. way: where it pointed last time, seen from the trunk, and how fast it was swinging.
+  if (way.b) {
+    const o = rot(frame, way.b), w = norm(sub(o, mul(d, dot(o, d))));
+    if (dot(w, w) > 0.5) {
+      const v = way.v || 0; let a = Math.atan2(dot(cross(w, b), d), dot(w, b)); if (Math.abs(a) > 2 && a * v < 0) a += a < 0 ? 2 * Math.PI : -2 * Math.PI;
+      const g = Math.min(SWING, Math.sqrt(HEAVE / Math.max(1e-4, Math.abs(a)))), e = Math.exp(-g * dt), u = v - g * a, turn = clamp(a + (u * dt - a) * e, -11 * dt, 11 * dt);
+      b = rot(quat.axis(d, turn), w); if (way.keep) way.v = turn / dt;
+    }
+  }
   if (way.keep) way.b = rot(quat.inv(frame), b);
   const c = clamp((l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), -1, 1), s = Math.sqrt(1 - c * c);
   out.mid = add(a, add(mul(d, l1 * c), mul(b, l1 * s)));
@@ -171,7 +180,7 @@ export function solve(C, pose, dt = 1 / 60) {
       // Where the hips would point a knee: ahead when the leg hangs down, up when it is stretched out ahead.
       const kf = d[1] > 0.98 ? hf : rot(hq, rot(quat.between(DOWN, d), Z));
       const bend = [0, 1, 2].map(n => hf[n] * 0.55 + kf[n] * 0.2 + ff[n] * 0.65 + hl[n] * s * Math.tan(o));
-      f.way.keep = k === 1; twoBone(T, a, fp, up, low, bend, 1, f.way, hq, 11 * dt);
+      f.way.keep = k === 1; twoBone(T, a, fp, up, low, bend, 1, f.way, hq, dt);
       if (k) break;
       // Ankles only bend so far: past that the heel comes up and the toes bend.
       const shin = T.d2, dors = Math.asin(clamp(dot(mul(shin, -1), ff), -1, 1));
@@ -202,7 +211,7 @@ export function solve(C, pose, dt = 1 / 60) {
     // Elbows point back and down, and turn outwards when the hand is behind, across or overhead.
     const back = Math.max(0, -d[2]), high = Math.max(0, d[1]), over = Math.max(0, -d[0] * s), e = h.elbow;
     const pole = [s * (0.45 + 0.9 * back + 0.8 * high + 0.5 * over + 0.9 * e), -0.55 + 0.35 * back + 0.35 * high + 0.6 * e + 0.2 * over, -0.75 + 1.05 * back + 0.35 * high];
-    twoBone(T, a, t.p, arm, fore, rot(cq, pole), -1, h.way, cq, 11 * dt);
+    twoBone(T, a, t.p, arm, fore, rot(cq, pole), -1, h.way, cq, dt);
     P[A.top] = a; P[A.mid] = T.mid; P[A.end] = T.end;
     Q[A.top] = aim(T.d1, T.h, A.rt);
     const fq = aim(T.d2, T.h, A.rm);

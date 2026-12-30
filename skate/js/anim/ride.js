@@ -1,7 +1,7 @@
 // Rolling: the stance, crouching, carving, pumping, pushing, braking, power slides, landing.
 // K (made in index.js) holds the state already turned into "regular rider, tail end": K.ct 1 rolling nose first, -1 tail first;
 // K.lean and K.bank + to his heels (+X); K.spin + turning left; K.look the direction of travel in degrees.
-import { clamp, smooth, lerp } from '../core/math.js';
+import { clamp, smooth, lerp, damp } from '../core/math.js';
 import { fig, mix, nudge, toward, track } from './figure.js';
 
 export const FORWARD = fig({});
@@ -41,8 +41,8 @@ export function rolling(P, K) {
     P.chYaw -= 44 * c0 * back; P.hipYaw -= 14 * c0 * back;
   }
   // Nearly stopped and turning fast: a kick turn, on the back wheels with the shoulders leading.
-  const kick = smooth(1.0, 2.6, Math.abs(K.spin)) * (1 - smooth(1.6, 2.6, K.speed)) * (1 - c0);
-  if (kick) { toward(P, { bfZ: -0.325, hipH: 0.70, chFwd: 26, fUp: -0.16, bUp: -0.14, fOut: 0.36, bOut: 0.36 }, kick); P.bdNose += 11 * kick; P.bdY += 0.034 * kick; P.hipZ -= 0.07 * kick; P.chYaw += clamp(K.spin * 9, -34, 34) * kick; P.lkYaw += clamp(K.spin * 14, -50, 50) * kick; }
+  const kick = K.M.kick = damp(K.M.kick || 0, smooth(1.0, 2.6, Math.abs(K.spin)) * (1 - smooth(1.6, 2.6, K.speed)) * (1 - c0), 13, K.dt); // the nose comes up, it does not click up
+  if (kick > 0.002) { toward(P, { bfZ: -0.325, hipH: 0.70, chFwd: 26, fUp: -0.16, bUp: -0.14, fOut: 0.36, bOut: 0.36 }, kick); P.bdNose += 11 * kick; P.bdY += 0.034 * kick; P.hipZ -= 0.07 * kick; P.chYaw += clamp(K.spin * 9, -34, 34) * kick; P.lkYaw += clamp(K.spin * 14, -50, 50) * kick; }
   carve(P, K);
   const d = landing(S.land);
   if (d) {

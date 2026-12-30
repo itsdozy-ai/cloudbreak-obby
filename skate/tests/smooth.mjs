@@ -8,15 +8,16 @@ const V = process.argv.includes('-v'), [part, of] = (process.argv.find(a => /^\d
 const STICK = { 0: [0, 0], 1: [0, 1], 2: [.7, .7], 3: [1, 0], 4: [.7, -.7], 5: [0, -1], 6: [-.7, -.7], 7: [-1, 0], 8: [-.7, .7] }, w = yard(), FPS = 60;
 const park = { ...w, zones: w.zones || [], bounds: w.bounds }, all = [], pass = { on: 0 };
 const angle = (a, b) => { const d = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]); return 2 * Math.acos(Math.min(1, d)) * 57.3; };
-/** What a joint does in one picture that it did not do in the one before: cm for places (seen from the hips), degrees for bones. */
+/** What a joint does in one picture that it did not do in the one before: cm for places, degrees for bones. Places are looked at from the hips and
+ *  in the world, and the smaller of the two counts: feet that stop on the ground while he sinks on are a landing, not a jump. */
 function watch(name, G) {
   let a = null, b = null; const found = [];
   return { name, found, look(when) {
-    const p = G.pose, h = p.p[0], c = { p: p.p.slice(0, COUNT).map(q => [q[0] - h[0], q[1] - h[1], q[2] - h[2]]), q: p.q.slice(0, COUNT).map(q => [...q]), b: { p: [p.board.p[0] - h[0], p.board.p[1] - h[1], p.board.p[2] - h[2]], q: [...p.board.q] }, mode: G.S.mode };
+    const p = G.pose, h = p.p[0], c = { p: p.p.slice(0, COUNT).map(q => [q[0] - h[0], q[1] - h[1], q[2] - h[2]]), q: p.q.slice(0, COUNT).map(q => [...q]), b: { p: [p.board.p[0] - h[0], p.board.p[1] - h[1], p.board.p[2] - h[2]], q: [...p.board.q] }, h: [...h], mode: G.S.mode };
     if (a && G.S.mode !== 'bail' && a.mode !== 'bail' && b.mode !== 'bail') {
       for (let i = 0; i <= COUNT; i++) {
         const [x, y, z] = i < COUNT ? [a.p[i], b.p[i], c.p[i]] : [a.b.p, b.b.p, c.b.p], [X, Y, Z] = i < COUNT ? [a.q[i], b.q[i], c.q[i]] : [a.b.q, b.b.q, c.b.q];
-        const cm = 100 * Math.hypot(z[0] - 2 * y[0] + x[0], z[1] - 2 * y[1] + x[1], z[2] - 2 * y[2] + x[2]), want = quat.mul(quat.mul(Y, [-X[0], -X[1], -X[2], X[3]]), Y), deg = angle(want, Z);
+        const by = [0, 1, 2].map(k => z[k] - 2 * y[k] + x[k]), hip = [0, 1, 2].map(k => c.h[k] - 2 * b.h[k] + a.h[k]), cm = 100 * Math.min(Math.hypot(...by), Math.hypot(...by.map((v, k) => v + hip[k]))), want = quat.mul(quat.mul(Y, [-X[0], -X[1], -X[2], X[3]]), Y), deg = angle(want, Z);
         if (process.env.TRACE === (i < COUNT ? NAMES[i] : 'board')) console.log(when.toFixed(2), c.mode, 'moved', (100 * Math.hypot(z[0] - y[0], z[1] - y[1], z[2] - y[2])).toFixed(1), 'by', z.map((v, k) => (100 * (v - y[k])).toFixed(1)).join(' '), 'turned', angle(Y, Z).toFixed(0));
         found.push({ cm, deg, joint: i < COUNT ? NAMES[i] : 'board', at: when, mode: c.mode, trick: G.S.air && G.S.air.trick ? G.S.air.trick.def ? G.S.air.trick.def.id : G.S.air.trick.id : '', name });
       }

@@ -39,9 +39,9 @@ export function watch(dt) {
     }
     put('head', len(quat.toVec(mul(inv(q[B.chest]), q[B.head]))) * DEG, t);
     // Snaps: how far each joint is from where its speed was taking it, seen from the rider's own frame.
-    const now = { p: p.map(local), q: q.map(x => mul(F, x)), bp: local(pose.board.p), t };
+    const now = { w: p.map(v => [...v]), p: p.map(local), q: q.map(x => mul(F, x)), bp: local(pose.board.p), t };
     if (a && b && skip <= 0) for (let i = 0; i < COUNT; i++) {
-      const j = len(sub(sub(now.p[i], b.p[i]), sub(b.p[i], a.p[i]))); put('snap', j, t, BONES[i]);
+      const j = Math.min(len(sub(sub(now.p[i], b.p[i]), sub(b.p[i], a.p[i]))), len(sub(sub(now.w[i], b.w[i]), sub(b.w[i], a.w[i])))); // a frame that starts to turn under him is not a snap put('snap', j, t, BONES[i]);
       if (!/hand|thumb|fing/.test(BONES[i])) put('twist', angle(now.q[i], b.q[i]) * 60 * dt, t, BONES[i]);
     }
     if (A.debug.jumped) { a = b = null; skip = 2; } else { a = b; b = now; } skip--;
